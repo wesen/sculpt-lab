@@ -1,0 +1,8 @@
+{"integrity":"ok","version":"3.44.2","journal":"memory","count":0}
+{"total":0,"items":[]}
+{"id":1,"title":"Sailor's journal","folder":"Sea","body":"quiet blue","revision":1}
+{"id":1,"title":"Sailor's journal","folder":"Sea","body":"quiet green","revision":2}
+{"error":"conflict","current":{"id":1,"title":"Sailor's journal","folder":"Sea","body":"quiet green","revision":2}}
+{"total":1,"items":[{"id":1,"title":"Sailor's journal","folder":"Sea","revision":2}]}
+{"total":0,"items":[]}
+{"integrity":"ok","version":"3.44.2","journal":"memory","count":1}

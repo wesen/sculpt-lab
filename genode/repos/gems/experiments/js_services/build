@@ -58,6 +58,7 @@ install_role() {
 }
 if [[ ${2:-} == services ]]; then
     entry=check
+    if [[ ${3:-} == database ]]; then entry=store-test; fi
     for role in svc_alpha svc_beta; do install_role "$role" 'report call'; done
     exit 0
 fi

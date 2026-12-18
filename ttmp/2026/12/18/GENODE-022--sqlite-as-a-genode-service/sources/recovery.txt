@@ -1,0 +1,6 @@
+[init -> runtime -> records] SQLite {"integrity":"ok","version":"3.44.2","journal":"delete","count":0}
+[init -> runtime -> beta] SQL PASS tidal revision=2 conflict=yes fts=1 old=0 rejected=2049 integrity=ok
+[init -> runtime -> alpha] SQL PASS alpine revision=2 conflict=yes fts=1 old=0 rejected=2049 integrity=ok
+[init -> runtime -> records] SQLite {"integrity":"ok","version":"3.44.2","journal":"delete","count":2}
+[init -> runtime -> beta] SQL RESTORE PASS tidal revision=2
+[init -> runtime -> alpha] SQL RESTORE PASS alpine revision=2

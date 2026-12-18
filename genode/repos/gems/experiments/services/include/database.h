@@ -1,0 +1,113 @@
+#pragma once
+#include <sqlite3.h>
+#include <memory>
+#include <string>
+
+class Database {
+    sqlite3 *db = nullptr;
+    using Text = std::string;
+    using Statement = std::unique_ptr<sqlite3_stmt,decltype(&sqlite3_finalize)>;
+    void check(int rc) const { if (rc!=SQLITE_OK) throw rc; }
+    void exec(char const *sql) { check(sqlite3_exec(db,sql,nullptr,nullptr,nullptr)); }
+    Text scalar(char const *sql, Text const &request={}) {
+        sqlite3_stmt *raw=nullptr;
+        check(sqlite3_prepare_v2(db,sql,-1,&raw,nullptr));
+        Statement stmt(raw,sqlite3_finalize);
+        if (sqlite3_bind_parameter_count(raw))
+            check(sqlite3_bind_text(raw,1,request.data(),int(request.size()),SQLITE_TRANSIENT));
+        int rc=sqlite3_step(raw);
+        if (rc==SQLITE_DONE) return {};
+        if (rc!=SQLITE_ROW) throw rc;
+        auto p=sqlite3_column_text(raw,0);
+        if (!p) throw SQLITE_MISMATCH;
+        Text value(reinterpret_cast<char const *>(p),sqlite3_column_bytes(raw,0));
+        rc=sqlite3_step(raw);
+        if (rc!=SQLITE_DONE) throw rc;
+        return value;
+    }
+    Text read(Text const &r) {
+        auto value=scalar(R"SQL(
+            SELECT json_object('id',id,'title',title,'folder',folder,'body',body,'revision',revision)
+            FROM docs WHERE id=json_extract(?1,'$.id') AND json_type(?1,'$.id')='integer'
+        )SQL",r);
+        return value.empty()?R"({"error":"missing"})":value;
+    }
+public:
+    Database() = default;
+    Database(Database const &)=delete;
+    Database &operator=(Database const &)=delete;
+    ~Database() { if(db) sqlite3_close(db); }
+    void open(char const *path) {
+        check(sqlite3_open(path,&db));
+        exec("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA temp_store=MEMORY;");
+        exec(R"SQL(
+          CREATE TABLE IF NOT EXISTS docs(
+            id INTEGER PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 1,
+            folder TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL,
+            CHECK(length(CAST(json_quote(folder) AS BLOB)) BETWEEN 3 AND 66),
+            CHECK(length(CAST(json_quote(title) AS BLOB)) BETWEEN 3 AND 130),
+            CHECK(length(CAST(json_quote(body) AS BLOB))<=2050));
+          CREATE VIRTUAL TABLE IF NOT EXISTS terms USING fts5(folder,title,body);
+          CREATE TRIGGER IF NOT EXISTS docs_insert AFTER INSERT ON docs BEGIN
+            INSERT INTO terms(rowid,folder,title,body) VALUES(new.id,new.folder,new.title,new.body);
+          END;
+          CREATE TRIGGER IF NOT EXISTS docs_update AFTER UPDATE ON docs BEGIN
+            UPDATE terms SET folder=new.folder,title=new.title,body=new.body WHERE rowid=new.id;
+          END;
+        )SQL");
+    }
+    char const *error() const { return sqlite3_errmsg(db); }
+    Text run(Text const &r) {
+        if (scalar("SELECT json_valid(?1)",r)!="1") return R"({"error":"invalid"})";
+        auto op=scalar("SELECT coalesce(json_extract(?1,'$.op'),'')",r);
+        if (op=="get") return read(r);
+        if (op=="check") {
+            return scalar(R"SQL(SELECT json_object('integrity',(SELECT integrity_check FROM pragma_integrity_check LIMIT 1),
+              'version',sqlite_version(),'journal',(SELECT journal_mode FROM pragma_journal_mode),
+              'count',(SELECT count(*) FROM docs)))SQL");
+        }
+        if (op=="list" || op=="search") {
+            // Eight summaries fit the local channel even at maximum escaped label sizes.
+            return scalar(R"SQL(
+             WITH input AS (
+                SELECT coalesce(json_extract(?1,'$.q'),'') AS q,
+                       max(0,cast(coalesce(json_extract(?1,'$.offset'),0) AS INTEGER)) AS skip
+             ), matched AS (
+                SELECT id,title,folder,revision FROM docs,input
+                 WHERE q='' OR id IN (SELECT rowid FROM terms
+                    WHERE terms MATCH ('"' || replace((SELECT q FROM input),'"','""') || '"'))
+             )
+             SELECT json_object('total',(SELECT count(*) FROM matched),'items',
+                  json_group_array(json_object('id',id,'title',title,'folder',folder,'revision',revision)))
+             FROM (SELECT * FROM matched ORDER BY id DESC LIMIT 8 OFFSET (SELECT skip FROM input))
+            )SQL",r);
+        }
+        if (op!="create" && op!="save") return R"({"error":"unknown operation"})";
+        if (scalar(R"SQL(SELECT coalesce(json_type(?1,'$.title')='text' AND json_type(?1,'$.folder')='text'
+                              AND json_type(?1,'$.body')='text',0))SQL",r)!="1")
+            return R"({"error":"invalid fields"})";
+        exec("BEGIN IMMEDIATE");
+        try {
+            auto id=op=="create" ? scalar(R"SQL(
+               INSERT INTO docs(title,folder,body)
+               VALUES(json_extract(?1,'$.title'),json_extract(?1,'$.folder'),json_extract(?1,'$.body'))
+               RETURNING id)SQL",r) : scalar(R"SQL(
+               UPDATE docs SET title=json_extract(?1,'$.title'),folder=json_extract(?1,'$.folder'),
+                               body=json_extract(?1,'$.body'),revision=revision+1
+                WHERE id=json_extract(?1,'$.id') AND revision=json_extract(?1,'$.revision')
+                  AND json_type(?1,'$.id')='integer' AND json_type(?1,'$.revision')='integer'
+               RETURNING id)SQL",r);
+            if (id.empty()) {
+                exec("ROLLBACK");
+                return R"({"error":"conflict","current":)"+read(r)+"}";
+            }
+            auto result=read("{\"id\":"+id+"}");
+            exec("COMMIT");
+            return result;
+        } catch (int rc) {
+            if (!sqlite3_get_autocommit(db)) exec("ROLLBACK");
+            if (rc==SQLITE_CONSTRAINT) return R"({"error":"field size"})";
+            throw;
+        }
+    }
+};

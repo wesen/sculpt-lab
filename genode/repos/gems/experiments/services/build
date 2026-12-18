@@ -2,6 +2,7 @@
 # Run from Genode source with the standalone V8 archive and depot available.
 set -euo pipefail
 src=$PWD/repos/gems/experiments/services
+if [[ ${1:-} == channel ]]; then export STORE_SQL=no; else export STORE_SQL=yes; fi
 cross=$PWD/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-
 out=$PWD/depot/lab/bin/x86_64/records/local
 mkdir -p depot/lab/src/records
@@ -15,7 +16,7 @@ else
         USER=lab SPEC=x86_64 DEPOT_DIR="$PWD/depot" KEEP_BUILD_DIR=1 \
         SERVICE_ROOT="$PWD" CROSS_DEV_PREFIX="$cross"
 fi
-repos/gems/experiments/js_services/build "$PWD/depot" services
+repos/gems/experiments/js_services/build "$PWD/depot" services "$1"
 js=repos/gems/experiments/js_services
 raw=depot/lab/raw/records/local
 pkg=depot/lab/pkg/records/local
