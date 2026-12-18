@@ -1,0 +1,2 @@
+import("//.gn")
+root = "//third_party/blink/genode:suite"

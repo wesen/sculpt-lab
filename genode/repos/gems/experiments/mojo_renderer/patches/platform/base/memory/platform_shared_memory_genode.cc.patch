@@ -1,0 +1,62 @@
+--- a/platform/base/memory/platform_shared_memory_genode.cc
++++ b/platform/base/memory/platform_shared_memory_genode.cc
+@@ -29 +29,3 @@
+-    : handle_(std::move(handle)), mode_(mode), size_(size), guid_(guid) {}
++    : handle_(std::move(handle)), mode_(mode), size_(size), guid_(guid) {
++  handle_.extent = size;
++}
+@@ -36,2 +38 @@
+-  if (!link || !link->broker || !size || mode == Mode::kReadOnly || executable ||
+-      size > link->LIMIT - link->allocated)
++  if (!link || !size || mode == Mode::kReadOnly || executable)
+@@ -39,22 +40,8 @@
+-
+-  for (auto& region : link->regions) {
+-    if (region.cap.valid())
+-      continue;
+-    const auto bytes = Genode::align_addr(size, Genode::AT_PAGE);
+-    link->env.ram().try_alloc(bytes).with_result(
+-        [&](auto& allocation) {
+-          region.cap = allocation.cap;
+-          allocation.deallocate = false;
+-        },
+-        [](auto) {});
+-    if (!region.cap.valid())
+-      return {};
+-    link->allocated += bytes;
+-    const auto guid = UnguessableToken::Create();
+-    region.info = {size, guid.GetHighForSerialization(), guid.GetLowForSerialization(),
+-                   static_cast<uint64_t>(mode)};
+-    Genode::log("Mojo broker allocated ", bytes, " bytes mode=", region.info.mode);
+-    return PlatformSharedMemoryRegion(
+-        ScopedGenodeHandle(new GenodeHandle{*link, region.cap}), mode, size, guid);
+-  }
+-  return {};
++  const auto guid = UnguessableToken::Create();
++  auto cap = link->session.allocate({
++      size, guid.GetHighForSerialization(), guid.GetLowForSerialization(),
++      static_cast<uint64_t>(mode)});
++  if (!cap.valid())
++    return {};
++  return PlatformSharedMemoryRegion(
++      ScopedGenodeHandle(new GenodeHandle{*link, cap}), mode, size, guid);
+@@ -90 +77,2 @@
+-  return handle_.is_valid() && handle_.get()->dataspace.valid();
++  return handle_.is_valid() && handle_.extent == size_ &&
++         handle_.get()->dataspace.valid();
+@@ -105,2 +93,2 @@
+-  auto* region = handle.link.lookup(handle.dataspace);
+-  if (!region)
++  if (!handle.link.session.convert(handle.dataspace,
++                                   static_cast<uint64_t>(Mode::kReadOnly)))
+@@ -108 +95,0 @@
+-  handle.link.env.pd().seal_ram(region->cap);
+@@ -110 +96,0 @@
+-  region->info.mode = static_cast<uint64_t>(mode_);
+@@ -118,2 +104,2 @@
+-  auto* region = handle.link.lookup(handle.dataspace);
+-  if (!region)
++  if (!handle.link.session.convert(handle.dataspace,
++                                   static_cast<uint64_t>(Mode::kUnsafe)))
+@@ -122 +107,0 @@
+-  region->info.mode = static_cast<uint64_t>(mode_);

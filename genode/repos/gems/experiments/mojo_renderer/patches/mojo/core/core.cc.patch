@@ -1,0 +1,17 @@
+--- a/mojo/core/core.cc
++++ b/mojo/core/core.cc
+@@ -662,0 +663,6 @@
++#if BUILDFLAG(IS_GENODE)
++  if (!ring_buffer_region.ConvertToUnsafe())
++    return MOJO_RESULT_RESOURCE_EXHAUSTED;
++  auto producer_region = base::UnsafeSharedMemoryRegion::Deserialize(
++      std::move(ring_buffer_region));
++#else
+@@ -674,0 +681 @@
++#endif
+@@ -1029 +1036 @@
+-    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL)
++    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL) && !BUILDFLAG(IS_GENODE)
+@@ -1153 +1160 @@
+-    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL)
++    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL) && !BUILDFLAG(IS_GENODE)

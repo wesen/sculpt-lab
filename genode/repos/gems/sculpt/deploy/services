@@ -1,0 +1,19 @@
+deploy | info: standalone JavaScript services
++ option board   | required: yes
++ option sculpt  | required: yes
++ option managed | required: yes
++ option recall_fs
++ option system_clock
++ option js_services
+
++ child panel | pkg: lab/pkg/js_probe/local
+  + connect
+    + rtc             | + child system_clock
+    + rm              | + parent
+    + report request  | + child js_bus
+    + report evaluate | + child js_bus
+    + rom state       | + child js_bus
+    + rom notice      | + child js_bus
+    + rom metrics     | + child js_bus
+    + rom result      | + child js_bus
+-

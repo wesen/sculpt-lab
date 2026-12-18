@@ -1,0 +1,148 @@
+# One shared executable, two distinct Genode protection domains.
+create_boot_directory
+set program test/mojo_renderer/mojo_renderer
+file link -hard [run_dir]/genode/mojo_renderer [file normalize $program]
+
+set depot [genode_dir]/depot/genodelabs/bin/x86_64
+foreach binary { core-sel4.a ld.lib.so sel4-pc timer } {
+    copy_file $depot/base-sel4-x86/2026-12-16/$binary [run_dir]/genode/$binary
+}
+copy_file $depot/init/2026-10-26/init [run_dir]/genode/init
+copy_file $depot/pc_rtc/2026-10-22/pc_rtc [run_dir]/genode/pc_rtc
+set libs [genode_dir]/depot/cproc/bin/x86_64
+set modules { }
+foreach file {
+    libc/2026-10-27-a/libc.lib.so
+    libc/2026-10-27-a/libm.lib.so
+    stdcxx/2026-10-27/stdcxx.lib.so
+    vfs/2026-10-22/vfs.lib.so
+    vfs_pipe/2026-10-27/vfs_pipe.lib.so
+    vfs_xoroshiro/2026-10-22/vfs_xoroshiro.lib.so
+    vfs_jitterentropy/2026-10-22/vfs_jitterentropy.lib.so
+    expat/2026-10-27/expat.lib.so
+    nss3/2026-10-27/freebl3.lib.so
+    nss3/2026-10-27/nss3.lib.so
+    nss3/2026-10-27/nssckbi.lib.so
+    nss3/2026-10-27/softokn3.lib.so
+} {
+    copy_file $libs/$file [run_dir]/genode/[file tail $file]
+    lappend modules [file tail $file]
+}
+set assets [genode_dir]/build/headless-lab/early/browser-depot/lab/raw/web_browser/local
+foreach file { icudtl.dat headless_lib_data.pak headless_lib_strings.pak fonts.conf } {
+    copy_file $assets/$file [run_dir]/genode/$file
+    lappend modules $file
+}
+set fonts [genode_dir]/depot/genodelabs/raw/ttf-bitstream-vera-minimal/2019-02-25
+foreach file { Vera.ttf VeraMono.ttf } {
+    copy_file $fonts/$file [run_dir]/genode/$file
+    lappend modules $file
+}
+
+set config {
+config
++ parent-provides
+  + service ROM
+  + service IRQ
+  + service IO_MEM
+  + service IO_PORT
+  + service PD
+  + service RM
+  + service CPU
+  + service LOG
++ default | caps: 100 | ram: 1M
++ start timer
+  + provides | + service Timer
+  + route | + any-service | + parent
++ start pc_rtc
+  + provides | + service Rtc
+  + config
+  + route
+    + service Timer | + child timer
+    + any-service | + parent
+}
+# Start with the web_browser runtime reservation and account for the
+# additional seL4 mappings, one capability per 4 KiB page of ROM inputs.
+set caps 10000
+foreach binary [concat {mojo_renderer ld.lib.so} $modules] {
+    incr caps [expr {([file size [run_dir]/genode/$binary] + 4095) / 4096}]
+}
+puts "Content receives $caps capabilities per protection domain"
+foreach {name browser pid} {browser yes 1 renderer no 2} {
+    append config "
++ start content_$name | caps: $caps | ram: 2G
+  + binary mojo_renderer
+  + config | browser: $browser
+    + vfs
+      + dir dev
+        + dir pipe | + pipe
+        + device log | + log
+        + device entropy | + jitterentropy
+        + device random | + xoroshiro | seed_path: /dev/entropy
+        + device urandom | + xoroshiro | seed_path: /dev/entropy
+        + device rtc | + rtc
+      + dir tmp | + ram
+      + dir assets
+        + rom icudtl.dat
+        + rom headless_lib_data.pak
+        + rom headless_lib_strings.pak
+      + dir fonts
+        + rom Vera.ttf
+        + rom VeraMono.ttf
+      + dir etc
+        + dir fonts
+          + rom fonts.conf | binary: no
+    + libc | stdout: /dev/log | stderr: /dev/log | pipe: /dev/pipe
+           | rng: /dev/urandom | rtc: /dev/rtc | pid: $pid
+      + mmap | align_log2: 21
+"
+    if {$name eq "browser"} { append config "  + provides | + service Transport\n" }
+    append config {
+  + route
+    + service ROM | unscoped_label: mojo_renderer | + parent
+    + service ROM | unscoped_label: ld.lib.so | + parent
+    + service PD  | + parent
+    + service CPU | + parent
+    + service RM  | + parent
+    + service LOG | + parent
+    + service Timer | + child timer
+    + service Rtc | + child pc_rtc
+}
+    if {$name eq "renderer"} { append config "    + service Transport | + child content_browser\n" }
+    foreach file $modules { append config "    + service ROM | label: $file | + parent\n" }
+}
+append config "-\n"
+install_config $config
+
+# The aggregate object is only needed until build_core links image.elf.
+# Do not retain it or the previous private disk across image generation.
+file delete -force [run_dir].img
+rename run_image pack_disk
+proc run_image { } {
+    file delete -force [run_dir].boot_modules.o
+    # Q35 places the first 2 GiB of guest RAM below the PCI hole. Leave
+    # half for GRUB and Bender, half for seL4's temporary ELF expansion.
+    set grub [run_dir]/boot/grub/grub.cfg
+    set fh [open $grub r]
+    set text [read $fh]
+    close $fh
+    set fh [open $grub w]
+    puts -nonewline $fh [string map [list "phys_max=256M" "phys_max=1G"] $text]
+    close $fh
+    pack_disk
+}
+build_boot_image { }
+set start [clock milliseconds]
+# The script-and-layout smoke test took 343 s on TCG under build load.
+# Allow one 360 s startup budget for the initial paint and another for
+# the round trip through input, layout and capture.
+run_genode_until {.*Content Viz repaint blue control white after click.*\n} 720
+assert {[regexp {ContentMain role=browser pid=1} $output]}
+assert {[regexp {Content dispatching renderer argc=} $output]}
+assert {[regexp {ContentMain role=renderer pid=2} $output]}
+assert {[regexp {Genode ChildThreadImpl accepted Content invitation pipes=3} $output]}
+assert {[regexp {Content browser committed expected document=1} $output]}
+assert {[regexp {Content browser pid=1 renderer pid=2 title=Genode split 137} $output]}
+assert {[regexp {Content Viz ARGB frame=274x274} $output]}
+assert {[regexp {Content Viz initial red control white sending click} $output]}
+puts "Content interactive document smoke test took [expr {[clock milliseconds] - $start}] ms"

@@ -1,0 +1,33 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/../../../.."
+depot="$PWD/depot"
+mkdir -p "$depot/lab/src/html_window"
+ln -sfn "$PWD/depot/cproc/api" "$depot/lab/api"
+ln -sfn "$PWD/repos/gems/experiments/html_window" "$depot/lab/src/html_window/local"
+make -j2 -f tool/depot/mk/build_bin_archive html_window/local \
+    USER=lab SPEC=x86_64 DEPOT_DIR="$depot" \
+    QT_TOOLS_DIR="$PWD/build/tool/qt6.8.3/25.05/install" \
+    CROSS_DEV_PREFIX="$PWD/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-"
+# Install into a private publisher. Keep the signed package trees unchanged.
+experiment="$PWD/repos/gems/experiments/html_window"
+mkdir -p depot/lab/{raw,pkg}/html_window/local depot/lab/bin/x86_64/html_window/local
+cp "$experiment"/raw/* depot/lab/raw/html_window/local/
+cp "$experiment"/pkg/* depot/lab/pkg/html_window/local/
+
+# Give each child a private document and argv while sharing code and services.
+install_counter() {
+    local role=$1 initial=$2 increment=$3 accent=$4
+    local raw=depot/lab/raw/html_$role/local pkg=depot/lab/pkg/html_$role/local
+    mkdir -p "$raw" "$pkg"
+    cp "$experiment/pkg/runtime" "$pkg/"
+    sed "s|^lab/raw/html_window/local$|lab/raw/html_$role/local|" \
+        "$experiment/pkg/archives" >"$pkg/archives"
+    sed "/^+ arg html_window$/a+ arg $role" \
+        "$experiment/raw/html_window.config" >"$raw/html_window.config"
+    counter_document "$@" >"$raw/index.html"
+}
+if [[ ${1:-html} == duo ]]; then
+    source "$experiment/counters.inc"
+    install_pair
+fi

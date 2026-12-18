@@ -1,0 +1,46 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/../../../.."
+root=$(pwd -P)
+out="$root/build/mojo-renderer/x86_64"
+toolchain="$root/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-"
+export PATH="$root/build/utils/usr/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+if [[ ${1:-} != boot ]]; then
+    python3 repos/gems/experiments/mojo_renderer/compile.py --objects
+fi
+if [[ ! -e "$out/Makefile" ]]; then
+    tool/create_builddir x86_64 BUILD_DIR="$out"
+fi
+if [[ ! -d "$out/grub" ]]; then
+    cp -a build/boot/disk "$out/grub"
+fi
+symbols="$out/abi/lib/symbols"
+mkdir -p "$symbols"
+for lib in libc libm; do
+    ln -sfn "$root/depot/cproc/api/libc/2026-10-27/lib/symbols/$lib" "$symbols/$lib"
+done
+ln -sfn "$root/depot/cproc/api/stdcxx/2026-09-28/lib/symbols/stdcxx" "$symbols/stdcxx"
+ln -sfn "$root/depot/cproc/api/expat/2026-10-13/lib/symbols/expat" "$symbols/expat"
+ln -sfn "$root/depot/cproc/api/nss3/2025-05-26/lib/symbols/nss3" "$symbols/nss3"
+cat > "$out/etc/build.conf" <<'EOF'
+GENODE_DIR := $(abspath ../../..)
+BASE_DIR := $(GENODE_DIR)/repos/base
+CONTRIB_DIR := $(GENODE_DIR)/contrib
+BOARD := pc
+KERNEL := sel4
+REPOSITORIES := $(GENODE_DIR)/repos/gems/experiments/mojo_renderer \
+                $(GENODE_DIR)/repos/base-sel4 $(BASE_DIR) $(GENODE_DIR)/repos/os \
+                $(GENODE_DIR)/build/mojo-renderer/x86_64/abi
+RUN_OPT := --include power_on/qemu --include log/qemu --include image/disk \
+           --include boot_dir/sel4 --image-grub2-dir $(CURDIR)/grub \
+           --image-bender $(CURDIR)/grub/boot/bender
+QEMU_OPT := -display none -accel tcg -m 6144
+EOF
+if [[ ${1:-} != boot ]]; then
+    make -C "$out" -j1 CROSS_DEV_PREFIX="$toolchain" test/mojo_renderer
+fi
+readelf -d "$out/test/mojo_renderer/mojo_renderer" | grep NEEDED
+if [[ ${1:-} != link ]]; then
+    repos/gems/experiments/mojo_renderer/bender
+    make -C "$out" -j1 CROSS_DEV_PREFIX="$toolchain" run/mojo_renderer
+fi

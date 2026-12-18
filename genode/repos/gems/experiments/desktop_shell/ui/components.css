@@ -1,0 +1,66 @@
+.inspector{position:absolute;inset:42px 0 0;display:grid;grid-template-columns:400px 1fr;background:#fafbf8;color:#203730;--rule:#d3ded8;--wire:#8ba9a0}
+.inspector code{display:block;font:13px "Bitstream Vera Sans Mono",monospace;color:#647a73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inspector strong{display:block;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:3px}
+.inspector button{text-align:left;font-weight:400}
+.inspector button:disabled{cursor:default}
+.inspector button div{min-width:0;flex:1}
+.inspector svg{width:20px;height:20px}
+.directory{background:#eef2ee;padding:32px 22px 0;border-right:1px solid var(--rule)}
+.directoryTitle,.directoryFoot,.tools,.summary,.explain,.columnTitle,.pages,.filter{display:flex;align-items:center}
+.directoryTitle{font-weight:700;font-size:24px;gap:12px;padding:0 8px}
+.directoryTitle svg{width:26px;height:26px;color:#286757}
+.directoryTitle small,.columnTitle b{font-size:14px;border-radius:5px;padding:3px 8px;background:#dfe9e3;color:#40695c}
+.filter{border:1px solid #bacbc3;gap:10px;border-radius:7px;height:46px;background:#fff;color:#516d61;margin:25px 0 17px;padding:0 12px;overflow:hidden;white-space:nowrap}
+.filter button,.pages{margin-left:auto}
+.directoryRows{height:780px}
+.directoryRows button{height:60px;width:100%;padding:0 16px;gap:15px}
+.directoryRows .current{background:#d7e8e0;color:#105a48}
+.directoryRows button:hover,.peer button:enabled:hover{background:#e2ede7}
+.directoryRows em{color:#526962;font-style:normal;font-variant-numeric:tabular-nums}
+.directoryFoot,.explain{height:72px;border-top:1px solid var(--rule);color:#536c63}
+.directoryFoot{margin-top:16px;padding:0 10px}
+.pages{gap:9px;color:#455f55;font-size:14px;font-weight:400;letter-spacing:0}
+.pages button,.filter button{padding:4px}
+.pages button:disabled{opacity:.28}
+.details{padding:0 54px;display:grid;grid-template-rows:88px 144px 1fr 72px;min-height:0}
+.tools,.explain{gap:14px;font-size:15px}
+.tools{border-bottom:1px solid var(--rule);font-weight:700}
+.tools span,.explain span{color:#628075;font-weight:400}
+.tools button,.explain span{margin-left:auto}
+.summary{gap:22px}
+.summary h1{font-size:34px;margin:0 0 6px;letter-spacing:-1px}
+.emblem{width:70px;height:70px;display:grid;place-items:center;background:#e2eee7;color:#126750;border-radius:16px}
+.emblem svg,.subject svg{width:34px;height:34px}
+.metric{padding:0 30px;border-left:1px solid var(--rule);width:205px}
+.summary div:nth-child(3){margin-left:auto}
+.metric small{color:#577068;font-size:15px}
+.metric b{display:block;font-size:25px;margin-top:6px;font-variant-numeric:tabular-nums}
+.map{display:grid;grid-template-columns:1fr 360px 1fr;gap:0;border:1px solid var(--rule);border-radius:12px;margin-bottom:26px;padding:0 48px;background:radial-gradient(circle,#dce5df 1px,transparent 1px) 0 0/20px 20px,#f3f6f2}
+.branch{display:grid;grid-template-rows:64px 640px}
+.columnTitle{font-weight:700;font-size:17px;gap:10px;color:#405e52}
+.clients .columnTitle{margin-left:94px}
+.providers .columnTitle{margin-right:94px}
+.peers{display:flex;flex-direction:column;justify-content:center}
+.peer{display:flex;align-items:center;height:80px;position:relative}
+.peer button{height:66px;border-radius:9px;background:#fff;border:1px solid #c9d8cf;padding:0 18px;gap:16px;width:calc(100% - 94px);color:#284a40}
+.peer button:disabled{background:#eef3ec}
+.clients button{margin-left:auto}
+.peer:before,.subject:before{content:"";position:absolute;height:1px;background:var(--wire);width:94px}
+.providers .peer:before{right:0}
+.clients .peer:before{left:0}
+.peer:after{content:"";position:absolute;width:1px;height:100%;background:var(--wire)}
+.providers .peer:after{right:0}
+.clients .peer:after{left:0}
+.peer:first-child:after{height:50%;bottom:0}
+.peer:last-child:after{height:50%;top:0}
+.peer:only-child:after{display:none}
+.subject{position:relative;display:flex;align-items:center;justify-content:center;margin-top:64px}
+.subject:before{width:100%}
+.branch:has(.empty) + .subject:before{left:50%;width:50%}
+.subject:has(+ .branch .empty):before{right:50%;width:50%}
+.branch:has(.empty) + .subject:has(+ .branch .empty):before{display:none}
+.subject div{position:relative;text-align:center;background:#174d41;color:#fff;width:264px;padding:24px;border-radius:12px}
+.subject strong{font-size:21px;margin:13px 0 6px}
+.subject code{color:#c9e5db}
+.subject span{display:block;margin-top:20px;border-top:1px solid #49776c;padding-top:14px;font-size:14px;color:#e1f2eb}
+.empty{color:#60776e;text-align:center;padding:20px}

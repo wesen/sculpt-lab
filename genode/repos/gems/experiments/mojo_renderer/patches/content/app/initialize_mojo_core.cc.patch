@@ -1,0 +1,7 @@
+--- a/content/app/initialize_mojo_core.cc
++++ b/content/app/initialize_mojo_core.cc
+@@ -60,0 +61,4 @@
++#if BUILDFLAG(IS_GENODE)
++  // The native mapper delegates allocations directly to the Genode session.
++  config.force_direct_shared_memory_allocation = true;
++#endif

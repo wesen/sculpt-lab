@@ -1,0 +1,12 @@
+#!/bin/bash
+# Prepare the local browser publisher. Both inputs are read-only links.
+set -euo pipefail
+depot=$(realpath -m "${1:?pass the depot directory}")
+cd "$(dirname "$0")/../../../.."
+root=$(pwd -P)
+mkdir -p "$depot/lab/src/web_browser"
+link_input() {
+    [[ "$1" -ef "$2" ]] || ln -sT "$1" "$2"
+}
+link_input "$root/depot/cproc/api" "$depot/lab/api"
+link_input "$root/repos/gems/experiments/web_browser" "$depot/lab/src/web_browser/local"

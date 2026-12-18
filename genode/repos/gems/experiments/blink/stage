@@ -1,0 +1,25 @@
+#!/bin/bash
+# Assemble two ROM-backed applications from the same binary and resource packs.
+set -euo pipefail
+cd "$(dirname "$0")/../../../.."
+gn=$1
+x=$PWD/repos/gems/experiments/blink
+raw=depot/lab/raw/blink_window/local
+mkdir -p "$raw"
+cp "$gn/icudtl.dat" "$gn/gen/third_party/blink/public/resources/blink_resources.pak" \
+   "$gn/gen/third_party/blink/public/strings/blink_strings_en-US.pak" \
+   "$x/raw/"{blink.config,fonts.conf} "$raw/"
+
+source "$x/../html_window/counters.inc"
+install_counter() {
+    local role=$1 initial=$2 increment=$3 title=Alpha ink=0d6855 wash=daf0e6
+    if [[ $role == beta ]]; then title=Beta; ink=5144a0; wash=ebe8fd; fi
+    local raw=depot/lab/raw/blink_$role/local pkg=depot/lab/pkg/blink_$role/local
+    mkdir -p "$raw" "$pkg"
+    cp "$x/pkg/"{runtime,archives} "$pkg/"
+    echo "lab/raw/blink_$role/local" >>"$pkg/archives"
+    printf %s "$role" >"$raw/role"
+    sed -e "s/@title@/$title/g" -e "s/@initial@/$initial/g" -e "s/@step@/$increment/g" \
+        -e "s/@ink@/#$ink/g" -e "s/@wash@/#$wash/g" "$x/raw/counter.html" >"$raw/index.html"
+}
+install_pair

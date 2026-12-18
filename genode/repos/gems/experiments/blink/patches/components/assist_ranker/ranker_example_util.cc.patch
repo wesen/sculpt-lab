@@ -1,0 +1,5 @@
+--- a/components/assist_ranker/ranker_example_util.cc
++++ b/components/assist_ranker/ranker_example_util.cc
+@@ -7 +7 @@
+-#include <math.h>
++#include <cmath>

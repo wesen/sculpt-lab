@@ -1,0 +1,18 @@
+deploy | info: public web browser with a temporary profile
+
++ option board   | required: yes
++ option sculpt  | required: yes
++ option managed | required: yes
+
++ option recall_fs
++ option window_manager
++ option sticks_blue_backdrop
++ option system_clock
+
++ child browser | pkg: lab/pkg/web_browser/local
+  + connect
+    + gui | + child wm
+    + nic | + child network
+    + rtc | + child system_clock
+    + rm  | + parent
+-

@@ -1,0 +1,47 @@
+option
+
++ child js_bus | binary: report_rom | ram: 4M | caps: 100
+  + provides
+    + report
+    + rom
+  + config
+    + policy | label: js_store -> request    | report: panel -> request
+    + policy | label: js_notices -> state    | report: js_store -> state
+    + policy | label: js_console -> state    | report: js_store -> state
+    + policy | label: js_console -> evaluate | report: panel -> evaluate
+    + policy | label: panel -> state         | report: js_store -> state
+    + policy | label: panel -> notice        | report: js_notices -> notice
+    + policy | label: panel -> metrics       | report: js_monitor -> metrics
+    + policy | label: panel -> result        | report: js_console -> result
+    + policy | label: panel -> offer         | report: browser -> offer
+
++ child js_store | pkg: lab/pkg/js_store/local
+  + connect
+    + rtc          | + child system_clock
+    + rm           | + parent
+    + fs recall    | + child recall_fs
+    + rom request  | + child js_bus
+    + report state | + child js_bus
+
++ child js_notices | pkg: lab/pkg/js_notices/local
+  + connect
+    + rtc           | + child system_clock
+    + rm            | + parent
+    + rom state     | + child js_bus
+    + report notice | + child js_bus
+
++ child js_monitor | pkg: lab/pkg/js_monitor/local
+  + connect
+    + rtc               | + child system_clock
+    + rm                | + parent
+    + rom runtime_state | + parent | label: state
+    + report metrics    | + child js_bus
+
++ child js_console | pkg: lab/pkg/js_console/local
+  + connect
+    + rtc           | + child system_clock
+    + rm            | + parent
+    + rom state     | + child js_bus
+    + rom evaluate  | + child js_bus
+    + report result | + child js_bus
+-

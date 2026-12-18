@@ -1,0 +1,5 @@
+--- a/mojo/core/broker_posix.cc
++++ b/mojo/core/broker_posix.cc
+@@ -120 +120 @@
+-    BUILDFLAG(MOJO_USE_APPLE_CHANNEL)
++    BUILDFLAG(MOJO_USE_APPLE_CHANNEL) || BUILDFLAG(IS_GENODE)

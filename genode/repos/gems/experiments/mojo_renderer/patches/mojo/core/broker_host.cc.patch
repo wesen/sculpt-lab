@@ -1,0 +1,5 @@
+--- a/mojo/core/broker_host.cc
++++ b/mojo/core/broker_host.cc
+@@ -128 +128 @@
+-    BUILDFLAG(MOJO_USE_APPLE_CHANNEL)
++    BUILDFLAG(MOJO_USE_APPLE_CHANNEL) || BUILDFLAG(IS_GENODE)

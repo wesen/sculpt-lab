@@ -1,0 +1,19 @@
+#!/bin/bash
+# Assemble and read back a staged profile using the common boot template.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+profile=$1
+kernel=$2
+image=$3
+boot=$PWD/build/boot/disk
+cross=$PWD/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-
+dir=build/x86_64
+if [[ $kernel == hw ]]; then dir=build/hw; fi
+RUN_OPT="--image-disk_size 1024 --image-grub2-dir $boot --image-bender $boot/boot/bender" \
+    make -C "$dir" run/sculpt_image KERNEL="$kernel" BOARD=pc \
+        SCULPT="$profile" DEPOT=tar LOG=core CROSS_DEV_PREFIX="$cross"
+cp --sparse=always "$dir/var/run/sculpt_image.img" "$image"
+sgdisk --change-name='3:GENODE*' "$image"
+sgdisk -v "$image"
+./tool/check-sculpt-image "$image" "$profile"
+sha256sum "$image"

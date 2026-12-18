@@ -1,0 +1,51 @@
+--- a/mojo/public/cpp/platform/platform_handle.h
++++ b/mojo/public/cpp/platform/platform_handle.h
+@@ -26,0 +27 @@
++#include <memory>
+@@ -50,3 +50,0 @@
+-#if BUILDFLAG(IS_GENODE)
+-    kGenode,
+-#endif
+@@ -61,0 +60,3 @@
++#if BUILDFLAG(IS_GENODE)
++    kGenode,
++#endif
+@@ -66 +67 @@
+-      : type_(Type::kGenode), genode_(std::move(handle)) {}
++      : type_(Type::kGenode), genode_(handle.release()) {}
+@@ -69,3 +70,6 @@
+-    if (is_genode())
+-      type_ = Type::kNone;
+-    return std::move(genode_);
++    if (!is_genode())
++      return {};
++    base::ScopedGenodeHandle cap(genode_);
++    std::construct_at(&fd_);
++    type_ = Type::kNone;
++    return cap;
+@@ -187 +191 @@
+-  bool is_valid() const { return genode_.is_valid() || is_valid_fd(); }
++  bool is_valid() const { return is_genode() ? genode_ != nullptr : is_valid_fd(); }
+@@ -195 +199,7 @@
+-  bool is_valid_fd() const { return fd_.is_valid(); }
++  bool is_valid_fd() const {
++#if BUILDFLAG(IS_GENODE)
++    if (is_genode())
++      return false;
++#endif
++    return fd_.is_valid();
++  }
+@@ -240,3 +249,0 @@
+-#if BUILDFLAG(IS_GENODE)
+-  base::ScopedGenodeHandle genode_;
+-#endif
+@@ -253 +260,8 @@
+-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
++#if BUILDFLAG(IS_GENODE)
++  // Only one resource is present. Retain the existing FD tag and field
++  // offset for ordinary platform files; a native endpoint owns no FD.
++  union {
++    base::ScopedFD fd_{};
++    base::GenodeHandle* genode_;
++  };
++#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)

@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/../../../.."
+here=$PWD/repos/gems/experiments/workspace
+(
+    cd "$here"
+    pnpm install --frozen-lockfile
+    pnpm run build
+)
+"$here/../blink/build"
+"$here/../js_services/build"
+"$here/stage"

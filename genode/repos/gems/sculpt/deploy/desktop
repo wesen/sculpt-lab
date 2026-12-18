@@ -1,0 +1,42 @@
+deploy | info: Folio and Web
+
++ option board   | required: yes
++ option sculpt  | required: yes
++ option managed | required: yes
+
++ option recall_fs
++ option duo_wm
++ option black_hole
++ option system_clock
++ option js_services
+
++ child html_backdrop | pkg: sticks_blue_backdrop | priority: bg
+  + connect | + gui | + child gui | label: backdrop
+  + config
+    + libc
+    + vfs
+      + rom genode_logo.png
+      + rom grid.png
+    + fill | color: #142d32
+
++ child browser | pkg: lab/pkg/desk_browser/local
+  + connect
+    + gui          | + child wm
+    + nic          | + child network
+    + rtc          | + child system_clock
+    + rm           | + parent
+    + report offer | + child js_bus
+
++ child panel | pkg: lab/pkg/desk_folio/local
+  + connect
+    + gui             | + child wm
+    + rtc             | + child system_clock
+    + rm              | + parent
+    + report request  | + child js_bus
+    + report evaluate | + child js_bus
+    + rom offer       | + child js_bus
+    + rom state       | + child js_bus
+    + rom notice      | + child js_bus
+    + rom metrics     | + child js_bus
+    + rom result      | + child js_bus
+-

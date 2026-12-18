@@ -1,0 +1,47 @@
+#!/bin/bash
+# Add the HTML desktop to an existing Folio + Web depot without replacing it.
+set -euo pipefail
+cd "$(dirname "$0")/../../../.."
+x=$PWD/repos/gems/experiments/desktop_shell
+pkg=depot/lab/pkg
+raw=depot/lab/raw
+mkdir -p "$pkg"/{desktop_shell,sketch,html_wm}/local "$raw"/{desktop_shell,html_wm}/local
+mkdir -p depot/lab/src/{html_wm,sketch}
+mkdir -p depot/lab/src/html_wm/local
+cp depot/genodelabs/src/wm/2026-10-22/used_apis depot/lab/src/html_wm/local/
+test -e depot/lab/src/html_wm/local/src || ln -s "$PWD/repos/gems/src/server/wm" depot/lab/src/html_wm/local/src
+test -e depot/lab/src/sketch/local || ln -s "$x/sketch" depot/lab/src/sketch/local
+shell=$pkg/desktop_shell/local
+files=$raw/desktop_shell/local
+cp "$x/ui/dist/index.html" "$files/"
+cp "$raw"/folio/local/Lato-* "$files/"
+sed -e '/^  + rom role/d' "$raw/folio/local/folio.config" > "$files/desktop_shell.config"
+sed -e 's/binary: blink_window/binary: desktop_shell/' -e 's/folio.config/desktop_shell.config/g' \
+    -e 's/rom blink_window/rom desktop_shell/' -e '/^  + rom role/d' \
+    -e '/^  + rom state/,/^  + report evaluate/d' \
+    -e '/^  + gui$/a\  + rom window_list\n  + rom components\n  + report' "$pkg/folio/local/runtime" > "$shell/runtime"
+sed -e 's@lab/src/blink_window@lab/src/desktop_shell@' -e 's@lab/raw/folio@lab/raw/desktop_shell@' \
+    "$pkg/folio/local/archives" > "$shell/archives"
+
+# Route only the exact shell identity. Never assign a role by client-selected suffix.
+sed -e '/^+ start wm /,$ { s/^  + config$/  + config | desktop: yes/;
+  s/label_suffix: decorator -> | role: decorator/label: shell -> desktop | role: desktop/;
+  s/label_suffix: layouter ->  | role: layouter/label: shell -> layouter | role: layouter/; }' \
+  repos/gems/recipes/raw/wm/wm.config > "$raw/html_wm/local/wm.config"
+cp repos/gems/recipes/pkg/wm/runtime "$pkg/html_wm/local/"
+sed -E 's@^genodelabs/(raw|src)/wm/.*@lab/\1/html_wm/local@' \
+    depot/genodelabs/pkg/wm/2026-10-26/archives > "$pkg/html_wm/local/archives"
+cat > "$pkg/sketch/local/runtime" <<'EOF'
+runtime | ram: 16M | caps: 100 | binary: sketch
++ requires
+  + gui
++ content
+  + rom sketch
+-
+EOF
+echo lab/src/sketch/local > "$pkg/sketch/local/archives"
+for app in desktop_shell html_wm sketch; do
+    tool/hid check "$pkg/$app/local/runtime"
+    tool/depot/dependencies "lab/pkg/x86_64/$app/local" >/dev/null
+done
+tool/hid check "$raw/html_wm/local/wm.config"

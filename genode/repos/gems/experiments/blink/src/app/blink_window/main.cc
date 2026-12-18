@@ -1,0 +1,188 @@
+/* One Genode application per Blink document. All calls into the renderer
+ * run on the libc component entrypoint that created the V8 context. */
+#include <base/attached_dataspace.h>
+#include <base/attached_rom_dataspace.h>
+#include <gui_session/connection.h>
+#include <libc/component.h>
+#include "pool.h"
+#include <os/reporter.h>
+#include <cstdio>
+#include <cstring>
+#include <memory>
+#include <string>
+#include "local_input.h"
+
+namespace Local {
+
+struct Window : Document_input {
+    Libc::Env &env;
+    bool const desktop;
+    std::string const role = read("/role");
+    bool const panel = role == "panel";
+    bool const notes = role == "notes";
+    // Each profile assigns the same rectangle in its Sculpt layouter.
+    Gui::Area const area = notes ? Gui::Area {800,768}
+                         : !panel ? Gui::Area {464,480}
+                         : desktop ? Gui::Area {800,992} : Gui::Area {1024,768};
+    Gui::Connection gui {env};
+    Genode::Dataspace_capability buffer() {
+        gui.buffer({.area = area, .alpha = false});
+        return gui.framebuffer.dataspace();
+    }
+    Genode::Attached_dataspace fb {env.rm(), buffer()};
+    Gui::Top_level_view view {gui};
+
+    void paint() {
+        blink_pump();
+        if (!blink_paint(fb.local_addr<void>(), area.w * sizeof(uint32_t)))
+            throw Failure {"Blink did not paint"};
+        gui.framebuffer.refresh({{0,0},area});
+    }
+
+    void fail(Failure const &f) {
+        Genode::error("local document: ", f.what);
+        env.parent().exit(1);
+    }
+
+    // Only packaged local applications receive these channels. Match
+    // Genode::Reporter and js_service including the terminating byte.
+    static constexpr size_t report_bytes = 4096;
+    struct Subscription {
+        Window &owner;
+        char const *label;
+        Genode::Attached_rom_dataspace rom;
+        Genode::Signal_handler<Subscription> signal {owner.env.ep(), *this,
+                                                     &Subscription::update};
+        void update() {
+            Libc::with_libc([&] {
+                try {
+                    rom.update();
+                    if (!rom.valid()) return;
+                    auto data = rom.local_addr<char const>();
+                    auto limit = rom.size() < report_bytes ? rom.size() : report_bytes;
+                    auto end = static_cast<char const *>(memchr(data, 0, limit));
+                    if (!end) {
+                        // The networked child may submit arbitrary data.
+                        if (strcmp(label, "offer") == 0) return;
+                        throw Failure {"invalid report length"};
+                    }
+                    if (data == end) return;
+                    // The ROM route selects the topic. Never let the browser's
+                    // JSON supply fields in the envelope for another service.
+                    blink_state(label, data, size_t(end - data));
+                    owner.paint();
+                } catch (Failure const &f) { owner.fail(f); }
+            });
+        }
+        Subscription(Window &w, char const *name)
+        : owner(w), label(name), rom(w.env, name) {
+            rom.sigh(signal);
+            signal.local_submit();
+        }
+    };
+    Genode::Constructible<Subscription> state, metrics, notice, result, offer;
+    Genode::Constructible<Genode::Reporter> request, evaluate;
+
+    void send(Genode::Constructible<Genode::Reporter> &out, char const *s, size_t n) {
+        if (!out.constructed() || n >= report_bytes || memchr(s, 0, n)) {
+            Genode::error("invalid or unrouted panel request");
+            return;
+        }
+        std::string const bytes(s, n);
+        Genode::Const_byte_range_ptr record(bytes.c_str(), bytes.size() + 1);
+        if (out->generate(record) == Genode::Buffer_error::EXCEEDED)
+            Genode::error("panel Report buffer exceeded");
+    }
+
+    Blink_callbacks callbacks {
+        this,
+        [] (void *, char const *s) { Genode::log("blink ", s); },
+        [] (void *p, char const *s, size_t n) {
+            auto &w = *static_cast<Window *>(p);
+            w.send(w.evaluate, s, n);
+        },
+        [] (void *p, char const *s, size_t n) {
+            auto &w = *static_cast<Window *>(p);
+            w.send(w.request, s, n);
+        }
+    };
+
+    Genode::Signal_handler<Window> input {env.ep(), *this, &Window::on_input};
+
+    void changed() {
+        closing = gui.window().convert<bool>(
+            [] (Gui::Rect rect) { return !rect.valid(); },
+            [] (Gui::Undefined) { return false; });
+        if (closing) on_input();
+    }
+    Genode::Signal_handler<Window> info {env.ep(), *this, &Window::changed};
+
+    void on_input() {
+        Libc::with_libc([&] {
+            try {
+                gui.input.for_each_event([&](Input::Event const &e) {
+                    if (!closing) dispatch(e);
+                });
+                if (closing) {
+                    blink_stop();
+                    Genode::log("blink closing ", role.c_str());
+                    env.parent().exit(0);
+                    return;
+                }
+                paint();
+            } catch (Failure const &f) { fail(f); }
+        });
+    }
+
+    Window(Libc::Env &e, bool integrated) : env(e), desktop(integrated) {
+        Genode::log("blink starting ", role.c_str(), " ", area.w, "x", area.h);
+        if (fb.size() < size_t(area.w)*area.h*sizeof(uint32_t))
+            throw Failure {"short GUI mapping"};
+        if (panel || notes) {
+            request.construct(env, "request");
+            request->enabled(true);
+        }
+        if (panel) {
+            evaluate.construct(env, "evaluate");
+            evaluate->enabled(true);
+        }
+        auto html = read("/index.html");
+        if (!blink_start(&callbacks, html.data(), html.size(), "/icudtl.dat",
+                         "/blink_resources.pak", area.w, area.h))
+            throw Failure {"renderer startup"};
+        if (panel || notes) state.construct(*this, "state");
+        if (panel) {
+            metrics.construct(*this, "metrics");
+            notice.construct(*this, "notice");
+            result.construct(*this, "result");
+            if (desktop) offer.construct(*this, "offer");
+        } else if (!notes) {
+            // A native-to-JS round trip also exercises the retained context.
+            blink_state("ready", "null", 4);
+        }
+        gui.enqueue<Gui::Session::Command::Title>(view.id(),
+            Gui::Title(notes ? "Notes" : panel ? "Workspace" : "Counter ", panel || notes ? "" : role.c_str()));
+        view.geometry({{0,0},area});
+        paint();
+        gui.input.sigh(input);
+        if (notes) gui.info_sigh(info);
+        Genode::log("blink first frame ", role.c_str());
+    }
+};
+}
+
+void Libc::Component::construct(Libc::Env &env)
+{
+    init_chromium_pool(env);
+    Libc::with_libc([&] {
+        bool desktop = false;
+        env.with_config([&] (Genode::Node const &config) {
+            desktop = config.attribute_value("desktop", false);
+        });
+        try { static Local::Window window(env, desktop); }
+        catch (Local::Failure const &f) {
+            Genode::error("local document: ", f.what);
+            env.parent().exit(1);
+        }
+    });
+}

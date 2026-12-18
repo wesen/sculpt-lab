@@ -1,0 +1,8 @@
+--- a/components/qr_code_generator/BUILD.gn
++++ b/components/qr_code_generator/BUILD.gn
+@@ -47 +47 @@
+-  if (is_qtwebengine) {
++  if (!enable_rust) {
+@@ -54 +54 @@
+-if (!is_qtwebengine){
++if (enable_rust){

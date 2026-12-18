@@ -1,0 +1,43 @@
+--- platform-posix.cc
++++ platform-posix.cc
+@@ -413,6 +413,17 @@
+ // static
+ void* OS::Allocate(void* hint, size_t size, size_t alignment,
+                    MemoryPermission access) {
++#if defined(V8_OS_GENODE)
++  // The component config requests aligned anonymous mappings from libc.
++  // Genode registers each mapping by its original start. A partial munmap
++  // of an alignment prefix frees the entire object, and a suffix has no key.
++  void* mapping = base::Allocate(hint, size, access, PageType::kPrivate);
++  if (mapping && reinterpret_cast<uintptr_t>(mapping) % alignment) {
++    Free(mapping, size);
++    return nullptr;
++  }
++  return mapping;
++#endif
+   size_t page_size = AllocatePageSize();
+   DCHECK_EQ(0, size % page_size);
+   DCHECK_EQ(0, alignment % page_size);
+@@ -481,5 +492,10 @@
+ // static
+ void OS::Release(void* address, size_t size) {
++#if defined(V8_OS_GENODE)
++  // Tail shrink. Keep the backing store until Free receives the original
++  // base. The Genode anonymous munmap implementation frees by base alone.
++  return;
++#endif
+   DCHECK_EQ(0, reinterpret_cast<uintptr_t>(address) % CommitPageSize());
+   DCHECK_EQ(0, size % CommitPageSize());
+   CHECK_EQ(0, munmap(address, size));
+@@ -610,6 +626,11 @@
+ // See AIX version for details.
+ // static
+ bool OS::DecommitPages(void* address, size_t size) {
++#if defined(V8_OS_GENODE)
++  // MAP_FIXED is unavailable. Keep the backing and restore zero contents.
++  memset(address, 0, size);
++  return true;
++#endif
+   DCHECK_EQ(0, reinterpret_cast<uintptr_t>(address) % CommitPageSize());
+   DCHECK_EQ(0, size % CommitPageSize());
+   // From https://pubs.opengroup.org/onlinepubs/9699919799/functions/mmap.html:

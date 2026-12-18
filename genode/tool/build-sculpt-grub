@@ -1,0 +1,15 @@
+#!/bin/bash
+# Build GRUB from the prepared checkout referenced by create_grub2_bootloader.
+set -eu
+cd "$(dirname "$0")/../build/boot"
+for target in i386-pc x86_64-efi i386-efi; do
+    mkdir -p "$target"
+    (
+        cd "$target"
+        if [ ! -f Makefile ]; then
+            ../grub/configure --quiet --prefix="$PWD/install" --disable-werror \
+                --disable-nls --with-platform="${target#*-}" --target="${target%-*}"
+        fi
+        make -j2 install
+    )
+done

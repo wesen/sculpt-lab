@@ -1,0 +1,46 @@
+#!/bin/bash
+# Assemble both PCs from the isolated source depot. Pass the manifest directory.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+manifest=${1:-build}
+profile=${2:-falkon}
+case "$profile" in
+    falkon) prefix=source ;;
+    html|duo|native|blink|workspace)
+        prefix=source-$profile
+        if [[ $profile == workspace ]]; then
+            ./repos/gems/experiments/workspace/build
+            packages=(folio js_store js_console js_monitor js_notices)
+        elif [[ $profile == blink ]]; then
+            ./repos/gems/experiments/blink/build
+            packages=(blink_alpha blink_beta)
+        elif [[ $profile == native ]]; then
+            ./repos/gems/experiments/native_html/build
+            packages=(native_alpha native_beta)
+        else
+            ./repos/gems/experiments/html_window/build "$profile"
+            packages=(html_window)
+            if [[ $profile == duo ]]; then packages=(html_alpha html_beta); fi
+        fi
+        for pkg in "${packages[@]}"; do
+            ./tool/depot/dependencies lab/pkg/x86_64/"$pkg"/local >/dev/null
+        done
+        ;;
+    *) echo "Expected falkon, html, duo, native, blink or workspace" >&2; exit 1 ;;
+esac
+for user in cproc genodelabs; do
+    test ! -L "depot/$user/bin"
+done
+xargs ./tool/depot/dependencies <"$manifest/roots" | grep '/bin/' | LC_ALL=C sort -u >build/resolved
+diff -u "$manifest/closure" build/resolved
+while IFS=/ read -r user kind arch name version; do
+    base="depot/$user/bin/$arch/$name/$version"
+    test -d "depot/$user/src/$name/$version"
+    test -f "$base.hash"
+    find "$base" -type f -exec sha256sum {} +
+done <build/resolved >build/target.sha256
+./tool/pack-sculpt-boot
+for kernel in sel4 hw; do
+    ./tool/pack-sculpt-image "$profile" "$kernel" "../$prefix-$kernel.img"
+done
+sha256sum --quiet -c build/target.sha256

@@ -1,0 +1,12 @@
+--- a/mojo/core/channel.cc
++++ b/mojo/core/channel.cc
+@@ -902,0 +903,9 @@
++#if BUILDFLAG(IS_GENODE)
++  if (endpoint.platform_handle().is_genode()) {
++    scoped_refptr<Channel> CreateGenodeChannel(
++        Channel::Delegate*, PlatformChannelEndpoint,
++        scoped_refptr<base::SingleThreadTaskRunner>);
++    return CreateGenodeChannel(delegate, std::move(endpoint),
++                               std::move(io_task_runner));
++  }
++#endif

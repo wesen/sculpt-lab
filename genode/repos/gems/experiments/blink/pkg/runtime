@@ -1,0 +1,26 @@
+runtime | ram: 2G | caps: 10000 | binary: blink_window | config: blink.config
++ requires
+  + gui
+  + rtc
+  + rm
++ content
+  + rom blink_window
+  + rom blink.config
+  + rom role
+  + rom index.html
+  + rom fonts.conf
+  + rom Vera.ttf
+  + rom VeraMono.ttf
+  + rom icudtl.dat
+  + rom blink_resources.pak
+  + rom blink_strings_en-US.pak
+  + rom expat.lib.so
+  + rom nss3.lib.so
+  + rom libc.lib.so
+  + rom libm.lib.so
+  + rom stdcxx.lib.so
+  + rom vfs.lib.so
+  + rom vfs_jitterentropy.lib.so
+  + rom vfs_pipe.lib.so
+  + rom vfs_xoroshiro.lib.so
+-

@@ -1,0 +1,26 @@
+#!/bin/bash
+# Compose existing, staged Folio and Web packages with a single offer route.
+set -euo pipefail
+cd "$(dirname "$0")/../../../.."
+source repos/gems/experiments/html_window/counters.inc
+install_layout
+
+desktop_package() {
+    local source=$1 target=$2 service=$3
+    local pkg=depot/lab/pkg/$target/local raw=depot/lab/raw/$target/local
+    local base=depot/lab/pkg/$source/local
+    mkdir -p "$pkg" "$raw"
+    cp "$base/archives" "$pkg/"
+    echo "lab/raw/$target/local" >>"$pkg/archives"
+    sed -e "s/$source[.]config/$target.config/g" \
+        -e "/^+ requires$/a\\  + $service offer" "$base/runtime" >"$pkg/runtime"
+    sed '1s/^config$/config | desktop: yes/' \
+        "depot/lab/raw/$source/local/$source.config" >"$raw/$target.config"
+    tool/hid check "$pkg/runtime"
+    tool/hid check "$raw/$target.config"
+    test "$(tool/hid get 'config | : desktop' "$raw/$target.config")" = yes
+    tool/depot/dependencies "lab/pkg/x86_64/$target/local" >/dev/null
+}
+
+desktop_package web_browser desk_browser report
+desktop_package folio desk_folio rom

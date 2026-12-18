@@ -1,0 +1,18 @@
+--- a/mojo/public/cpp/system/platform_handle.cc
++++ b/mojo/public/cpp/system/platform_handle.cc
+@@ -63 +63,4 @@
+-#if BUILDFLAG(IS_WIN)
++#if BUILDFLAG(IS_GENODE)
++  PlatformHandle::ToMojoPlatformHandle(PlatformHandle(std::move(handle)),
++                                       &platform_handles[0]);
++#elif BUILDFLAG(IS_WIN)
+@@ -119 +122,8 @@
+-#if BUILDFLAG(IS_WIN)
++#if BUILDFLAG(IS_GENODE)
++  if (num_platform_handles != 1 ||
++      platform_handles[0].type != MOJO_PLATFORM_HANDLE_TYPE_GENODE) {
++    return {};
++  }
++  region_handle =
++      PlatformHandle::FromMojoPlatformHandle(&platform_handles[0]).TakeGenode();
++#elif BUILDFLAG(IS_WIN)

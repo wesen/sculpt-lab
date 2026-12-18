@@ -1,0 +1,147 @@
+--- a/main.cc
++++ b/main.cc
+@@ -14,0 +15 @@
++#include <timer_session/connection.h>
+@@ -24,0 +26,27 @@
++
++/* Sample at the Genode init heartbeat cadence. The two independent
++   high-water marks are observations, never limits or quota changes. */
++struct Pd_sample
++{
++	Genode::Env &env;
++	Timer::Connection timer { env };
++	Genode::Signal_handler<Pd_sample> tick { env.ep(), *this, &Pd_sample::sample };
++	Genode::size_t ram = 0, caps = 0;
++
++	void sample()
++	{
++		auto const stat = env.pd().stats();
++		if (stat.ram.used.value <= ram && stat.caps.used.value <= caps) return;
++		ram  = Genode::max(ram, Genode::size_t(stat.ram.used.value));
++		caps = Genode::max(caps, Genode::size_t(stat.caps.used.value));
++		Genode::log("Web PD sampled peaks ram=", ram, " caps=", caps,
++		            " limits=", stat.ram.limit.value, "/", stat.caps.limit.value);
++	}
++
++	Pd_sample(Genode::Env &env) : env(env)
++	{
++		timer.sigh(tick);
++		timer.trigger_periodic(1000 * 1000);
++		sample();
++	}
++};
+@@ -137,3 +165,3 @@
+-	/* The broker holds the backing RAM for this one-document session.
+-	   Bound aggregate retention to the configured maximum Mojo message.
+-	   Capability equality identifies a grant in this PD. */
++	/* Each grant has a local and a remote reference count. A local count
++	   also protects a staged capability until the peer actually takes it.
++	   The peer never chooses which side of the ledger an RPC modifies. */
+@@ -144,0 +173 @@
++		size_t local, remote;
+@@ -149 +178,2 @@
+-	size_t allocated = 0;
++	size_t allocated = 0, peak = 0;
++	uint64_t granted = 0;
+@@ -167,0 +198,5 @@
++		return allocate_region(info, true);
++	}
++
++	Dataspace_capability allocate_region(Region_info info, bool remote)
++	{
+@@ -170 +205 @@
+-		if (!info.size || info.size > limit - allocated || !(info.high || info.low) ||
++		if (!info.size || info.size > limit || !(info.high || info.low) ||
+@@ -174 +209,5 @@
+-		if (bytes > limit - allocated) return { };
++		if (bytes > limit - allocated) {
++			Genode::error("Web grants live=", allocated, " requested=", bytes,
++			              " limit=", limit);
++			return { };
++		}
+@@ -177 +216,2 @@
+-			try { regions = new (heap) Region { a.cap, info, regions }; }
++			try { regions = new (heap) Region {
++				a.cap, info, regions, remote ? 0u : 1u, remote ? 1u : 0u }; }
+@@ -179,0 +220,6 @@
++			peak = Genode::max(peak, allocated);
++			uint64_t const before = granted;
++			granted += bytes;
++			if (!before || granted / limit != before / limit)
++				Genode::log("Web grants cumulative=", granted, " live=", allocated,
++				            " peak=", peak, " limit=", limit);
+@@ -183,0 +230,31 @@
++	}
++
++	bool reference(Dataspace_capability cap, bool acquire) override
++	{
++		return adjust_reference(cap, true, acquire);
++	}
++
++	bool adjust_reference(Dataspace_capability cap, bool remote, bool acquire)
++	{
++		if (!cap.valid()) return false;
++		Genode::Mutex::Guard guard(regions_mutex);
++		Region **p = &regions;
++		while (*p && (*p)->cap != cap) p = &(*p)->next;
++		if (!*p) return false;
++		Region &r = **p;
++		size_t &refs = remote ? r.remote : r.local;
++		if (!refs) return false;
++		if (acquire) {
++			if (refs == SIZE_MAX) return false;
++			++refs;
++		} else {
++			--refs;
++			if (!r.local && !r.remote) {
++				size_t const bytes = Genode::align_addr(r.info.size, Genode::AT_PAGE);
++				*p = r.next;
++				allocated -= bytes;
++				env.ram().free(r.cap, bytes);
++				Genode::destroy(heap, &r);
++			}
++		}
++		return true;
+@@ -200,3 +277,8 @@
+-		if (!launch.valid() || seq < received || seq - received >= WINDOW ||
+-		    !describe(cap).size) return false;
+-		return link.incoming[seq % WINDOW].stage(seq, i, cap);
++		if (!launch.valid() || seq < received || seq - received >= WINDOW) return false;
++		Genode::Mutex::Guard guard(regions_mutex);
++		auto *r = lookup(cap);
++		if (!r || !r->remote || r->local == SIZE_MAX ||
++		    !link.incoming[seq % WINDOW].stage(seq, i, cap)) return false;
++		/* The browser owns this reference from here through receipt. */
++		++r->local;
++		return true;
+@@ -208 +290,8 @@
+-		return link.outgoing[seq % WINDOW].take(seq, i);
++		auto cap = link.outgoing[seq % WINDOW].take(seq, i);
++		Genode::Mutex::Guard guard(regions_mutex);
++		auto *r = lookup(cap);
++		if (!r || !r->local || r->remote == SIZE_MAX) return { };
++		/* Hand the staged reference to the receiving renderer. */
++		--r->local;
++		++r->remote;
++		return cap;
+@@ -213,0 +303,12 @@
++
++Dataspace_capability Link::allocate(Region_info info)
++{
++	return broker ? Transport::broker->allocate_region(info, false)
++	              : session.allocate(info);
++}
++
++bool Link::reference(Dataspace_capability cap, bool acquire)
++{
++	return broker ? Transport::broker->adjust_reference(cap, false, acquire)
++	              : session.reference(cap, acquire);
++}
+@@ -268,0 +370,5 @@
++	}
++
++	bool reference(Dataspace_capability cap, bool acquire) override
++	{
++		return call<Rpc_reference>(cap, acquire);
+@@ -349,0 +456 @@
++		static Transport::Pd_sample sample(env);

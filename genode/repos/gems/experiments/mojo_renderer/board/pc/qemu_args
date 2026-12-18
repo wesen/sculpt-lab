@@ -1,0 +1,4 @@
+-machine q35
+-cpu max
+-nic none
+-no-reboot

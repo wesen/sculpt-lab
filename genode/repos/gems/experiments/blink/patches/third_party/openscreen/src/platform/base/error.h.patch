@@ -1,0 +1,6 @@
+--- a/third_party/openscreen/src/platform/base/error.h
++++ b/third_party/openscreen/src/platform/base/error.h
+@@ -8,2 +8,3 @@
+ #include <cassert>
++#include <cstdint>
+ #include <ostream>

@@ -1,0 +1,96 @@
+# Start the same Chromium executable twice, with separate address spaces.
+build { test/mojo_ipcz }
+create_boot_directory
+set depot [genode_dir]/depot/genodelabs/bin/x86_64
+foreach binary { core-sel4.a ld.lib.so sel4-pc timer } {
+    copy_file $depot/base-sel4-x86/2026-12-16/$binary [run_dir]/genode/$binary
+}
+copy_file $depot/init/2026-10-26/init [run_dir]/genode/init
+set libs [genode_dir]/depot/cproc/bin/x86_64
+set modules { }
+foreach file {
+    libc/2026-10-27-a/libc.lib.so
+    libc/2026-10-27-a/libm.lib.so
+    stdcxx/2026-10-27/stdcxx.lib.so
+    vfs/2026-10-22/vfs.lib.so
+    vfs_pipe/2026-10-27/vfs_pipe.lib.so
+    vfs_xoroshiro/2026-10-22/vfs_xoroshiro.lib.so
+    vfs_jitterentropy/2026-10-22/vfs_jitterentropy.lib.so
+} {
+    copy_file $libs/$file [run_dir]/genode/[file tail $file]
+    lappend modules [file tail $file]
+}
+
+set config {
+config
++ parent-provides
+  + service ROM
+  + service IRQ
+  + service IO_MEM
+  + service IO_PORT
+  + service PD
+  + service RM
+  + service CPU
+  + service LOG
++ default | caps: 100 | ram: 1M
++ start timer
+  + provides | + service Timer
+  + route | + any-service | + parent
+}
+# Start with the quota of the libc socket_fs test in libports/run/netty.inc.
+# The initial seL4 boot exhausted that capability quota while establishing
+# page mappings. Reserve an additional cap per 4 KiB of executable inputs.
+set caps 200
+foreach binary [concat {mojo_ipcz ld.lib.so} $modules] {
+    set path [run_dir]/genode/$binary
+    if {$binary eq "mojo_ipcz"} { set path bin/$binary }
+    incr caps [expr {([file size $path] + 4095) / 4096}]
+}
+puts "Mojo processes receive $caps capabilities each"
+foreach {role broker} {broker yes peer no} {
+    append config "
++ start mojo_$role | caps: $caps | ram: 32M
+  + binary mojo_ipcz
+  + config | broker: $broker
+    + vfs
+      + dir dev
+        + dir pipe | + pipe
+        + device log | + log
+        + device entropy | + jitterentropy
+        + device random | + xoroshiro | seed_path: /dev/entropy
+        + device urandom | + xoroshiro | seed_path: /dev/entropy
+      + dir tmp | + ram
+    + libc | stdout: /dev/log | stderr: /dev/log | pipe: /dev/pipe | rng: /dev/urandom
+"
+    if {$role eq "broker"} { append config "  + provides | + service Transport\n" }
+    append config {
+  + route
+    + service ROM | unscoped_label: mojo_ipcz | + parent
+    + service ROM | unscoped_label: ld.lib.so | + parent
+    + service PD  | + parent
+    + service CPU | + parent
+    + service LOG | + parent
+    + service Timer | + child timer
+}
+    if {$role eq "peer"} { append config "    + service Transport | + child mojo_broker\n" }
+    foreach binary $modules {
+        # The dynamic loader asks in the child's label scope.
+        append config "    + service ROM | label: $binary | + parent\n"
+    }
+}
+append config "-\n"
+install_config $config
+
+build_boot_image [build_artifacts]
+set started [clock milliseconds]
+run_genode_until {.*child "mojo_peer" exited with exit value 0.*\n} 60
+assert {[regexp {Mojo broker sent invitation with three message pipes} $output]}
+assert {[regexp {Mojo peer accepted invitation and extracted three pipes} $output]}
+assert {[regexp {Mojo peer verified sealed page and updated writable page} $output]}
+assert {[regexp {Mojo broker verified returned handles and peer mutation} $output]}
+assert {[regexp -all {Mojo observed remote pipe close} $output] == 2}
+assert {[regexp {Mojo session disconnect closed the third pipe} $output]}
+assert {[regexp {Mojo broker node shut down} $output]}
+assert {[regexp {Mojo peer node shut down, transport test passed} $output]}
+assert {![regexp {attempt to handle the same signal context twice} $output]}
+puts "Mojo boot and probe took [expr {[clock milliseconds] - $started}] ms"

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Window lab</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#12242d;color:#f6f1df;font:18px "DejaVu Sans",sans-serif}
+main{max-width:42em;margin:auto;padding:7vh 7vw}
+header,footer{display:flex;justify-content:space-between;gap:1em;font:14px monospace;letter-spacing:.05em}
+header{color:#82ead4}
+h1{font-size:clamp(26px,5vw,52px);letter-spacing:-.04em;margin:10vh 0 1rem}
+output{display:block;font:bold clamp(66px,16vw,150px) monospace;line-height:1.3}
+button,input{font:inherit;border:0;border-radius:.35em;padding:.7em 1em}
+button{background:#82ead4;color:#12242d;cursor:pointer}
+button:active{background:white}
+input{background:#223b46;color:white;min-width:0;flex:1}
+form{display:flex;gap:.6em}
+footer{margin-top:8vh;border-top:1px solid #44616a;padding-top:1em}
+</style>
+<main>
+<header><span>SCULPT / WINDOW LAB</span><span id="size"></span></header>
+<h1>Local counter</h1>
+<output id="count">41</output>
+<form>
+<input type="number" value="1" aria-label="Amount" required>
+<button>Add</button>
+</form>
+<footer><span>HTML · CSS · JavaScript</span><span id="events">Starting</span></footer>
+</main>
+<script>
+const sizeLabel = document.querySelector('#size');
+const count = document.querySelector('#count');
+const statusLabel = document.querySelector('#events');
+const input = document.querySelector('input');
+function measure() { sizeLabel.textContent = innerWidth + ' × ' + innerHeight; }
+window.addEventListener('resize', measure);
+measure();
+document.querySelector('form').onsubmit = event => {
+  event.preventDefault();
+  count.value = String(Number(count.value) + input.valueAsNumber);
+  statusLabel.textContent = 'Input received';
+};
+input.focus();
+statusLabel.textContent = 'Ready';
+</script>
+</html>

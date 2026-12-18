@@ -1,0 +1,9 @@
+platform: pc
+system: pc
+gpu: intel
+import: pkg/sculpt_drivers-pc
+deploy: html_duo
+depot_on_disk: yes
+depot: genodelabs cproc
+presets: empty html_duo
+build: app/pc_discover app/sculpt_manager

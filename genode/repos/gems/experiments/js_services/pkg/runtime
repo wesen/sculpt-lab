@@ -1,0 +1,18 @@
+runtime | ram: 64M | caps: 1024 | binary: js_service | config: service.config
++ requires
+  + rtc
+  + rm
++ content
+  + rom js_service
+  + rom service.config
+  + rom role
+  + rom service.js
+  + rom icudtl.dat
+  + rom libc.lib.so
+  + rom libm.lib.so
+  + rom stdcxx.lib.so
+  + rom vfs.lib.so
+  + rom vfs_jitterentropy.lib.so
+  + rom vfs_pipe.lib.so
+  + rom vfs_xoroshiro.lib.so
+-

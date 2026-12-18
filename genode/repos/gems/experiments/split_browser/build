@@ -1,0 +1,24 @@
+#!/bin/bash
+# Run after the GENODE-009 mojo_renderer check populated its private tree.
+set -euo pipefail
+cd "$(dirname "$0")/../../../.."
+root=$(pwd -P)
+out="$root/build/split-browser/x86_64"
+cross="$root/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-"
+export PATH="$root/build/utils/usr/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+python3 repos/gems/experiments/split_browser/build.py
+if [[ ! -e "$out/Makefile" ]]; then
+    tool/create_builddir x86_64 BUILD_DIR="$out"
+fi
+cat > "$out/etc/build.conf" <<'END_CONFIG'
+GENODE_DIR := $(abspath ../../..)
+BASE_DIR := $(GENODE_DIR)/repos/base
+CONTRIB_DIR := $(GENODE_DIR)/contrib
+BOARD := pc
+KERNEL := sel4
+REPOSITORIES := $(GENODE_DIR)/repos/gems/experiments/split_browser \
+                $(GENODE_DIR)/repos/base-sel4 $(BASE_DIR) $(GENODE_DIR)/repos/os \
+                $(GENODE_DIR)/build/mojo-renderer/x86_64/abi
+END_CONFIG
+make -C "$out" -j1 CROSS_DEV_PREFIX="$cross" app/web_browser
+readelf -d "$out/app/web_browser/web_browser" | grep NEEDED

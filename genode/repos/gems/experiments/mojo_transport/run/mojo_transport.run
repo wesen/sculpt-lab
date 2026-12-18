@@ -1,0 +1,52 @@
+# Two independently started PDs. Reuse the kernel, core, loader and init already
+# selected for Sculpt. All image generation stays in this private build tree.
+build { test/mojo_transport }
+create_boot_directory
+set depot [genode_dir]/depot/genodelabs/bin/x86_64
+foreach binary { core-sel4.a ld.lib.so sel4-pc } {
+    copy_file $depot/base-sel4-x86/2026-12-16/$binary [run_dir]/genode/$binary
+}
+copy_file $depot/init/2026-10-26/init [run_dir]/genode/init
+
+install_config {
+config
++ parent-provides
+  + service LOG
+  + service PD
+  + service CPU
+  + service ROM
++ default | caps: 60 | ram: 1M
++ start transport_broker
+  + config
+  + provides | + service Transport
+  + route
+    + service ROM | unscoped_label: transport_broker | + parent
+    + service ROM | unscoped_label: ld.lib.so | + parent
+    + service PD  | + parent
+    + service CPU | + parent
+    + service LOG | + parent
++ start transport_peer
+  + config
+  + route
+    + service Transport | + child transport_broker
+    + service ROM | unscoped_label: transport_peer | + parent
+    + service ROM | unscoped_label: ld.lib.so | + parent
+    + service PD  | + parent
+    + service CPU | + parent
+    + service LOG | + parent
+-
+}
+
+build_boot_image [build_artifacts]
+# The first TCG run under concurrent compilation took 21.4 s. Reuse
+# the 60-second deadline of repos/os/run/rtc.run to cover that load.
+set started [clock milliseconds]
+run_genode_until {.*child "transport_peer" exited with exit value 0.*\n} 60
+assert {[regexp -all {broker drained packets=5 staged=0} $output] == 2}
+assert {[regexp -all {peer drained packets=5 replies=5} $output] == 2}
+assert {[regexp -all {broker released session and dataspaces} $output] == 2}
+set after_close [regexp -all -inline {broker after close RAM=[0-9]+ caps=[0-9]+} $output]
+assert {[llength $after_close] == 2}
+assert {[lindex $after_close 0] eq [lindex $after_close 1]} "Broker resource use changed on reopen"
+assert {[regexp {transport test passed} $output]}
+puts "Transport boot and probe took [expr {[clock milliseconds] - $started}] ms"

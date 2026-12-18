@@ -1,0 +1,15 @@
+--- a/base/metrics/field_trial.cc
++++ b/base/metrics/field_trial.cc
+@@ -787 +787,4 @@
+-#if BUILDFLAG(IS_ANDROID)
++#if BUILDFLAG(IS_GENODE)
++  // No descriptor can be inherited for a native Genode capability.
++  return -1;
++#elif BUILDFLAG(IS_ANDROID)
+@@ -1127,0 +1131,4 @@
++#if BUILDFLAG(IS_GENODE)
++  // The POSIX command line cannot identify a Genode dataspace.
++  return base::unexpected(SharedMemError::kInvalidHandle);
++#else
+@@ -1211,0 +1219 @@
++#endif  // BUILDFLAG(IS_GENODE)

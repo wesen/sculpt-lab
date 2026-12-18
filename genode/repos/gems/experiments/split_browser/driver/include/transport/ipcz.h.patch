@@ -1,0 +1,13 @@
+--- a/include/transport/ipcz.h
++++ b/include/transport/ipcz.h
+@@ -25,0 +26,2 @@
++	/* The RPC can only adjust the remote side of a grant. */
++	virtual bool reference(Dataspace_capability, bool acquire) = 0;
+@@ -31,0 +34 @@
++	GENODE_RPC(Rpc_reference, bool, reference, Dataspace_capability, bool);
+@@ -35 +38 @@
+-	                             Rpc_ready, Rpc_launch_args);
++	                             Rpc_ready, Rpc_launch_args, Rpc_reference);
+@@ -57,0 +61,2 @@
++	Dataspace_capability allocate(Region_info);
++	bool reference(Dataspace_capability, bool acquire);

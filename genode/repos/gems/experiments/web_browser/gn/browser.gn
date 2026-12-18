@@ -1,0 +1,2 @@
+import("//.gn")
+root = "//genode_browser:browser"

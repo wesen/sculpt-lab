@@ -1,0 +1,5 @@
+--- a/ui/gl/BUILD.gn
++++ b/ui/gl/BUILD.gn
+@@ -259 +259 @@
+-    if (use_egl && !is_fuchsia) {
++    if (use_egl && !is_fuchsia && !use_static_angle) {

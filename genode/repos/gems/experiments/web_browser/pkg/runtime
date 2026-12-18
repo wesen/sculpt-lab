@@ -1,0 +1,31 @@
+runtime | ram: 2G | caps: 10000 | binary: web_browser | config: web_browser.config
++ requires
+  + gui
+  + nic
+  + rtc
+  + rm
++ content
+  + rom web_browser
+  + rom web_browser.config
+  + rom start.html
+  + rom start.js
+  + rom icudtl.dat
+  + rom headless_lib_data.pak
+  + rom headless_lib_strings.pak
+  + rom fonts.conf
+  + rom Vera.ttf
+  + rom VeraMono.ttf
+  + rom expat.lib.so
+  + rom freebl3.lib.so
+  + rom nss3.lib.so
+  + rom nssckbi.lib.so
+  + rom softokn3.lib.so
+  + rom libc.lib.so
+  + rom libm.lib.so
+  + rom stdcxx.lib.so
+  + rom vfs.lib.so
+  + rom vfs_jitterentropy.lib.so
+  + rom vfs_lwip.lib.so
+  + rom vfs_pipe.lib.so
+  + rom vfs_qtwebengine_shm.lib.so
+-

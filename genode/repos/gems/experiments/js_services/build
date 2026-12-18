@@ -1,0 +1,67 @@
+#!/bin/bash
+# Reuse the standalone V8 archive produced by native_html/build-v8.py.
+set -euo pipefail
+cd "$(dirname "$0")/../../../.."
+src=$PWD/repos/gems/experiments/js_services
+depot=${1:-$PWD/depot}
+test -s build/native-v8/out/obj/v8/libv8_monolith.a
+test -s build/native-v8/out/icudtl.dat
+mkdir -p "$depot/lab/src/js_service"
+if [[ ! -e $depot/lab/api ]]; then ln -s "$depot/cproc/api" "$depot/lab/api"; fi
+if [[ ! -e $depot/lab/src/js_service/local ]]; then
+    ln -s "$src" "$depot/lab/src/js_service/local"
+fi
+out=$depot/lab/bin/x86_64/js_service/local
+cross=$PWD/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-
+if [[ -f $out.build/Makefile && $out.build/etc/build.conf -nt $src/used_apis ]]; then
+    make -j2 -C "$out.build" SERVICE_ROOT="$PWD" CROSS_DEV_PREFIX="$cross"
+    mkdir -p "$out"
+    cp -L "$out.build/bin/js_service" "$out/"
+else
+    make -j2 -f tool/depot/mk/build_bin_archive js_service/local \
+        USER=lab SPEC=x86_64 DEPOT_DIR="$depot" KEEP_BUILD_DIR=1 \
+        SERVICE_ROOT="$PWD" CROSS_DEV_PREFIX="$cross"
+fi
+readelf -d "$out/js_service" | grep NEEDED
+mkdir -p "$depot/lab/raw/js_service/local"
+cp build/native-v8/out/icudtl.dat "$depot/lab/raw/js_service/local/"
+install_role() {
+    local role=$1 raw=$depot/lab/raw/js_$1/local pkg=$depot/lab/pkg/js_$1/local
+    shift
+    mkdir -p "$raw" "$pkg"
+    cp "$src/pkg/archives" "$pkg/"
+    echo "lab/raw/js_$role/local" >>"$pkg/archives"
+    {
+        head -n 2 "$src/pkg/runtime"
+        for channel in "$@"; do echo "  + $channel"; done
+        tail -n +3 "$src/pkg/runtime"
+    } >"$pkg/runtime"
+    if [[ $role == store || $role == notes || $role == notes_fault ]]; then
+        sed '/^+ vfs$/a\  + dir data | + fs | label: recall -> / | writeable: yes' \
+            "$src/raw/service.config" >"$raw/service.config"
+    else
+        cp "$src/raw/service.config" "$raw/"
+    fi
+    printf %s "$role" >"$raw/role"
+    if [[ $role == notes* ]]; then
+        local entry=${role#notes_}
+        if [[ $role == notes ]]; then entry=service; fi
+        cp "$src/../workspace/dist/notes/$entry.js" "$raw/service.js"
+    elif [[ $role == store || $role == console ]]; then
+        cat "$src/raw/protocol.js" "$src/raw/$role.js" >"$raw/service.js"
+    else
+        cp "$src/raw/$role.js" "$raw/service.js"
+    fi
+}
+if [[ ${2:-} == notes ]]; then
+    for role in notes notes_fault; do
+        install_role "$role" 'file_system | label: recall | writeable: yes' 'rom request' 'report state'
+    done
+    install_role notes_probe 'rom state' 'report request'
+    exit 0
+fi
+install_role store 'file_system | label: recall | writeable: yes' 'rom request' 'report state'
+install_role notices 'rom state' 'report notice'
+install_role monitor 'rom runtime_state' 'report metrics'
+install_role console 'rom state' 'rom evaluate' 'report result'
+install_role probe 'rom state' 'rom notice' 'rom metrics' 'rom result' 'report request' 'report evaluate'

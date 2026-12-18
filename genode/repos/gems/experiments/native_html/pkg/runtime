@@ -1,0 +1,21 @@
+runtime | ram: 2G | caps: 10000 | binary: native_html | config: native.config
++ requires
+  + gui
+  + rtc
+  + rm
++ content
+  + rom native_html
+  + rom native.config
+  + rom role
+  + rom index.html
+  + rom host.js
+  + rom Vera.ttf
+  + rom icudtl.dat
+  + rom libc.lib.so
+  + rom libm.lib.so
+  + rom stdcxx.lib.so
+  + rom vfs.lib.so
+  + rom vfs_jitterentropy.lib.so
+  + rom vfs_pipe.lib.so
+  + rom vfs_xoroshiro.lib.so
+-

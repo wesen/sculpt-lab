@@ -1,0 +1,28 @@
+*{box-sizing:border-box}
+body{margin:0;background:#fffef9;color:#243d38;font:16px Lato,sans-serif}
+main{display:flex;flex-direction:column;height:100vh}
+header,footer,button,.actions,.meta,footer span,.mark{display:flex;align-items:center}
+header,footer{background:#f7f8f3;padding:0 26px;gap:13px;user-select:none}
+header{height:76px;border-bottom:1px solid #e2e6dd;font-size:21px}
+svg{width:17px;height:17px;stroke-width:1.8}
+.mark{background:#deebe2;border-radius:10px;justify-content:center;width:39px;height:39px;color:#32634d}
+.mark svg{width:23px;height:23px}
+.actions,.volume{margin-left:auto}
+.actions{gap:8px}
+button{font:700 15px Lato,sans-serif;background:transparent;border:0;border-radius:7px;padding:10px 17px;gap:9px;color:#3f5a50}
+button:hover{background:#edf0e9}
+button.primary{background:#2d6050;color:white}
+button.primary:hover{background:#214839}
+button:disabled{opacity:.48}
+section{padding:50px 66px 25px;flex:1;display:flex;flex-direction:column}
+.meta{font:bold 12px Lato,sans-serif;letter-spacing:1.7px;color:#74857e;gap:17px}
+.meta span{color:#366454}
+.meta i{height:1px;background:#dfe5da;flex:1}
+textarea{flex:1;border:none;resize:none;outline:none;background:none;margin:30px 0 0;padding:0;color:#293e36;font:20px/1.7 Lato,'DejaVu Sans',sans-serif;caret-color:#26775a}
+textarea::first-line{font-size:32px;font-weight:900}
+textarea::placeholder{color:#95a69b}
+p{color:#994728}
+footer{height:51px;border-top:1px solid #e2e6dd;font-size:14px;color:#5a6c65;gap:24px}
+footer span{gap:8px}
+footer span:first-child{color:#30644e;font-weight:bold}
+footer svg{width:16px;height:16px}

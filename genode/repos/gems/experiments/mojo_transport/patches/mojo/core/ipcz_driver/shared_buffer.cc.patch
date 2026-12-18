@@ -1,0 +1,11 @@
+--- a/mojo/core/ipcz_driver/shared_buffer.cc
++++ b/mojo/core/ipcz_driver/shared_buffer.cc
+@@ -64,0 +65,2 @@
++#elif BUILDFLAG(IS_GENODE)
++  return handles[0].TakeGenode();
+@@ -175 +177 @@
+-    BUILDFLAG(IS_ANDROID)
++    BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_GENODE)
+@@ -217 +219 @@
+-    BUILDFLAG(IS_ANDROID)
++    BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_GENODE)

@@ -1,0 +1,63 @@
+# Linux builds Torque and mksnapshot. Genode builds the library for the guest.
+import("//build/toolchain/gcc_toolchain.gni")
+
+declare_args() {
+  genode_root = ""
+  genode_chromium = false
+}
+
+gcc_toolchain("host") {
+  cc = "/usr/bin/cc"
+  cxx = "/usr/bin/c++"
+  ld = cxx
+  ar = "/usr/bin/ar"
+  nm = "/usr/bin/nm"
+
+  # This source distribution's no_symbols config still emits -g2.
+  extra_cppflags = "-g0 -O1"
+  toolchain_args = {
+    current_os = "linux"
+    current_cpu = "x64"
+    v8_current_cpu = "x64"
+  }
+}
+
+gcc_toolchain("target") {
+  compiler = "$genode_root/build/utils/usr/local/genode/tool/25.05"
+  api = "$genode_root/depot/cproc/api"
+  libc = "$api/libc/2026-10-27/include"
+  stdcxx = "$api/stdcxx/2026-09-28/include"
+
+  cc = "$compiler/bin/genode-x86-gcc"
+  cxx = "$compiler/bin/genode-x86-g++"
+  ld = cxx
+  ar = "$compiler/bin/genode-x86-ar"
+  nm = "$compiler/bin/genode-x86-nm"
+  extra_cppflags = "-g0"
+  extra_cflags =
+      "-D__FreeBSD__=12 -D__GENODE__ " +
+      "-ffunction-sections -fno-strict-aliasing -nostdinc -m64 " +
+      "-mcmodel=large -march=x86-64-v2 -fPIC " +
+      "-I$stdcxx/stdcxx -I$stdcxx/stdcxx/std -I$stdcxx/stdcxx/c_global " +
+      "-I$stdcxx/spec/x86_64/stdcxx -I$libc/libc -I$libc/spec/x86_64/libc " +
+      "-I$libc/spec/x86/libc -I$libc/libc-genode -I$libc/spec/x86 " +
+      "-I$libc/spec/x86_64 -I$stdcxx/spec/x86_64 -I$libc -I$stdcxx " +
+      "-I$compiler/lib/gcc/x86_64-pc-elf/14.2.0/include"
+  if (genode_chromium) {
+    # The guest needs libc, not the build machine's platform headers.
+    nss = "$api/nss3/2025-05-26/include"
+    mesa = "$api/mesa-minimal/2026-10-13/include"
+    extra_cppflags += " -O1"
+    extra_cflags +=
+        " -I$nss/nspr -I$nss/nss -I$api/expat/2026-10-13/include" +
+        " -I$mesa -I$mesa/drm-uapi"
+  }
+  extra_cxxflags = "-fno-extern-tls-init " + extra_cflags
+  toolchain_args = {
+    # Chromium's BSD configuration supplies the libc dialect. The cross
+    # compiler, target headers and V8_OS_GENODE control the actual ABI.
+    current_os = "freebsd"
+    current_cpu = "x64"
+    v8_current_cpu = "x64"
+  }
+}

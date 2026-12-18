@@ -1,0 +1,7 @@
+--- a/components/resources/components_resources.grd
++++ b/components/resources/components_resources.grd
+@@ -17,3 +17,3 @@
+       <part file="commerce_resources.grdp" />
+-      <!--<part file="dom_distiller_resources.grdp" />-->
++      <part file="dom_distiller_resources.grdp" />
+       <part file="management_resources.grdp" />

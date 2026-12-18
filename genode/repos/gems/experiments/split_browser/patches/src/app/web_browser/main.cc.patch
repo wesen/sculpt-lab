@@ -1,0 +1,47 @@
+--- a/src/app/web_browser/main.cc
++++ b/src/app/web_browser/main.cc
+@@ -7,2 +7,3 @@
+-#include <libc/component.h>
+-#include "pool.h"
++#include <atomic>
++#include <base/attached_rom_dataspace.h>
++#include <transport/ipcz.h>
+@@ -21 +22 @@
+-    Libc::Env &env;
++    Genode::Env &env;
+@@ -36 +37 @@
+-    bool closed = false;
++    std::atomic<bool> closed { false };
+@@ -112 +113 @@
+-    int run()
++    Browser_view const &open()
+@@ -118 +119 @@
+-        gui.enqueue<Gui::Session::Command::Title>(view.id(), Gui::Title("Web"));
++        gui.enqueue<Gui::Session::Command::Title>(view.id(), Gui::Title("Web - separate renderer"));
+@@ -121 +122 @@
+-        Browser_view const callbacks { this, area.w, area.h, drain_input,
++        static Browser_view const callbacks { this, area.w, area.h, drain_input,
+@@ -123 +124 @@
+-        return browser_main(&callbacks);
++        return callbacks;
+@@ -129 +130 @@
+-void Libc::Component::construct(Libc::Env &env)
++Browser_view const &browser_view()
+@@ -131,11 +132,6 @@
+-    init_chromium_pool(env);
+-    Libc::with_libc([&] {
+-        bool desktop = false;
+-        env.with_config([&] (Genode::Node const &config) {
+-            desktop = config.attribute_value("desktop", false);
+-        });
+-        static Window window { env, desktop };
+-        int const result = window.run();
+-        Genode::log("web_browser stopped, result=", result);
+-        env.parent().exit(result);
+-    });
++    // The browser's worker owns the GUI. Its entrypoint still dispatches
++    // Gui status and transport signals while ContentMain is running.
++    auto &env = Transport::active_link->env;
++    Genode::Attached_rom_dataspace config { env, "config" };
++    static Window window { env, config.node().attribute_value("desktop", false) };
++    return window.open();

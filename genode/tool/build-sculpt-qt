@@ -1,0 +1,25 @@
+#!/bin/bash
+# Run from a source-only depot with the Falkon binary closure in build/closure.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+host="$PWD/build/tool/qt6.8.3/25.05/install"
+"$host/libexec/moc" -v
+"$host/libexec/gn" --version
+cross="$PWD/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-"
+jobs=${1:-$(nproc)}
+while IFS=/ read -r user kind arch component version; do
+    case "$component" in qt6_*|falkon_qt6) ;; *) continue ;; esac
+    output="depot/$user/$kind/$arch/$component/$version"
+    if [[ -f "$output.hash" && -d "$output" ]]; then continue; fi
+    # Keep the Ninja graph between retries with identical sources and flags.
+    flags=()
+    if [[ "$component" == qt6_webengine ]]; then
+        flags+=(KEEP_BUILD_DIR=1)
+        if [[ -f "$output.build/Makefile" ]]; then flags+=(-o wiped_build_dir); fi
+    fi
+    date -u
+    echo "Building $component/$version"
+    make -j"$jobs" -f tool/depot/mk/build_bin_archive "${flags[@]}" \
+        USER="$user" SPEC="$arch" CROSS_DEV_PREFIX="$cross" \
+        QT_TOOLS_DIR="$host" NINJAFLAGS="-j$jobs" "$component/$version"
+done <build/closure

@@ -1,0 +1,30 @@
+deploy | info: Notes recovery test
++ option board   | required: yes
++ option sculpt  | required: yes
++ option managed | required: yes
++ option recall_fs
++ option system_clock
+
++ child notes_bus | binary: report_rom | ram: 4M | caps: 100
+  + provides
+    + report
+    + rom
+  + config
+    + policy | label: notes_store -> request | report: notes_probe -> request
+    + policy | label: notes_probe -> state | report: notes_store -> state
+
++ child notes_store | pkg: lab/pkg/js_notes_fault/local
+  + connect
+    + rtc          | + child system_clock
+    + rm           | + parent
+    + fs recall    | + child recall_fs
+    + rom request  | + child notes_bus
+    + report state | + child notes_bus
+
++ child notes_probe | pkg: lab/pkg/js_notes_probe/local
+  + connect
+    + rtc             | + child system_clock
+    + rm              | + parent
+    + report request  | + child notes_bus
+    + rom state       | + child notes_bus
+-

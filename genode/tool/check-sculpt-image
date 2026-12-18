@@ -1,0 +1,125 @@
+#!/bin/bash
+# Compare on-disk runtime binaries with local output in this x86_64 worktree.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+image=$1
+part=$(sgdisk -i 3 "$image")
+start=$(awk '/First sector:/ {print $3}' <<<"$part")
+length=$(awk '/Partition size:/ {print $3}' <<<"$part")
+tmp=$(mktemp -d build/readback.XXXXXXXX)
+trap 'rm -rf -- "$tmp"' EXIT
+dd if="$image" of="$tmp/volume" bs=1M iflag=skip_bytes,count_bytes \
+    skip=$((512*start)) count=$((512*length)) conv=sparse status=none
+debugfs -R "rdump /depot $tmp" "$tmp/volume"
+core=depot/cproc/bin/x86_64/qt6_webengine/2026-10-27-a/libQt6WebEngineCore.lib.so
+if [[ ${2:-} == notes-test || ${2:-} == notes || ${2:-} == native || -d "$tmp/depot/lab/raw/native_alpha" ||
+      ${2:-} == desktop || ${2:-} == web-browser || -d "$tmp/depot/lab/raw/web_browser" ||
+      ${2:-} == workspace || ${2:-} == blink || -d "$tmp/depot/lab/raw/blink_window" ]]; then
+    app=depot/lab/bin/x86_64/native_html/local/native_html
+    packages=(native_alpha native_beta native_html duo_layouter)
+    if [[ ${2:-} == notes-test ]]; then
+        app=depot/lab/bin/x86_64/js_service/local/js_service
+        packages=(js_service js_notes_fault js_notes_probe)
+        test ! -e "$tmp/depot/lab/bin/x86_64/blink_window"
+    elif [[ ${2:-} == notes ]]; then
+        app=depot/lab/bin/x86_64/blink_window/local/blink_window
+        packages=(js_service js_notes blink_window notes desktop_shell html_wm)
+    elif [[ ${2:-} == desktop || -d "$tmp/depot/lab/raw/desk_browser" ]]; then
+        app=depot/lab/bin/x86_64/web_browser/local/web_browser
+        packages=(web_browser desk_browser blink_window folio desk_folio duo_layouter
+                  js_service js_store js_console js_monitor js_notices)
+        if [[ ${2:-} == atlas ]]; then
+            packages=(web_browser desk_browser blink_window folio desk_folio desktop_shell html_wm
+                      js_service js_store js_console js_monitor js_notices)
+        fi
+    elif [[ ${2:-} == web-browser || -d "$tmp/depot/lab/raw/web_browser" ]]; then
+        app=depot/lab/bin/x86_64/web_browser/local/web_browser
+        packages=(web_browser)
+    elif [[ ${2:-} == blink || -d "$tmp/depot/lab/raw/blink_window" ]]; then
+        app=depot/lab/bin/x86_64/blink_window/local/blink_window
+        packages=(blink_alpha blink_beta blink_window duo_layouter)
+        if [[ ${2:-} == workspace || -d "$tmp/depot/lab/raw/folio" ]]; then
+            packages=(blink_window folio js_service js_store js_console js_monitor js_notices)
+        fi
+    fi
+    for name in "${packages[@]}"; do
+        for file in depot/lab/raw/"$name"/local/*; do cmp "$file" "$tmp/$file"; done
+    done
+    # Check all files, including late-loaded plugins outside the app's ELF graph.
+    python3 - "$tmp" "$app" "${packages[@]}" <<'END_AUDIT'
+from pathlib import Path
+import re, subprocess, sys
+
+root = Path(sys.argv[1])
+app = root / sys.argv[2]
+required_apps = {app}
+for target in ("js_service", "blink_window", "desktop_shell"):
+    if target in sys.argv[3:]:
+        required_apps.add(root / f"depot/lab/bin/x86_64/{target}/local/{target}")
+qt = re.compile(r'(^|[/_.-])(lib)?(qt|qgenode|qweb|qml|qquick|falkon)', re.I)
+# Genode's VFS plug-in is named for its first consumer. The browser uses
+# its dataspace-backed files without a Qt runtime. Accept only the exact
+# source-built module below and verify it again against the local depot.
+shm = root / "depot/cproc/bin/x86_64/vfs_qtwebengine_shm/2026-10-22/vfs_qtwebengine_shm.lib.so"
+allow = set()
+if app.name == "web_browser":
+    if not shm.is_file():
+        raise SystemExit("Missing browser shared-memory VFS module")
+    allow = {shm, shm.parent, shm.parent.parent}
+checked = 0
+for f in sorted((root / "depot").rglob("*")):
+    if f not in allow and qt.search(str(f.relative_to(root))):
+        raise SystemExit(f"Qt archive or plugin in native deployment: {f}")
+    if not f.is_file():
+        continue
+    with f.open("rb") as stream:
+        if stream.read(4) != b"\x7fELF":
+            if f == shm:
+                raise SystemExit("Invalid shared-memory VFS module")
+            continue
+    checked += 1
+    dynamic = subprocess.check_output(["readelf","-d",f], text=True)
+    deps = re.findall(r"\(NEEDED\).*?\[(.*?)\]", dynamic)
+    if any(qt.search(name) for name in deps):
+        raise SystemExit(f"Qt dependency in {f}: {deps}")
+    if f == shm:
+        if deps:
+            raise SystemExit(f"Unexpected VFS dependencies: {deps}")
+        print(f.name, "Genode shared-memory VFS, no NEEDED entries")
+    if f in required_apps:
+        required_apps.remove(f)
+        print(f.name, "NEEDED", *deps)
+        required = {"ld.lib.so","libc.lib.so","libm.lib.so","stdcxx.lib.so"}
+        allowed = required | ({"expat.lib.so","nss3.lib.so"} if f.name in {"blink_window", "web_browser", "desktop_shell"} else set())
+        if not required <= set(deps) <= allowed:
+            raise SystemExit(f"Unexpected {f.name} dependencies: {deps}")
+if required_apps:
+    raise SystemExit(f"Missing application or invalid ELF: {required_apps}")
+print(f"Checked {checked} ELF files and all depot paths for Qt")
+END_AUDIT
+elif [[ -d "$tmp/depot/lab" ]]; then
+    app=depot/lab/bin/x86_64/html_window/local/html_window
+    packages=(html_window)
+    if [[ ${2:-} == duo || -d "$tmp/depot/lab/raw/html_alpha" ]]; then
+        packages=(html_alpha html_beta)
+        rules=depot/lab/raw/duo_layouter/local/window_layouter.config
+        cmp "$rules" "$tmp/$rules"
+    fi
+    for pkg in "${packages[@]}"; do
+        for file in depot/lab/raw/"$pkg"/local/{index.html,html_window.config}; do
+            cmp "$file" "$tmp/$file"
+        done
+    done
+else
+    app=depot/cproc/bin/x86_64/falkon_qt6/2026-10-27/falkon
+fi
+if [[ $app != */js_service && $app != */native_html && $app != */blink_window && $app != */web_browser ]]; then
+    test -s "$tmp/$core"
+fi
+test -s "$tmp/$app"
+# Enumerate files on the actual ext2 volume. Require matching build output for each.
+(cd "$tmp"; find depot/*/bin/x86_64 -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) >"$image.sha256"
+sha256sum -c --quiet "$image.sha256"
+wc -l "$image.sha256"
+awk -v a="$app" -v c="$core" '$2 == a || $2 == c' "$image.sha256"
+debugfs -R 'cat /boot/bender' "$tmp/volume" | cmp - build/boot/disk/boot/bender

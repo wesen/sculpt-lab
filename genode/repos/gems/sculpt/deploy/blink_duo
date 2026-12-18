@@ -1,0 +1,32 @@
+deploy | info: local Blink documents
+
++ option board   | required: yes
++ option sculpt  | required: yes
++ option managed | required: yes
+
++ option recall_fs
++ option duo_wm
++ option black_hole
++ option system_clock
+
++ child html_backdrop | pkg: sticks_blue_backdrop | priority: bg
+  + connect | + gui | + child gui | label: backdrop
+  + config
+    + libc
+    + vfs
+      + rom genode_logo.png
+      + rom grid.png
+    + fill | color: #142d32
+
++ child html_alpha | pkg: lab/pkg/blink_alpha/local
+  + connect
+    + rm  | + parent
+    + rtc | + child system_clock
+    + gui | + child wm
+
++ child html_beta | pkg: lab/pkg/blink_beta/local
+  + connect
+    + rm  | + parent
+    + rtc | + child system_clock
+    + gui | + child wm
+-

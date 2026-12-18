@@ -1,0 +1,28 @@
+#!/bin/bash
+# Run from a prepared Genode source tree. Chromium generators need the project
+# Python venv and a Node binary. The compiler prefix is always the guest SDK.
+set -euo pipefail
+cd "$(dirname "$0")/../../../.."
+x=$PWD/repos/gems/experiments/blink
+export PATH="$PWD/build/venv/bin:$PWD/build/utils/usr/bin:$PATH"
+python3 "$x/configure.py"
+ninja -C build/blink/out -j5 third_party/blink/genode:document icudtl.dat \
+    gen/third_party/blink/public/resources/blink_resources.pak \
+    gen/third_party/blink/public/strings/blink_strings_en-US.pak
+
+cross=$PWD/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-
+mkdir -p depot/lab/src/blink_window
+test -e depot/lab/api || ln -s "$PWD/depot/cproc/api" depot/lab/api
+test -e depot/lab/src/blink_window/local || ln -s "$x" depot/lab/src/blink_window/local
+out=$PWD/depot/lab/bin/x86_64/blink_window/local
+if [[ -f $out.hash && -f $out.build/Makefile && $out.build/etc/build.conf -nt $x/used_apis ]]; then
+    make -j2 -C "$out.build" BLINK_ROOT="$PWD" CROSS_DEV_PREFIX="$cross"
+    mkdir -p "$out"
+    cp -L "$out.build/bin/blink_window" "$out/"
+else
+    make -j2 -f tool/depot/mk/build_bin_archive blink_window/local \
+        USER=lab SPEC=x86_64 DEPOT_DIR="$PWD/depot" KEEP_BUILD_DIR=1 \
+        BLINK_ROOT="$PWD" CROSS_DEV_PREFIX="$cross"
+fi
+readelf -d "$out/blink_window" | grep NEEDED
+"$x/stage" "$PWD/build/blink/out"

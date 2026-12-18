@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Counter · @title@</title>
+<style>
+* { box-sizing: border-box }
+:root { color: #152d2d; background: #fbfbf8; font: 16px "Bitstream Vera Sans", sans-serif; --ink: @ink@; --wash: @wash@ }
+body { margin: 0 }
+main { display: flex; flex-direction: column; height: 100vh; padding: 30px 36px }
+header,footer,form { display: flex; align-items: center; gap: 12px }
+header { font-weight: bold; font-size: 18px; letter-spacing: -.5px }
+header span { color: var(--ink); background: var(--wash); border-radius: 11px; display:grid; place-items:center; width: 39px; height: 39px }
+header small { margin-left: auto; color:#59716c; font: 13px "Bitstream Vera Sans Mono",monospace }
+section { flex: 1; display:flex; flex-direction:column; justify-content:center }
+label,footer { color: #516461; font-size: 14px }
+output { display: block; font-weight: bold; font-size: 94px; line-height: 1.2; letter-spacing: -6px; overflow-wrap: anywhere }
+input,button { font: inherit; border-radius: 10px; height: 51px; padding: 0 17px }
+input { width: 0; flex: 1; background: #fff; color: inherit; border: 1px solid #bac8c4 }
+form { margin: 10px 0 30px }
+button { background: var(--ink); color: white; border: none; font-weight: bold; display:flex; align-items:center; gap:9px; padding-inline:24px }
+button:hover { filter:brightness(.92) }
+button:active { transform:translateY(1px) }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px }
+footer { border-top: 1px solid #dce3df; padding-top: 20px; justify-content: space-between; font-size:13px }
+footer b { font-weight: normal; color: var(--ink) }
+</style>
+<main>
+<header>
+  <span><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5v14 M10 5v14 M15 5v14 M20 5v14 M2 17L22 7"/></svg></span>
+  Counter @title@ <small id="size"></small>
+</header>
+<section><label for="count">Total</label><output id="count">@initial@</output></section>
+<label for="amount">Amount to add</label>
+<form><input id="amount" name="amount" type="number" min="0" value="@step@" required>
+<button><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12M8 2v12"/></svg>Add</button></form>
+<footer><span>Local document</span><b id="events" role="status">Ready</b></footer>
+</main>
+<script>
+const count = document.querySelector("output")
+const amount = document.querySelector("input")
+const statusLabel = document.querySelector("#events")
+const model = {total: Number(count.value), count}
+const known = new WeakSet([model, count])
+function check(origin) {
+  if (!known.has(model) || !known.has(model.count) ||
+      document.querySelector("output") !== model.count ||
+      !genode.identity(model, model.count)) throw Error("Document identity changed")
+  genode.log(origin + " @title@ count=" + model.count.value + " amount=" + amount.value)
+}
+document.querySelector("#size").textContent = innerWidth + " × " + innerHeight
+document.querySelector("form").addEventListener("submit", event => {
+  event.preventDefault()
+  const delta = amount.valueAsNumber
+  if (!Number.isSafeInteger(model.total + delta)) return
+  model.total += delta
+  count.value = String(model.total)
+  statusLabel.textContent = "Added " + delta
+  check("submit")
+})
+genode.onstate = topic => check(topic)
+amount.focus()
+check("start")
+</script>
+</html>

@@ -1,0 +1,12 @@
+--- a/channel_genode.cc
++++ b/channel_genode.cc
+@@ -199,0 +200,3 @@
++    // Keep each outgoing handle alive until channel.send() acquires its
++    // staging reference. A received handle adopts that reference directly.
++    std::vector<base::ScopedGenodeHandle> keep_alive;
+@@ -222,0 +226 @@
++        keep_alive.push_back(std::move(handle));
+@@ -230 +234,2 @@
+-      return link_.outgoing[seq % ::Transport::WINDOW].stage(seq, i, cap);
++      return link_.outgoing[seq % ::Transport::WINDOW].stage(seq, i, cap) &&
++             link_.reference(cap, true);

@@ -1,0 +1,31 @@
+#!/bin/bash
+# Run after blink/configure.py --browser or blink/build --browser. Both
+# profiles share one Chromium object directory with the local Blink windows.
+set -euo pipefail
+gn=$(realpath -e "${1:-$(dirname "$0")/../../../../build/blink/out}")
+cd "$(dirname "$0")/../../../.."
+root=$(pwd -P)
+here=$root/repos/gems/experiments/web_browser
+depot=$root/depot
+cross=$root/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-
+bin=$depot/lab/bin/x86_64/web_browser/local
+rule=$gn/obj/genode_browser/browser.ninja
+if [[ ! -s $rule ]]; then
+    echo "Run blink/configure.py --browser before building web_browser" >&2
+    exit 1
+fi
+if grep -Eq -- '-DTOOLKIT_QT|QtWebEngineCore' "$rule"; then
+    echo "Unexpected Qt configuration in $rule" >&2
+    exit 1
+fi
+
+export PATH="$root/build/venv/bin:$root/build/utils/usr/bin:$PATH"
+ninja -C "$gn" -j5 genode_browser:browser headless_lib_data.pak headless_lib_strings.pak icudtl.dat
+
+# Keep the GN objects in place. The stock depot rule installs the stripped
+# executable and removes the large intermediate link and debug files.
+"$here/publisher" "$depot"
+make -j1 -f tool/depot/mk/build_bin_archive web_browser/local \
+    USER=lab SPEC=x86_64 DEPOT_DIR="$depot" \
+    BROWSER_OUT="$gn" CROSS_DEV_PREFIX="$cross"
+"$here/stage" "$gn" "$bin/web_browser" "$depot"

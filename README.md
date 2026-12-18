@@ -1,0 +1,60 @@
+# Sculpt Lab
+
+**What would a desktop look like if JavaScript were a first-class way to write operating system services?**
+
+This is my exploratory lab for trying out a few OS ideas on [Genode](https://genode.org/) and [Sculpt](https://genode.org/documentation/sculpt). I started by trying to boot Chromium on a microkernel. That turned into experiments with independent V8 processes, HTML window management, and how much authority a graphical application really needs.
+
+![Atlas running a web browser, a native drawing program and Folio](images/atlas.png)
+
+*Atlas on base-hw under QEMU. The HTML desktop positions three separate Genode clients. Sketch owns its drawing surface. The browser and Folio own theirs.*
+
+## Questions I'm exploring
+
+- Can a V8 program run as a small, headless service with no graphical or network session?
+- Can its HTML interface come and go while the service keeps working?
+- Can HTML and CSS define the window manager while the compositor keeps client pixels in separate buffers?
+- How much of startup is kernel work, memory initialization, executable delivery, JavaScript or painting?
+- What changes when a desktop moves from an emulator to a UEFI boot disk?
+
+The experiments use x86-64 Sculpt. My everyday test platform is **base-hw under QEMU/KVM**. I also use **seL4** for comparisons. The earliest work uses Falkon and Qt WebEngine. Later experiments build V8 and Blink from Chromium sources and use them directly. There is still C++, Genode libc, a virtual file system and a lot of software rendering.
+
+## Read the code
+
+| Area | Start here |
+|---|---|
+| Independent V8 processes | [JavaScript services](genode/repos/gems/experiments/js_services/) |
+| A local HTML document with a native Gui session | [Blink host](genode/repos/gems/experiments/blink/) |
+| A Chromium client that can browse the web | [Web browser](genode/repos/gems/experiments/web_browser/) |
+| A desktop with HTML window chrome | [Atlas](genode/repos/gems/experiments/desktop_shell/) and [window manager changes](genode/repos/gems/src/server/wm/) |
+| A document that outlives its renderer | [Notes](genode/repos/gems/experiments/workspace/notes/) |
+| Desktop configurations and service routes | [Sculpt profiles](genode/repos/gems/sculpt/) |
+| The next experiments | [Native sessions, SQLite, HTTP, multi-client Notes and live inspection](guides/) |
+
+![A saved note displayed by an independent Blink process](images/notes.png)
+
+*The first Notes experiment. Closing the editor destroys the view. A new view receives the committed document from a standalone V8 process.*
+
+## Reconstruct the source tree
+
+This repository contains my changes **on top of Sculpt 26.10**. The [genode](genode/) directory is an overlay. It contains complete copies of added and modified files. The upstream checkout supplies unchanged files. The original Genode license and notices apply to the corresponding sources. See [the upstream license](UPSTREAM-LICENSE).
+
+```sh
+git clone https://github.com/wesen/sculpt-lab.git
+cd sculpt-lab
+git clone --branch sculpt-26.10 --depth 1 https://codeberg.org/genodelabs/genode.git source
+./apply.sh source
+```
+
+The script checks the exact base commit and requires a clean, dedicated checkout. It verifies the resulting Git tree. Review the differences with `git -C source diff --cached --stat`. The overlay can be inspected independently of the original private development workspace.
+
+## Building and running
+
+Reconstructing the source is the first step. You also need the Genode toolchain, depot archives, host build dependencies, the Chromium source preparation and space for the build outputs. The tree excludes disk images, binaries, generated workspaces and private machine state.
+
+The [source tools](genode/tool/) and application build recipes describe the lab-specific changes. Host-specific launchers and historical research notebooks remain in the development workspace.
+
+I normally test with two virtual CPUs, 8 GiB RAM, a 1920 × 1080 display and disposable disk writes. **F12** switches between Sculpt's control interface and the desktop. Use synthetic data. This is research software, with experimental ports, incomplete browser support and deliberately instrumented builds. I don't use it for real accounts or sensitive data.
+
+## About this repository
+
+I'm publishing the source changes and the experiments so other people can read, reproduce and challenge the ideas. The private development histories, raw test logs and personal research vault stay separate. The public history begins with a snapshot of the work already done.

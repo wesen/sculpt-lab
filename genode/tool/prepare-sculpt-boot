@@ -1,0 +1,22 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p build/boot
+cd build/boot
+# See tool/boot/README and the grub2 port's create_grub2_bootloader.
+checkout() {
+    git init "$1"
+    git -C "$1" fetch --depth=1 "$2" "$3"
+    git -C "$1" checkout --detach "$3"
+}
+checkout morbo https://github.com/alex-ab/morbo.git 77a69185981de373905ae7e9c4ae24cd5cb1ac99
+(
+    cd morbo
+    # GCC 13 diagnoses the fixed physical addresses in the BIOS data area.
+    sed -i 's/-Werror -Wno-multichar/-Werror -Wno-error=array-bounds -Wno-multichar/;s/-Werror -Wno-address/-Werror -Wno-error=array-bounds -Wno-address/;s/-Werror -D/-Werror -Wno-error=array-bounds -D/' standalone/SConscript
+    scons standalone/bender
+)
+checkout grub https://github.com/alex-ab/grub.git c4cf2c1728b80a3bb37a4a68c38cc739d2894a8e
+cd grub
+checkout gnulib https://github.com/coreutils/gnulib.git 9f48fb992a3d7e96610c4ce8be969cff2d61a01b
+./bootstrap --gnulib-srcdir="$PWD/gnulib"

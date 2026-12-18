@@ -1,0 +1,56 @@
+--- a/mojo/public/cpp/platform/platform_handle.cc
++++ b/mojo/public/cpp/platform/platform_handle.cc
+@@ -125,0 +126,9 @@
++#if BUILDFLAG(IS_GENODE)
++PlatformHandle::~PlatformHandle() {
++  if (is_genode()) {
++    base::GenodeHandleTraits::Free(genode_);
++  } else {
++    std::destroy_at(&fd_);
++  }
++}
++#else
+@@ -126,0 +136 @@
++#endif
+@@ -129,2 +138,0 @@
+-  type_ = other.type_;
+-  other.type_ = Type::kNone;
+@@ -132 +140,9 @@
+-  genode_ = std::move(other.genode_);
++  if (this == &other)
++    return *this;
++  if (other.is_genode()) {
++    this->~PlatformHandle();
++    std::construct_at(this, other.TakeGenode());
++    return *this;
++  }
++  if (is_genode())
++    reset();
+@@ -133,0 +150,2 @@
++  type_ = other.type_;
++  other.type_ = Type::kNone;
+@@ -243,0 +262,6 @@
++#if BUILDFLAG(IS_GENODE)
++  if (is_genode()) {
++    std::ignore = TakeGenode();
++    return;
++  }
++#endif
+@@ -258,3 +281,0 @@
+-#if BUILDFLAG(IS_GENODE)
+-  genode_.reset();
+-#endif
+@@ -263,0 +285,6 @@
++#if BUILDFLAG(IS_GENODE)
++  if (is_genode()) {
++    std::ignore = TakeGenode().release();
++    return;
++  }
++#endif
+@@ -278,3 +304,0 @@
+-#if BUILDFLAG(IS_GENODE)
+-  std::ignore = genode_.release();
+-#endif
+@@ -286 +310 @@
+-    return PlatformHandle(base::CloneGenodeHandle(genode_.get()));
++    return PlatformHandle(base::CloneGenodeHandle(genode_));

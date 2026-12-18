@@ -1,0 +1,10 @@
+/* Explicit metrics for the 464 x 480 Vera viewport on litehtml 0.10. */
+main { display:block; margin:0; padding:34px 32px; }
+header,footer { display:flex; justify-content:space-between; font-size:13px; }
+h1 { font-size:26px; margin:48px 0 16px; }
+output { font-size:74px; font-weight:bold; line-height:96px; }
+form { display:flex; margin:0; }
+button,input { display:block; padding:13px 18px; font-size:18px; }
+input { width:310px; margin-right:10px; color:white; }
+button { width:80px; }
+footer { margin-top:38px; padding-top:14px; }

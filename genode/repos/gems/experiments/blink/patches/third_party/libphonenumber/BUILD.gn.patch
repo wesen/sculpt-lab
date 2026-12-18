@@ -1,0 +1,9 @@
+--- a/third_party/libphonenumber/BUILD.gn
++++ b/third_party/libphonenumber/BUILD.gn
+@@ -26,3 +26,5 @@
+-  if (!is_android) {
++  if (current_toolchain == "//genode:target") {
++    defines += [ "I18N_PHONENUMBERS_HAVE_POSIX_THREAD=1" ]
++  } else if (!is_android) {
+     defines += [ "I18N_PHONENUMBERS_NO_THREAD_SAFETY=1" ]
+   }

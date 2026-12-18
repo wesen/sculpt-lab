@@ -1,0 +1,33 @@
+deploy | info: Atlas desktop
+
++ option board   | required: yes
++ option sculpt  | required: yes
++ option managed | required: yes
+
++ option recall_fs
++ option atlas_wm
++ option black_hole
++ option system_clock
++ option js_services
+
++ child browser | pkg: lab/pkg/desk_browser/local
+  + connect
+    + gui          | + child wm
+    + nic          | + child network
+    + rtc          | + child system_clock
+    + rm           | + parent
+    + report offer | + child js_bus
+
++ child panel | pkg: lab/pkg/desk_folio/local
+  + connect
+    + gui             | + child wm
+    + rtc             | + child system_clock
+    + rm              | + parent
+    + report request  | + child js_bus
+    + report evaluate | + child js_bus
+    + rom offer       | + child js_bus
+    + rom state       | + child js_bus
+    + rom notice      | + child js_bus
+    + rom metrics     | + child js_bus
+    + rom result      | + child js_bus
+-

@@ -1,0 +1,4 @@
+--- a/mojo/public/c/system/platform_handle.h
++++ b/mojo/public/c/system/platform_handle.h
+@@ -51,0 +52 @@
++#define MOJO_PLATFORM_HANDLE_TYPE_GENODE ((MojoPlatformHandleType)6)

@@ -1,0 +1,52 @@
+#!/bin/bash
+# Build just this test. Keep boot packaging, compiler output and QEMU private.
+set -euo pipefail
+cd "$(dirname "$0")/../../../.."
+root=$(pwd -P)
+out="$root/build/transport/x86_64"
+toolchain="$root/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-"
+export PATH="$root/build/utils/usr/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+test=mojo_transport
+if [[ ${1:-} == ipcz ]]; then
+    test=mojo_ipcz
+    python3 repos/gems/experiments/mojo_transport/chromium.py
+elif [[ $# != 0 ]]; then
+    echo "usage: $0 [ipcz]" >&2
+    exit 1
+fi
+
+if [[ ! -e "$out/Makefile" ]]; then
+    tool/create_builddir x86_64 BUILD_DIR="$out"
+fi
+if [[ ! -d "$out/grub" ]]; then
+    cp -a build/boot/disk "$out/grub"
+fi
+# Regenerate the private configuration from the checkout on every invocation.
+cat > "$out/etc/build.conf" <<'EOF'
+GENODE_DIR := $(abspath ../../..)
+BASE_DIR := $(GENODE_DIR)/repos/base
+CONTRIB_DIR := $(GENODE_DIR)/contrib
+BOARD := pc
+KERNEL := sel4
+REPOSITORIES := $(GENODE_DIR)/repos/gems/experiments/mojo_transport \
+                $(GENODE_DIR)/repos/base-sel4 $(BASE_DIR) $(GENODE_DIR)/repos/os
+RUN_OPT := --include power_on/qemu --include log/qemu --include image/disk \
+           --include boot_dir/sel4 --image-grub2-dir $(CURDIR)/grub \
+           --image-bender $(CURDIR)/grub/boot/bender
+QEMU_OPT := -display none -accel tcg
+EOF
+if [[ $test == mojo_ipcz ]]; then
+    # Chromium already compiled the C++ code against the depot APIs. The
+    # Genode link stage only needs the corresponding ABI symbol lists.
+    symbols="$out/abi/lib/symbols"
+    mkdir -p "$symbols"
+    for lib in libc libm; do
+        ln -sfn "$root/depot/cproc/api/libc/2026-10-27/lib/symbols/$lib" "$symbols/$lib"
+    done
+    ln -sfn "$root/depot/cproc/api/stdcxx/2026-09-28/lib/symbols/stdcxx" "$symbols/stdcxx"
+    cat >> "$out/etc/build.conf" <<'EOF'
+REPOSITORIES += $(GENODE_DIR)/build/transport/x86_64/abi
+EOF
+fi
+make -C "$out" -j1 CROSS_DEV_PREFIX="$toolchain" "run/$test"

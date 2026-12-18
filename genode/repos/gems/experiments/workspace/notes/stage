@@ -1,0 +1,18 @@
+#!/bin/bash
+# Run at the source root after building workspace/notes and staging Folio.
+set -euo pipefail
+raw=depot/lab/raw/notes/local
+pkg=depot/lab/pkg/notes/local
+mkdir -p "$raw" "$pkg"
+cp repos/gems/experiments/workspace/dist/notes/index.html "$raw/"
+cp depot/lab/raw/folio/local/Lato-* "$raw/"
+cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf "$raw/"
+cp /usr/share/doc/fonts-dejavu-core/copyright "$raw/DejaVu-COPYRIGHT.txt"
+printf notes >"$raw/role"
+sed '/^    + rom Vera.ttf/a\    + rom DejaVuSans.ttf' depot/lab/raw/folio/local/folio.config >"$raw/notes.config"
+sed -e 's/folio.config/notes.config/g' -e '/^  + report evaluate$/d' \
+    -e '/^  + rom Vera.ttf/a\  + rom DejaVuSans.ttf\n  + rom DejaVu-COPYRIGHT.txt' \
+    -e '/^  + rom \(notice\|metrics\|result\)$/d' depot/lab/pkg/folio/local/runtime >"$pkg/runtime"
+sed 's@lab/raw/folio/@lab/raw/notes/@' depot/lab/pkg/folio/local/archives >"$pkg/archives"
+tool/hid check "$pkg/runtime"
+tool/depot/dependencies lab/pkg/x86_64/notes/local >/dev/null

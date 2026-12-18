@@ -1,0 +1,23 @@
+#!/bin/bash
+# Build exactly the Bender used in the prepared boot tree, then add a
+# relocation ceiling between its existing 256 MiB and 2 GiB settings.
+set -euo pipefail
+cd "$(dirname "$0")/../../../../build/boot/morbo/standalone"
+private="../../../mojo-renderer"
+sed -e '/reserve PT_LOAD/d' -e '/  \.cpu_ap AP_CODE/,/} : reserve/d' \
+    -e 's/\. = 0x100000;/. = 0x180000;/' bender.ld > "$private/bender.ld"
+build_bender() {
+    gcc -I. -I../include -Iinclude -Os -minline-all-stringops -m32 \
+        -march=pentium -mtune=core2 -pipe -ffreestanding -nostdlib \
+        -Wno-multichar -Wall -Werror -Wno-error=array-bounds \
+        -Wno-address-of-packed-member -ffunction-sections -fomit-frame-pointer \
+        -fno-stack-protector -mregparm=3 -DAP_CODE=0x1000 -c "$1" -o "$private/bender.o"
+    ld -m elf_i386 -gc-sections -N -T "$private/bender.ld" -L. -o "$2" \
+        "$private/bender.o" smp.o intel_hwp.o -lstand -ltinf -lmicrocode -lplugins
+}
+build_bender bender.c "$private/bender"
+cmp bender "$private/bender"
+sed '/if (strcmp(token, "phys_max=256M") == 0)/i\    if (strcmp(token, "phys_max=1G") == 0)\n      phys_max_relocate = 1ULL << 30;\n    else' \
+    bender.c > "$private/bender.c"
+grep -q 'phys_max=1G' "$private/bender.c"
+build_bender "$private/bender.c" "$private/x86_64/grub/boot/bender"

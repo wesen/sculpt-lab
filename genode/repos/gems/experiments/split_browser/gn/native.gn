@@ -1,0 +1,54 @@
+# Additional Genode source sets beside //genode_browser:browser. The bridge
+# and entrypoint need Genode RTTI. Keep the Chromium channel free of RTTI.
+config("genode_sdk") {
+  include_dirs = [
+    "sdk/base/spec/x86_64",
+    "sdk/base/spec/x86",
+    "sdk/base/spec/64bit",
+    "sdk/base",
+    "sdk/os",
+    "sdk/libports",
+    "include",
+  ]
+  cflags_cc = [ "-fvisibility=default" ]
+}
+
+declare_args() {
+  genode_sparse_pool = false
+}
+
+foreach(native_part, [ "transport", "window", "entry" ]) {
+  source_set(native_part) {
+    deps = [
+      "//base",
+      "//mojo/core/embedder",
+      "//mojo/public/cpp/platform",
+    ]
+    configs -= [ "//build/config/compiler:no_exceptions" ]
+    configs += [
+      "//build/config/compiler:exceptions",
+      ":genode_sdk",
+    ]
+    if (native_part == "transport") {
+      sources = [
+        "channel_genode.cc",
+        "platform_shared_memory_genode.cc",
+      ]
+      defines = [ "MOJO_SYSTEM_IMPL_IMPLEMENTATION" ]
+    } else {
+      configs -= [ "//build/config/compiler:no_rtti" ]
+      configs += [ "//build/config/compiler:rtti" ]
+      if (native_part == "window") {
+        sources = [ "window.cc" ]
+        if (genode_sparse_pool) {
+          sources += [ "pool.cc" ]
+        }
+      } else {
+        sources = [ "entry.cc" ]
+        if (genode_sparse_pool) {
+          defines = [ "GENODE_SPARSE_POOL" ]
+        }
+      }
+    }
+  }
+}

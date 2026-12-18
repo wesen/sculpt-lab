@@ -1,0 +1,30 @@
+#!/bin/bash
+# The panel reuses blink_window's executable and renderer packs. The only
+# service application with a GUI is the panel. Its peers run standalone V8.
+set -euo pipefail
+cd "$(dirname "$0")/../../../.."
+here=$PWD/repos/gems/experiments/workspace
+renderer=$here/../blink
+bin=depot/lab/bin/x86_64/blink_window/local/blink_window
+raw=depot/lab/raw/folio/local
+pkg=depot/lab/pkg/folio/local
+test -s "$bin"
+test -s depot/lab/raw/blink_window/local/icudtl.dat
+test -s "$here/dist/index.html"
+mkdir -p "$raw" "$pkg"
+cp "$here/dist/index.html" "$raw"
+cp "$renderer/pkg/archives" "$pkg"
+echo lab/raw/folio/local >>"$pkg/archives"
+printf panel >"$raw/role"
+for weight in Regular Bold Black; do
+    cp "/usr/share/fonts/truetype/lato/Lato-$weight.ttf" "$raw/"
+done
+cp /usr/share/doc/fonts-lato/copyright "$raw/Lato-COPYRIGHT.txt"
+sed '/^    + rom Vera.ttf/a\    + rom Lato-Regular.ttf\n    + rom Lato-Bold.ttf\n    + rom Lato-Black.ttf' \
+    "$renderer/raw/blink.config" >"$raw/folio.config"
+sed -e 's/config: blink.config/config: folio.config/' \
+    -e 's/+ rom blink.config/+ rom folio.config/' \
+    -e '/^+ requires$/a\  + rom state\n  + rom notice\n  + rom metrics\n  + rom result\n  + report request\n  + report evaluate' \
+    -e '/^  + rom Vera.ttf/a\  + rom Lato-Regular.ttf\n  + rom Lato-Bold.ttf\n  + rom Lato-Black.ttf\n  + rom Lato-COPYRIGHT.txt' \
+    "$renderer/pkg/runtime" >"$pkg/runtime"
+sha256sum "$bin" "$raw/index.html"

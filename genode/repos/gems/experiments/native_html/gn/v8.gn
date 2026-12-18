@@ -1,0 +1,2 @@
+buildconfig = "//build/config/BUILDCONFIG.gn"
+root = "//v8:v8_monolith"

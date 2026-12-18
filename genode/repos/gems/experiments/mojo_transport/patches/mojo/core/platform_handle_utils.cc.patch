@@ -1,0 +1,9 @@
+--- a/mojo/core/platform_handle_utils.cc
++++ b/mojo/core/platform_handle_utils.cc
+@@ -38,0 +39,2 @@
++#elif BUILDFLAG(IS_GENODE)
++  *extracted_handle = PlatformHandle(std::move(handle));
+@@ -60,0 +63,3 @@
++#elif BUILDFLAG(IS_GENODE)
++  DCHECK(!readonly_handle.is_valid());
++  return handle.TakeGenode();

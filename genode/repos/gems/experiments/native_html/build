@@ -1,0 +1,45 @@
+#!/bin/bash
+# Build GN, V8 and the native client from the prepared source depot.
+set -euo pipefail
+cd "$(dirname "$0")/../../../.."
+x=$PWD/repos/gems/experiments/native_html
+lite=$PWD/build/litehtml
+pin=9bc84b8b8d15a4e50f18b327aa30955048b441c2
+test -d "$lite" || git clone --branch v0.10 --depth 1 https://github.com/litehtml/litehtml.git "$lite"
+test "$(git -C "$lite" rev-parse HEAD)" = "$pin"
+python3 "$x/build-v8.py"
+mkdir -p build/native-objects depot/lab/src/native_html
+ln -sfn "$PWD/depot/cproc/api" depot/lab/api
+ln -sfn "$x" depot/lab/src/native_html/local
+# Genode's generic C++ rule expects a .cc suffix.
+for file in "$lite"/src/*.cpp; do
+    name=$(basename "$file" .cpp)
+    ln -sfn "$file" "build/native-objects/lh_$name.cc"
+done
+cross=$PWD/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-
+out=$PWD/depot/lab/bin/x86_64/native_html/local
+if [[ -f $out.build/Makefile && $out.build/etc/build.conf -nt $x/used_apis ]]; then
+    # The depot front end discards its build tree on every invocation.
+    make -j4 -C "$out.build" NATIVE_ROOT="$PWD" CROSS_DEV_PREFIX="$cross"
+    mkdir -p "$out"
+    cp -L "$out.build/bin/native_html" "$out/"
+else
+    make -j4 -f tool/depot/mk/build_bin_archive native_html/local \
+        USER=lab SPEC=x86_64 DEPOT_DIR="$PWD/depot" KEEP_BUILD_DIR=1 \
+        NATIVE_ROOT="$PWD" CROSS_DEV_PREFIX="$cross"
+fi
+
+source "$x/../html_window/counters.inc"
+mkdir -p depot/lab/raw/native_html/local
+cp build/native-v8/out/icudtl.dat "$x/raw/"{host.js,native.config} depot/lab/raw/native_html/local/
+install_counter() {
+    local role=$1 raw=depot/lab/raw/native_$1/local pkg=depot/lab/pkg/native_$1/local
+    mkdir -p "$raw" "$pkg"
+    cp "$x/pkg/"{runtime,archives} "$pkg/"
+    echo "lab/raw/native_$role/local" >>"$pkg/archives"
+    printf %s "$role" >"$raw/role"
+    test -s "$x/raw/native.css"
+    counter_document "$@" | awk -v css="$x/raw/native.css" \
+        '/^<\/style>/ { while ((getline rule < css) > 0) print rule } 1' >"$raw/index.html"
+}
+install_pair

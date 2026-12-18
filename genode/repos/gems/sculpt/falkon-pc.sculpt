@@ -1,0 +1,9 @@
+platform: pc
+system: pc
+gpu: intel
+import: pkg/sculpt_drivers-pc
+deploy: falkon_web_browser
+depot_on_disk: yes
+depot: genodelabs cproc
+presets: empty falkon_web_browser
+build: app/pc_discover app/sculpt_manager

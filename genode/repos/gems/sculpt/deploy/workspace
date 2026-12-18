@@ -1,0 +1,10 @@
+deploy | info: Folio on Genode
+
++ option board   | required: yes
++ option sculpt  | required: yes
++ option managed | required: yes
++ option recall_fs
++ option system_clock
++ option js_services
++ option folio
+-
