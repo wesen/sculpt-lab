@@ -1,0 +1,4 @@
+#!/bin/sh
+# The x86-64 seL4 make rule calls "ninja kernel.elf" outside make's jobserver.
+# Keep that one make job on a single compiler.
+exec /usr/bin/ninja -j1 "$@"

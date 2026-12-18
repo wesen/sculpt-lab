@@ -1,0 +1,7 @@
+--- a/include/transport/session.h
++++ b/include/transport/session.h
+@@ -25,2 +25,2 @@
+-	/* The pinned Mojo driver sends a pair for a writable shared region. */
+-	static constexpr unsigned MAX_HANDLES = 2;
++	/* Chromium's channel.cc sets kMaxAttachedHandles to 64. */
++	static constexpr unsigned MAX_HANDLES = 64;

@@ -1,0 +1,7 @@
+--- a/services/on_device_model/BUILD.gn
++++ b/services/on_device_model/BUILD.gn
+@@ -44 +44,3 @@
+-    if (is_linux || is_chromeos) {
++    # pre_sandbox_init.cc uses Dawn only for C++ IS_LINUX or IS_CHROMEOS.
++    # This branch of Chromium also sets GN is_linux on BSD.
++    if ((is_linux && !is_bsd) || is_chromeos) {

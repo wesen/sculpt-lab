@@ -1,0 +1,3 @@
+# Patch context includes literal space-only lines. Preserve the source bytes.
+*.patch -text -whitespace
+*.diff -text -whitespace

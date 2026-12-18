@@ -1,0 +1,30 @@
+--- a/content/browser/child_process_launcher_helper.cc
++++ b/content/browser/child_process_launcher_helper.cc
+@@ -33,0 +34,4 @@
++#if BUILDFLAG(IS_GENODE)
++#include "native_launch.h"
++#endif
++
+@@ -124,0 +129,14 @@
++#if BUILDFLAG(IS_GENODE)
++  // Genode init provisioned the renderer PD. Deliver Content's actual
++  // command line to that PD and retain the normal launch callback.
++  begin_launch_time_ = base::TimeTicks::Now();
++  Process child;
++  if (GetProcessType() == switches::kRendererProcess)
++    child.process = genode_renderer::Launch(*command_line());
++  else
++    LOG(ERROR) << "No Genode component for child type " << GetProcessType();
++  const int result = child.process.IsValid() ? LAUNCH_RESULT_SUCCESS
++                                             : LAUNCH_RESULT_FAILURE;
++  PostLaunchOnLauncherThread(std::move(child), result);
++  return;
++#endif
+@@ -219,0 +238,5 @@
++#if BUILDFLAG(IS_GENODE)
++      mojo::OutgoingInvitation::Send(
++          std::move(invitation), process.process.Handle(),
++          genode_renderer::Endpoint(), process_error_callback_);
++#else
+@@ -224,0 +248 @@
++#endif

@@ -1,0 +1,12 @@
+diff --git a/src/3rdparty/chromium/base/posix/sysctl.cc b/src/3rdparty/chromium/base/posix/sysctl.cc
+index a6f6d0da4a44a1fd0a309c56c91d599af97ae272..ad041daf2731eb5c5e1eca28c0311b569047db7e 100644
+--- a/src/3rdparty/chromium/base/posix/sysctl.cc
++++ b/src/3rdparty/chromium/base/posix/sysctl.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "base/posix/sysctl.h"
+ 
++#include <sys/types.h>
+ #include <sys/sysctl.h>
+ 
+ #include <initializer_list>

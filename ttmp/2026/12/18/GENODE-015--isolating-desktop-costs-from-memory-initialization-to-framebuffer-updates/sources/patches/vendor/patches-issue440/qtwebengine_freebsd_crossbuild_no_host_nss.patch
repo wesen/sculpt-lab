@@ -1,0 +1,22 @@
+qtwebengine_freebsd_crossbuild_no_host_nss.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/chromium/crypto/BUILD.gn |    2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/3rdparty/chromium/crypto/BUILD.gn b/src/3rdparty/chromium/crypto/BUILD.gn
+index 37b86585ed..74e61bba42 100644
+--- a/src/3rdparty/chromium/crypto/BUILD.gn
++++ b/src/3rdparty/chromium/crypto/BUILD.gn
+@@ -98,7 +98,7 @@ component("crypto") {
+   }
+ 
+   # Some files are built when NSS is used for the platform certificate library.
+-  if (use_nss_certs) {
++  if (use_nss_certs && (current_toolchain != host_toolchain)) {
+     sources += [
+       "nss_crypto_module_delegate.h",
+       "nss_key_util.cc",

@@ -1,0 +1,199 @@
+diff --git a/repos/gems/experiments/html_window/build b/repos/gems/experiments/html_window/build
+index 9771668bc50ea7de0ff421acfa08ff3e4966f77d..46cd6989350b64d04d76f4817afe83e147503192 100755
+--- a/repos/gems/experiments/html_window/build
++++ b/repos/gems/experiments/html_window/build
+@@ -14,3 +14,22 @@ experiment="$PWD/repos/gems/experiments/html_window"
+ mkdir -p depot/lab/{raw,pkg}/html_window/local depot/lab/bin/x86_64/html_window/local
+ cp "$experiment"/raw/* depot/lab/raw/html_window/local/
+ cp "$experiment"/pkg/* depot/lab/pkg/html_window/local/
++
++# Give each child a private document and argv while sharing code and services.
++install_counter() {
++    local role=$1 initial=$2 increment=$3 accent=$4
++    local raw=depot/lab/raw/html_$role/local pkg=depot/lab/pkg/html_$role/local
++    mkdir -p "$raw" "$pkg"
++    cp "$experiment/pkg/runtime" "$pkg/"
++    sed "s|^lab/raw/html_window/local$|lab/raw/html_$role/local|" \
++        "$experiment/pkg/archives" >"$pkg/archives"
++    sed "/^+ arg html_window$/a+ arg $role" \
++        "$experiment/raw/html_window.config" >"$raw/html_window.config"
++    sed -e "s/Local counter/Counter $role/" -e "s/>41</>$initial</" \
++        -e "s/value=\"1\"/value=\"$increment\"/" -e "s/82ead4/$accent/g" \
++        "$experiment/raw/index.html" >"$raw/index.html"
++}
++if [[ ${1:-html} == duo ]]; then
++    install_counter alpha 41 1 82ead4
++    install_counter beta 100 10 ffc765
++fi
+diff --git a/repos/gems/experiments/html_window/src/app/html_window/main.cpp b/repos/gems/experiments/html_window/src/app/html_window/main.cpp
+index 6d85d9cf115171fffc6344432ad540166f7f255f..6675497b90a23ddaa5138862519d285f66cd2e02 100644
+--- a/repos/gems/experiments/html_window/src/app/html_window/main.cpp
++++ b/repos/gems/experiments/html_window/src/app/html_window/main.cpp
+@@ -2,9 +2,12 @@
+ #include <QWebEngineView>
+ #include <QFile>
+ #include <QDebug>
++#include <QShortcut>
+ 
+ int main(int argc, char **argv)
+ {
++    const QString role = argc > 1 ? QString::fromUtf8(argv[1]) : QString();
++    const bool duo = role == "alpha" || role == "beta";
+     QApplication app(argc, argv);
+     QFile html("/index.html");
+     if (!html.open(QIODevice::ReadOnly)) {
+@@ -12,8 +15,18 @@ int main(int argc, char **argv)
+         return 1;
+     }
+     QWebEngineView window;
+-    window.setWindowTitle("HTML window");
++    window.setWindowTitle(duo ? "Counter " + role : "HTML window");
++    if (duo) {
++        window.setGeometry(role == "alpha" ? 24 : 536, 140, 464, 480);
++        auto *quit = new QShortcut(QKeySequence("Ctrl+Q"), &window);
++        QObject::connect(quit, &QShortcut::activated, &window, &QWidget::close);
++        QObject::connect(&window, &QWebEngineView::loadFinished, [role](bool ok) {
++            qInfo() << "duo loaded" << role << ok;
++        });
++    }
+     window.setHtml(QString::fromUtf8(html.readAll()));
+     window.show();
+-    return app.exec();
++    const int result = app.exec();
++    if (duo) qInfo() << "duo exit" << role << result;
++    return result;
+ }
+diff --git a/repos/gems/sculpt/deploy/html_duo b/repos/gems/sculpt/deploy/html_duo
+new file mode 100644
+index 0000000000000000000000000000000000000000..8a8629e90fd5875a6e212dd7513cca95a0728694
+--- /dev/null
++++ b/repos/gems/sculpt/deploy/html_duo
+@@ -0,0 +1,59 @@
++deploy | info: independent HTML counters
++
+++ option board   | required: yes
+++ option sculpt  | required: yes
+++ option managed | required: yes
++
+++ option recall_fs
+++ option window_manager
+++ option black_hole
+++ option mixer
+++ option system_clock
++
+++ child mesa_gpu-cpu | pkg: mesa_gpu-cpu
++  + connect | + rm | + parent
++
+++ child html_backdrop | pkg: sticks_blue_backdrop | priority: bg
++  + connect | + gui | + child gui | label: backdrop
++  + config
++    + libc
++    + vfs
++      + rom genode_logo.png
++      + rom grid.png
++    + fill | color: #0e1624
++    + image | png: grid.png        | alpha: 100 | tiled: yes
++    + image | png: genode_logo.png | alpha:  50 | anchor: bottom_right
++                                     xpos:  -20 | ypos:  -20
++
+++ child html_alpha | pkg: lab/pkg/html_alpha/local
++  + connect
++    + rm                  | + parent
++    + nic                 | + child network
++    + rtc                 | + child system_clock
++    + play                | + child mixer
++    + record              | + child mixer
++    + capture             | + child black_hole
++    + fs config           | + child ram_fs
++    + gui                 | + child wm
++    + report shape        | + child wm
++    + report clipboard    | + child wm
++    + rom clipboard       | + child wm
++    + rom mesa_gpu.lib.so | + child mesa_gpu-cpu
++    + gpu                 | + child black_hole
++
+++ child html_beta | pkg: lab/pkg/html_beta/local
++  + connect
++    + rm                  | + parent
++    + nic                 | + child network
++    + rtc                 | + child system_clock
++    + play                | + child mixer
++    + record              | + child mixer
++    + capture             | + child black_hole
++    + fs config           | + child ram_fs
++    + gui                 | + child wm
++    + report shape        | + child wm
++    + report clipboard    | + child wm
++    + rom clipboard       | + child wm
++    + rom mesa_gpu.lib.so | + child mesa_gpu-cpu
++    + gpu                 | + child black_hole
++-
+diff --git a/repos/gems/sculpt/duo-pc.sculpt b/repos/gems/sculpt/duo-pc.sculpt
+new file mode 100644
+index 0000000000000000000000000000000000000000..b830d4c71b78b03dc060e09c5c8ee07a6941ec56
+--- /dev/null
++++ b/repos/gems/sculpt/duo-pc.sculpt
+@@ -0,0 +1,9 @@
++platform: pc
++system: pc
++gpu: intel
++import: pkg/sculpt_drivers-pc
++deploy: html_duo
++depot_on_disk: yes
++depot: genodelabs cproc
++presets: empty html_duo
++build: app/pc_discover app/sculpt_manager
+diff --git a/tool/build-sculpt-source b/tool/build-sculpt-source
+index e178a65b4cd47b10dcdef96a6449f94ba01ef1ac..0450a89f0355f7ec0bdc9bb51d93cd2f52a38176 100755
+--- a/tool/build-sculpt-source
++++ b/tool/build-sculpt-source
+@@ -6,12 +6,16 @@ manifest=${1:-build}
+ profile=${2:-falkon}
+ case "$profile" in
+     falkon) prefix=source ;;
+-    html)
+-        prefix=source-html
+-        ./repos/gems/experiments/html_window/build
+-        ./tool/depot/dependencies lab/pkg/x86_64/html_window/local >/dev/null
++    html|duo)
++        prefix=source-$profile
++        ./repos/gems/experiments/html_window/build "$profile"
++        packages=(html_window)
++        if [[ $profile == duo ]]; then packages=(html_alpha html_beta); fi
++        for pkg in "${packages[@]}"; do
++            ./tool/depot/dependencies lab/pkg/x86_64/"$pkg"/local >/dev/null
++        done
+         ;;
+-    *) echo "Expected falkon or html" >&2; exit 1 ;;
++    *) echo "Expected falkon, html or duo" >&2; exit 1 ;;
+ esac
+ for user in cproc genodelabs; do
+     test ! -L "depot/$user/bin"
+@@ -37,7 +41,7 @@ for kernel in sel4 hw; do
+     cp "$dir/var/run/sculpt_image.img" "$image"
+     sgdisk --change-name='3:GENODE*' "$image"
+     sgdisk -v "$image"
+-    ./tool/check-sculpt-image "$image"
++    ./tool/check-sculpt-image "$image" "$profile"
+     sha256sum "$image"
+ done
+ sha256sum --quiet -c build/target.sha256
+diff --git a/tool/check-sculpt-image b/tool/check-sculpt-image
+index 2f6d9320d2d0a8679040ce9cd8e35e9564502ee3..8f76553fb12de7add90ad2f4c6753f3d91279207 100755
+--- a/tool/check-sculpt-image
++++ b/tool/check-sculpt-image
+@@ -15,7 +15,13 @@ core=depot/cproc/bin/x86_64/qt6_webengine/2026-10-27-a/libQt6WebEngineCore.lib.s
+ test -s "$tmp/$core"
+ if [[ -d "$tmp/depot/lab" ]]; then
+     app=depot/lab/bin/x86_64/html_window/local/html_window
+-    cmp depot/lab/raw/html_window/local/index.html "$tmp/depot/lab/raw/html_window/local/index.html"
++    packages=(html_window)
++    if [[ ${2:-} == duo ]]; then packages=(html_alpha html_beta); fi
++    for pkg in "${packages[@]}"; do
++        for file in depot/lab/raw/"$pkg"/local/{index.html,html_window.config}; do
++            cmp "$file" "$tmp/$file"
++        done
++    done
+ else
+     app=depot/cproc/bin/x86_64/falkon_qt6/2026-10-27/falkon
+ fi

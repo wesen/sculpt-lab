@@ -1,0 +1,54 @@
+diff --git a/repos/gems/experiments/blink/patches/content/common/BUILD.gn.patch b/repos/gems/experiments/blink/patches/content/common/BUILD.gn.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..3dec2429911e6d16aa6d5c0bc91b401bf410122e
+--- /dev/null
++++ b/repos/gems/experiments/blink/patches/content/common/BUILD.gn.patch
+@@ -0,0 +1,4 @@
++--- a/content/common/BUILD.gn
+++++ b/content/common/BUILD.gn
++@@ -50,0 +51 @@
+++      ":buildflags",
+diff --git a/repos/gems/experiments/web_browser/prepare.py b/repos/gems/experiments/web_browser/prepare.py
+index d3945d58791a7a652ded42882a34ab001d158bf7..e69eb3f1720b6aaf58d853f6a93798abd3edc2fa 100644
+--- a/repos/gems/experiments/web_browser/prepare.py
++++ b/repos/gems/experiments/web_browser/prepare.py
+@@ -10,6 +10,8 @@ import tempfile
+ HERE = Path(__file__).resolve().parent
+ VERSION = "122.0.6261.171"
+ PHONE = "140dfeb81b753388e8a672900fb7a971e9a0d362"  # Chromium DEPS
++PHONE_ROOT = "third_party/libphonenumber"
++PHONE_DIST = PHONE_ROOT + "/dist"
+ # Gitiles stamps freshly generated archives with the download time. Pin the
+ # sorted filenames and file contents instead. The byte counts bound extraction
+ # to the actual uncompressed size of the source files covered by each hash.
+@@ -19,7 +21,9 @@ SOURCES = {
+     "components/policy/resources": (25232503, "44e1fc82227129559f1eab457b2492c9f4b152b80af1d2ec70075c26d7450b37"),
+     "components/sync": (4559507, "be37e7924dce64df78296414ec5d5a6f81206f56dd58e4cf4c876c8380354751"),
+     "components/translate": (1331379, "f1fbd6619e383e964d6c601ba9b77f1ad799a1415781675a269b7ca27de44e3d"),
+-    "third_party/libphonenumber/dist": (3438528, "dae7160eda74ae3cfdeabb99ee819998286f50cf6fe4cebb11ba895e7ba32a57"),
++    # Chromium supplies phonenumber_api.h, the DEPS checkout supplies its implementation.
++    PHONE_ROOT: (453, "0d1b3222a9467fe2f6804b63006dae2dce29716c726f5be6b1408d2c39de2024"),
++    PHONE_DIST: (3438528, "dae7160eda74ae3cfdeabb99ee819998286f50cf6fe4cebb11ba895e7ba32a57"),
+ }
+ 
+ 
+@@ -31,7 +35,9 @@ def verified_members(package, archive):
+             if entry.isdir():
+                 continue
+             name = entry.name
+-            if package.startswith("third_party/") and not (
++            if package == PHONE_ROOT and name != "phonenumber_api.h":
++                continue
++            if package == PHONE_DIST and not (
+                 name.startswith("cpp/src/") or name in (
+                     "resources/phonemetadata.proto", "resources/phonenumber.proto", "LICENSE")
+             ):
+@@ -52,7 +58,7 @@ def verified_members(package, archive):
+ 
+ def fetch(package, downloads):
+     base = "https://chromium.googlesource.com/"
+-    if package.startswith("third_party/"):
++    if package == PHONE_DIST:
+         url = f"{base}external/libphonenumber/+archive/{PHONE}.tar.gz"
+         name = "libphonenumber"
+     else:

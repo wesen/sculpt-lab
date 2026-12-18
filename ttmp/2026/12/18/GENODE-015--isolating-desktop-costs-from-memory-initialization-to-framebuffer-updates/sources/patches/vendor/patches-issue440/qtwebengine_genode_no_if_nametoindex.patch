@@ -1,0 +1,25 @@
+qtwebengine_genode_no_if_nametoindex.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ .../net/base/network_interfaces_getifaddrs.cc      |    2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/src/3rdparty/chromium/net/base/network_interfaces_getifaddrs.cc b/src/3rdparty/chromium/net/base/network_interfaces_getifaddrs.cc
+index aad8986da2..3e5b63fe9b 100644
+--- a/src/3rdparty/chromium/net/base/network_interfaces_getifaddrs.cc
++++ b/src/3rdparty/chromium/net/base/network_interfaces_getifaddrs.cc
+@@ -209,9 +209,11 @@ bool IfaddrsToNetworkInterfaceList(int policy,
+           prefix_length = MaskPrefixLength(netmask.address());
+         }
+       }
++#if !BUILDFLAG(IS_GENODE)
+       networks->push_back(NetworkInterface(
+           name, name, if_nametoindex(name.c_str()), connection_type,
+           address.address(), prefix_length, ip_attributes));
++#endif
+     }
+   }
+ 

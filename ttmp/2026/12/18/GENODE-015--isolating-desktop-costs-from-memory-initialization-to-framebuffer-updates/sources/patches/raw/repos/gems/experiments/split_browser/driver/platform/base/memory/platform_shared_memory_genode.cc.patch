@@ -1,0 +1,63 @@
+--- a/platform/base/memory/platform_shared_memory_genode.cc
++++ b/platform/base/memory/platform_shared_memory_genode.cc
+@@ -12,0 +13,3 @@
++  if (handle && handle->dataspace.valid() &&
++      !handle->link.reference(handle->dataspace, false))
++    Genode::error("Web grants release for unknown capability");
+@@ -17 +20,2 @@
+-  if (!handle || !handle->dataspace.valid())
++  if (!handle || !handle->dataspace.valid() ||
++      !handle->link.reference(handle->dataspace, true))
+@@ -33,2 +37 @@
+-// The broker owns RAM for the lifetime of this one connection. A remote
+-// reference never names a dataspace by a sender-supplied integer.
++// The returned handle owns the grant's initial reference.
+@@ -41 +44 @@
+-  auto cap = link->session.allocate({
++  auto cap = link->allocate({
+@@ -112,0 +116,15 @@
++namespace {
++
++// Chromium can close a region handle while a mapping remains usable.
++// A mapping therefore keeps its own reference until Unmap detaches it.
++struct ActiveMapping {
++  Genode::addr_t address;
++  ScopedGenodeHandle grant;
++  ActiveMapping* next;
++};
++
++Genode::Mutex mapping_mutex;
++ActiveMapping* mappings = nullptr;
++
++}  // namespace
++
+@@ -122,0 +141,3 @@
++  auto owner = CloneGenodeHandle(handle);
++  if (!owner.is_valid())
++    return absl::nullopt;
+@@ -128 +149,5 @@
+-        // The caller releases this mapping via Unmap().
++        {
++          Genode::Mutex::Guard guard(mapping_mutex);
++          mappings = new ActiveMapping{reinterpret_cast<Genode::addr_t>(attachment.ptr),
++                                       std::move(owner), mappings};
++        }
+@@ -137 +162,17 @@
+-  Transport::active_link->env.rm().detach(p & ~(Transport::PAGE - 1));
++  const auto address = p & ~(Transport::PAGE - 1);
++  ActiveMapping* mapping_to_release;
++  {
++    Genode::Mutex::Guard guard(mapping_mutex);
++    ActiveMapping** current = &mappings;
++    while (*current && (*current)->address != address)
++      current = &(*current)->next;
++    if (!*current) {
++      Genode::error("Web grants unknown mapping");
++      return;
++    }
++    mapping_to_release = *current;
++    *current = mapping_to_release->next;
++  }
++  Transport::active_link->env.rm().detach(address);
++  // A remote release may block on a broker RPC. Drop the lock first.
++  delete mapping_to_release;

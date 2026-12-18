@@ -1,0 +1,54 @@
+qtwebengine_genode_stack_size.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+Fix the following warning:
+
+Warning: pthread_attr_setstacksize: requested stack size is 2097152 limiting to 1032192
+---
+ .../base/threading/platform_thread_linux_base.cc   |    7 ++++++-
+ .../chromium/third_party/dav1d/libdav1d/src/lib.c  |    6 ++++++
+ 2 files changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/src/3rdparty/chromium/base/threading/platform_thread_linux_base.cc b/src/3rdparty/chromium/base/threading/platform_thread_linux_base.cc
+index ea94e6237c..f47affaf94 100644
+--- a/src/3rdparty/chromium/base/threading/platform_thread_linux_base.cc
++++ b/src/3rdparty/chromium/base/threading/platform_thread_linux_base.cc
+@@ -16,7 +16,12 @@ size_t GetDefaultThreadStackSize(const pthread_attr_t& attributes) {
+   // Other libcs (uclibc, musl, etc) tend to use smaller stacks, often too small
+   // for chromium. Make sure we have enough space to work with here. Note that
+   // for comparison glibc stacks are generally around 8MB.
++#if defined(OS_GENODE)
++  /* maximum supported stack size, see pthread.cc */
++    return (1 * (1 << 20)) - (4 * 4096);
++#else
+   return 2 * (1 << 20);
++#endif
+ #else
+   // ThreadSanitizer bloats the stack heavily. Evidence has been that the
+   // default stack size isn't enough for some browser tests.
+@@ -28,4 +33,4 @@ void InitThreading() {}
+ 
+ void TerminateOnThread() {}
+ 
+-}  // namespace base
+\ No newline at end of file
++}  // namespace base
+diff --git a/src/3rdparty/chromium/third_party/dav1d/libdav1d/src/lib.c b/src/3rdparty/chromium/third_party/dav1d/libdav1d/src/lib.c
+index 3807efdcce..b437410726 100644
+--- a/src/3rdparty/chromium/third_party/dav1d/libdav1d/src/lib.c
++++ b/src/3rdparty/chromium/third_party/dav1d/libdav1d/src/lib.c
+@@ -156,7 +156,13 @@ COLD int dav1d_open(Dav1dContext **const c_out, const Dav1dSettings *const s) {
+ 
+     pthread_attr_t thread_attr;
+     if (pthread_attr_init(&thread_attr)) return DAV1D_ERR(ENOMEM);
++
++#ifdef __GENODE__
++    /* maximum supported stack size, see pthread.cc */
++    size_t stack_size = 1024 * 1024 - (4 * 4096);
++#else
+     size_t stack_size = 1024 * 1024 + get_stack_size_internal(&thread_attr);
++#endif
+ 
+     pthread_attr_setstacksize(&thread_attr, stack_size);
+ 

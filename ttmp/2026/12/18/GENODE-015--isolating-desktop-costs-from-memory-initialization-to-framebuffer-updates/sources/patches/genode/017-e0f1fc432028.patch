@@ -1,0 +1,148 @@
+diff --git a/repos/gems/experiments/native_html/build b/repos/gems/experiments/native_html/build
+index fa143905fef86691795cbdd27906673f0594803e..673ccacd9ffd3ca8d7bdb59983aa4e9c8787aa30 100755
+--- a/repos/gems/experiments/native_html/build
++++ b/repos/gems/experiments/native_html/build
+@@ -1,5 +1,5 @@
+ #!/bin/bash
+-# Build directly against the Genode V8 objects produced by GENODE-002.
++# Build GN, V8 and the native client from the prepared source depot.
+ set -euo pipefail
+ cd "$(dirname "$0")/../../../.."
+ x=$PWD/repos/gems/experiments/native_html
+@@ -7,9 +7,7 @@ lite=$PWD/build/litehtml
+ pin=9bc84b8b8d15a4e50f18b327aa30955048b441c2
+ test -d "$lite" || git clone --branch v0.10 --depth 1 https://github.com/litehtml/litehtml.git "$lite"
+ test "$(git -C "$lite" rev-parse HEAD)" = "$pin"
+-bin=$PWD/depot/cproc/bin/x86_64/qt6_webengine/2026-10-27-a.build
+-gn=$bin/qt6/webengine/spec/x86_64/src/core/RelWithDebInfo/x86_64
+-test -s "$gn/QtWebEngineCore_objects.rsp"
++python3 "$x/build-v8.py"
+ mkdir -p build/native-objects depot/lab/src/native_html
+ ln -sfn "$PWD/depot/cproc/api" depot/lab/api
+ ln -sfn "$x" depot/lab/src/native_html/local
+@@ -18,9 +16,6 @@ for file in "$lite"/src/*.cpp; do
+     name=$(basename "$file" .cpp)
+     ln -sfn "$file" "build/native-objects/lh_$name.cc"
+ done
+-grep -E '/obj/(v8/|third_party/(icu/|abseil-cpp/|zlib/))' \
+-    "$gn"/QtWebEngineCore_{objects,archives}.rsp -h >build/native-objects/v8.rsp
+-python3 "$x/platform.py" "$gn" "$PWD/build/native-objects"
+ cross=$PWD/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-
+ out=$PWD/depot/lab/bin/x86_64/native_html/local
+ if [[ -f $out.build/Makefile && $out.build/etc/build.conf -nt $x/used_apis ]]; then
+@@ -36,13 +31,15 @@ fi
+ 
+ source "$x/../html_window/counters.inc"
+ mkdir -p depot/lab/raw/native_html/local
+-cp "$gn/icudtl.dat" "$x/raw/"{host.js,native.config} depot/lab/raw/native_html/local/
++cp build/native-v8/out/icudtl.dat "$x/raw/"{host.js,native.config} depot/lab/raw/native_html/local/
+ install_counter() {
+     local role=$1 raw=depot/lab/raw/native_$1/local pkg=depot/lab/pkg/native_$1/local
+     mkdir -p "$raw" "$pkg"
+     cp "$x/pkg/"{runtime,archives} "$pkg/"
+     echo "lab/raw/native_$role/local" >>"$pkg/archives"
+     printf %s "$role" >"$raw/role"
+-    counter_document "$@" | sed "/^<\/style>/e cat $x/raw/native.css" >"$raw/index.html"
++    test -s "$x/raw/native.css"
++    counter_document "$@" | awk -v css="$x/raw/native.css" \
++        '/^<\/style>/ { while ((getline rule < css) > 0) print rule } 1' >"$raw/index.html"
+ }
+ install_pair
+diff --git a/repos/gems/experiments/native_html/platform.py b/repos/gems/experiments/native_html/platform.py
+deleted file mode 100644
+index a09d80f75e0b92fd0e8de46119824fc0fcb503f5..0000000000000000000000000000000000000000
+--- a/repos/gems/experiments/native_html/platform.py
++++ /dev/null
+@@ -1,27 +0,0 @@
+-"""Rebuild a single Genode V8 platform object without changing the shared tree."""
+-from pathlib import Path
+-import shlex
+-import subprocess
+-import sys
+-
+-gn = Path(sys.argv[1])
+-obj = Path(sys.argv[2])
+-patch = Path(__file__).with_name("v8-genode.patch")
+-target = "obj/v8/v8_libbase/platform-posix.o"
+-output = obj / "platform-posix.o"
+-source = obj / "platform-posix.cc"
+-if output.exists() and output.stat().st_mtime > max(
+-        p.stat().st_mtime for p in (patch, Path(__file__), gn / target)):
+-    sys.exit(0)
+-
+-command = subprocess.check_output(["ninja", "-t", "commands", target], cwd=gn, text=True)
+-args = shlex.split(command.splitlines()[-1])
+-assert args[-2:] == ["-o", target]
+-original = gn / args[args.index("-c") + 1]
+-assert original.name == source.name
+-subprocess.run(["patch", "--batch", "-o", source, original, patch], check=True)
+-args[args.index("-c") + 1] = str(source)
+-args[args.index("-MF") + 1] = str(output) + ".d"
+-args[-1] = str(output)
+-args.remove("-DTOOLKIT_QT")
+-subprocess.run(args, cwd=gn, check=True)
+diff --git a/repos/gems/experiments/native_html/raw/native.config b/repos/gems/experiments/native_html/raw/native.config
+index 3784d35f579411a50c58eba8d847911577ccedc9..ccf335d9f45523b0b4814c5e4c332c992ff03ea9 100644
+--- a/repos/gems/experiments/native_html/raw/native.config
++++ b/repos/gems/experiments/native_html/raw/native.config
+@@ -18,6 +18,7 @@ config
+   |    stderr: /dev/log
+   |    pipe:   /dev/pipe
+   |    rtc:    /dev/rtc
++  |    rng:    /dev/urandom
+   |    pid:    1
+   + mmap | align_log2: 21
+ -
+diff --git a/repos/gems/experiments/native_html/src/app/native_html/main.cc b/repos/gems/experiments/native_html/src/app/native_html/main.cc
+index 73d6f9727542a53fe612594385e07b366049a494..ff4fdecc938f41808950d6cf19cb041db21acd5f 100644
+--- a/repos/gems/experiments/native_html/src/app/native_html/main.cc
++++ b/repos/gems/experiments/native_html/src/app/native_html/main.cc
+@@ -41,7 +41,8 @@ struct Engine {
+     }
+     void start() {
+         Genode::log("native V8 ", v8::V8::GetVersion());
+-        v8::V8::SetFlagsFromString("--single-threaded --jitless");
++        // The standalone lite build already makes jitless read-only and true.
++        v8::V8::SetFlagsFromString("--single-threaded");
+         platform = v8::platform::NewSingleThreadedDefaultPlatform();
+         if (!v8::V8::InitializeICU("/icudtl.dat")) throw Failure {"ICU data"};
+         v8::V8::InitializePlatform(platform.get());
+diff --git a/repos/gems/experiments/native_html/src/app/native_html/target.mk b/repos/gems/experiments/native_html/src/app/native_html/target.mk
+index 3bf51705a0cc463ba2f09ac7a373c32ba782913a..a42900e3b34df142856c173948f71ef0df11443a 100644
+--- a/repos/gems/experiments/native_html/src/app/native_html/target.mk
++++ b/repos/gems/experiments/native_html/src/app/native_html/target.mk
+@@ -5,15 +5,16 @@ ROOT := $(NATIVE_ROOT)
+ LH := $(ROOT)/build/litehtml
+ GUMBO := $(LH)/src/gumbo
+ OBJ := $(ROOT)/build/native-objects
+-CHROMIUM := $(ROOT)/depot/cproc/src/qt6_webengine/2026-10-27-a/src/lib/qt6_webengine/src/3rdparty/chromium
++V8 := $(ROOT)/build/native-v8
++MONOLITH := $(V8)/out/obj/v8/libv8_monolith.a
+ SRC_CC = main.cc $(notdir $(wildcard $(OBJ)/lh_*.cc))
+ SRC_C = $(notdir $(wildcard $(GUMBO)/*.c))
+ vpath %.cc $(OBJ)
+ vpath %.c $(GUMBO)
+ INC_DIR += $(LH)/include $(LH)/include/litehtml $(LH)/src $(GUMBO)/include $(GUMBO)/include/gumbo
+-INC_DIR += $(CHROMIUM)/v8/include $(ROOT)/depot/genodelabs/src/vfs_ttf/2026-10-22/include
++INC_DIR += $(V8)/chromium/v8/include $(ROOT)/depot/genodelabs/src/vfs_ttf/2026-10-22/include
+ CC_CXX_WARN_STRICT =
+-CC_OPT += -DNDEBUG -DV8_INTL_SUPPORT
+-EXT_OBJECTS += -Wl,--no-whole-archive $(OBJ)/platform-posix.o @$(OBJ)/v8.rsp -Wl,-Map,$(OBJ)/native.map
++CC_OPT += -DNDEBUG -DV8_INTL_SUPPORT -DV8_LITE_MODE -DV8_JITLESS
++EXT_OBJECTS += -Wl,--no-whole-archive $(MONOLITH) -Wl,-Map,$(OBJ)/native.map
+ 
+-$(TARGET): $(OBJ)/platform-posix.o
++$(TARGET): $(MONOLITH)
+diff --git a/tool/check-sculpt-image b/tool/check-sculpt-image
+index f93bd1e9501c39f7eb5c1963db179734ea215f44..bd2d1f21026886c853cd38338a93eb79f10bc0c5 100755
+--- a/tool/check-sculpt-image
++++ b/tool/check-sculpt-image
+@@ -24,7 +24,7 @@ import re, subprocess, sys
+ 
+ root = Path(sys.argv[1])
+ app = root / sys.argv[2]
+-qt = re.compile(r'(^|/)(lib)?(qt|qgenode|qweb)|qtwebengine|falkon', re.I)
++qt = re.compile(r'(^|[/_.-])(lib)?(qt|qgenode|qweb|qml|qquick|falkon)', re.I)
+ checked = 0
+ for f in sorted((root / "depot").rglob("*")):
+     if qt.search(str(f.relative_to(root))):

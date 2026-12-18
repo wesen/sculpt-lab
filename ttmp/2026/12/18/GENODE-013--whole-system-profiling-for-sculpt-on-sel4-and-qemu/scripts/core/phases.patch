@@ -1,0 +1,40 @@
+--- a/src/core/include/initial_untyped_pool.h
++++ b/src/core/include/initial_untyped_pool.h
+@@ -181,6 +181,8 @@
+ 		                              uint8_t const size_log2 = PAGE_SIZE_LOG2,
+ 		                              addr_t  max_memory = 0UL - 0x1000UL)
+ 		{
++			addr_t batches = 0, ram = 0, device = 0;
++			Genode::log("PERF span=retype phase=begin bits=", unsigned(size_log2));
+ 			for_each_range([&] (Range const &range) {
+ 
+ 				/*
+@@ -250,12 +252,16 @@
+ 					}
+ 
+ 					/* mark consumed untyped memory range as allocated */
++					++batches;
++					(range.device ? device : ram) += num_objects;
+ 					range.free_offset += batch_size;
+ 
+ 					/* track memory left to be converted */
+ 					max_memory -= batch_size;
+ 				}
+ 			});
++			Genode::log("PERF span=retype phase=end bits=", unsigned(size_log2),
++			            " batches=", batches, " ram_objects=", ram, " device_objects=", device);
+ 		}
+ };
+ 
+--- a/src/core/platform.cc
++++ b/src/core/platform.cc
+@@ -723,7 +723,9 @@
+ 	/* solely meaningful for x86 */
+ 	_init_io_ports();
+ 
++	Genode::log("PERF span=rom_modules phase=begin");
+ 	_init_rom_modules();
++	Genode::log("PERF span=rom_modules phase=end");
+ 
+ 	platform_in_construction = nullptr;
+ }

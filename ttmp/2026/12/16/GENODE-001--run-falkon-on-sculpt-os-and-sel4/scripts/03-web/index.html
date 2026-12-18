@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Falkon DOM test</title>
+<style>body{font:22px sans-serif;margin:8%;color:#193149}button{font:inherit;padding:.5em 1em}output{display:block;margin-top:1em;color:#067453}</style>
+<h1>Falkon DOM test</h1>
+<p>Activate the button with Enter.</p>
+<button autofocus>Calculate 6 × 7</button>
+<output>Waiting for input</output>
+<script>
+document.querySelector('button').onclick = async () => {
+  const value = await Promise.resolve(6 * 7)
+  document.querySelector('output').textContent = 'JavaScript result = ' + value
+}
+</script>

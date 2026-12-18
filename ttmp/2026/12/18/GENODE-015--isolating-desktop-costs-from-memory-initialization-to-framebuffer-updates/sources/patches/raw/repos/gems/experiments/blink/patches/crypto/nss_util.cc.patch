@@ -1,0 +1,22 @@
+--- a/crypto/nss_util.cc
++++ b/crypto/nss_util.cc
+@@ -270,7 +270,18 @@
+     // TODO(mattm): DCHECK this succeeded when crbug.com/310972 is fixed.
+     // Failing to load root certs will it hard to talk to anybody via https.
+ #if defined(OS_GENODE)
+-    LoadNSSModule("Root Certs", "nssckbi.lib.so", nullptr);
++    // Genode opens DSOs by basename. NSS_InitReadWrite may already have
++    // loaded the built-in module through its database-relative path.
++    // Retain the explicit load for NSS_NoDB_Init and absent modules.
++    SECMODModule* roots = SECMOD_FindModule("Root Certs");
++    const bool have_builtins =
++        roots && roots->loaded && roots->dllName &&
++        base::FilePath(roots->dllName).BaseName().value() == "nssckbi.lib.so" &&
++        SECMOD_HasRootCerts();
++    if (roots)
++      SECMOD_DestroyModule(roots);
++    if (!have_builtins)
++      LoadNSSModule("Root Certs", "nssckbi.lib.so", nullptr);
+ #else
+     LoadNSSModule("Root Certs", "libnssckbi.so", nullptr);
+ #endif

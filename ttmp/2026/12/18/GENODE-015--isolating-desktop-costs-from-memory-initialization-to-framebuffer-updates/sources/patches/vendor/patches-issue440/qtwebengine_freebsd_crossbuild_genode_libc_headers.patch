@@ -1,0 +1,538 @@
+qtwebengine_freebsd_crossbuild_genode_libc_headers.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/chromium/base/BUILD.gn                |   11 ++++++-----
+ .../partition_alloc_base/rand_util_posix.cc        |    2 ++
+ .../threading/platform_thread_posix.cc             |    2 +-
+ src/3rdparty/chromium/base/debug/debugger_posix.cc |    5 +++--
+ .../chromium/base/debug/stack_trace_posix.cc       |    2 ++
+ .../chromium/base/files/dir_reader_posix.h         |    4 ++--
+ src/3rdparty/chromium/base/process/kill_posix.cc   |    6 ++++--
+ src/3rdparty/chromium/base/process/launch_posix.cc |    2 ++
+ .../base/process/process_handle_freebsd.cc         |    6 ++++++
+ .../base/process/process_metrics_freebsd.cc        |    6 ++++++
+ src/3rdparty/chromium/base/rand_util_posix.cc      |    2 ++
+ .../chromium/net/dns/address_sorter_posix.cc       |    4 ++--
+ src/3rdparty/chromium/services/device/hid/BUILD.gn |    2 +-
+ .../chromium/services/device/hid/hid_service.cc    |    2 +-
+ .../cpp/memory_instrumentation/os_metrics_bsd.cc   |    6 +++++-
+ .../abseil-cpp/absl/base/internal/raw_logging.cc   |    2 +-
+ .../perfetto/include/perfetto/base/build_config.h  |   13 ++++++++++++-
+ .../src/tracing/ipc/posix_shared_memory.cc         |    1 +
+ .../perfetto/src/tracing/ipc/posix_shared_memory.h |    1 +
+ .../perfetto/src/tracing/platform_posix.cc         |    1 +
+ .../third_party/skia/src/base/SkContainers.cpp     |    4 +---
+ .../webrtc/rtc_base/platform_thread_types.cc       |    2 ++
+ .../v8/src/base/platform/platform-freebsd.cc       |    5 ++++-
+ .../v8/src/base/platform/platform-posix.cc         |    2 +-
+ src/3rdparty/chromium/v8/src/libsampler/sampler.cc |    2 +-
+ 25 files changed, 70 insertions(+), 25 deletions(-)
+
+diff --git a/src/3rdparty/chromium/base/BUILD.gn b/src/3rdparty/chromium/base/BUILD.gn
+index 41f2242617..2a169a5b74 100644
+--- a/src/3rdparty/chromium/base/BUILD.gn
++++ b/src/3rdparty/chromium/base/BUILD.gn
+@@ -1686,14 +1686,14 @@ jumbo_component("base") {
+       sources += [
+         "memory/discardable_shared_memory.cc",
+         "memory/discardable_shared_memory.h",
+-        "process/kill.cc",
+-        "process/kill.h",
++#        "process/kill.cc",
++#        "process/kill.h",
+         "process/launch.cc",
+         "process/launch.h",
+         "process/memory.cc",
+         "process/memory.h",
+-        "process/process_iterator.cc",
+-        "process/process_iterator.h",
++#        "process/process_iterator.cc",
++#        "process/process_iterator.h",
+       ]
+ 
+       if (is_posix) {
+@@ -2122,7 +2122,7 @@ jumbo_component("base") {
+   } else if (is_freebsd) {
+     sources += [
+       "process/process_handle_freebsd.cc",
+-      "process/process_iterator_freebsd.cc",
++#      "process/process_iterator_freebsd.cc",
+       "process/process_metrics_freebsd.cc",
+       "system/sys_info_freebsd.cc",
+     ]
+@@ -2260,6 +2260,7 @@ jumbo_component("base") {
+ 
+   if (is_bsd) {
+     sources -= [
++      "files/dir_reader_linux.h",
+       "files/file_path_watcher_inotify.cc",
+       "files/scoped_file_linux.cc",
+       "system/sys_info_linux.cc",
+diff --git a/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/rand_util_posix.cc b/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/rand_util_posix.cc
+index ea418ae924..b9633312a8 100644
+--- a/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/rand_util_posix.cc
++++ b/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/rand_util_posix.cc
+@@ -5,7 +5,9 @@
+ #include "partition_alloc/partition_alloc_base/rand_util.h"
+ 
+ #include <fcntl.h>
++#if !BUILDFLAG(IS_FREEBSD)
+ #include <sys/syscall.h>
++#endif
+ #include <unistd.h>
+ 
+ #include <cerrno>
+diff --git a/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/threading/platform_thread_posix.cc b/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/threading/platform_thread_posix.cc
+index e8c621a6c4..0bef6890ef 100644
+--- a/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/threading/platform_thread_posix.cc
++++ b/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/threading/platform_thread_posix.cc
+@@ -18,7 +18,7 @@
+ #include "partition_alloc/partition_alloc_base/logging.h"
+ #include "partition_alloc/partition_alloc_base/threading/platform_thread_internal_posix.h"
+ 
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)
++#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+ #include <sys/syscall.h>
+ #include <atomic>
+ #endif
+diff --git a/src/3rdparty/chromium/base/debug/debugger_posix.cc b/src/3rdparty/chromium/base/debug/debugger_posix.cc
+index 9563058820..c47cbc2be4 100644
+--- a/src/3rdparty/chromium/base/debug/debugger_posix.cc
++++ b/src/3rdparty/chromium/base/debug/debugger_posix.cc
+@@ -39,7 +39,7 @@
+ #include <sys/proc.h>
+ #endif
+ 
+-#if BUILDFLAG(IS_FREEBSD)
++#if BUILDFLAG(IS_FREEBSD) && 0
+ #include <sys/user.h>
+ #endif
+ 
+@@ -82,7 +82,7 @@ bool BeingDebugged() {
+ 
+   if (is_set)
+     return being_debugged;
+-
++#if 0
+   // Initialize mib, which tells sysctl what info we want.  In this case,
+   // we're looking for information about a specific process ID.
+   int mib[] = {
+@@ -144,6 +144,7 @@ bool BeingDebugged() {
+ out:
+ #if BUILDFLAG(IS_OPENBSD)
+   free(info);
++#endif
+ #endif
+   return being_debugged;
+ }
+diff --git a/src/3rdparty/chromium/base/debug/stack_trace_posix.cc b/src/3rdparty/chromium/base/debug/stack_trace_posix.cc
+index d7e0cb370a..a6e50802f7 100644
+--- a/src/3rdparty/chromium/base/debug/stack_trace_posix.cc
++++ b/src/3rdparty/chromium/base/debug/stack_trace_posix.cc
+@@ -14,7 +14,9 @@
+ #include <string.h>
+ #include <sys/param.h>
+ #include <sys/stat.h>
++#if BUILDFLAG(IS_LINUX)
+ #include <sys/syscall.h>
++#endif
+ #include <sys/types.h>
+ #include <unistd.h>
+ 
+diff --git a/src/3rdparty/chromium/base/files/dir_reader_posix.h b/src/3rdparty/chromium/base/files/dir_reader_posix.h
+index 4363cb7266..4bca650fde 100644
+--- a/src/3rdparty/chromium/base/files/dir_reader_posix.h
++++ b/src/3rdparty/chromium/base/files/dir_reader_posix.h
+@@ -17,7 +17,7 @@
+ // seems worse than falling back to enumerating all file descriptors so we will
+ // probably never implement this on the Mac.
+ 
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_BSD)
++#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_BSD)) && 0
+ #include "base/files/dir_reader_linux.h"
+ #else
+ #include "base/files/dir_reader_fallback.h"
+@@ -25,7 +25,7 @@
+ 
+ namespace base {
+ 
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_BSD)
++#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_BSD)) && 0
+ typedef DirReaderLinux DirReaderPosix;
+ #else
+ typedef DirReaderFallback DirReaderPosix;
+diff --git a/src/3rdparty/chromium/base/process/kill_posix.cc b/src/3rdparty/chromium/base/process/kill_posix.cc
+index a6ce647a7f..fbcb4a8bb0 100644
+--- a/src/3rdparty/chromium/base/process/kill_posix.cc
++++ b/src/3rdparty/chromium/base/process/kill_posix.cc
+@@ -13,7 +13,9 @@
+ #include "base/files/file_util.h"
+ #include "base/logging.h"
+ #include "base/posix/eintr_wrapper.h"
++#if 0
+ #include "base/process/process_iterator.h"
++#endif
+ #include "base/threading/platform_thread.h"
+ #include "build/build_config.h"
+ 
+@@ -92,7 +94,7 @@ bool WaitForProcessesToExit(const FilePath::StringType& executable_name,
+                             TimeDelta wait,
+                             const ProcessFilter* filter) {
+   bool result = false;
+-
++#if 0
+   // TODO(port): This is inefficient, but works if there are multiple procs.
+   // TODO(port): use waitpid to avoid leaving zombies around
+ 
+@@ -105,7 +107,7 @@ bool WaitForProcessesToExit(const FilePath::StringType& executable_name,
+     }
+     PlatformThread::Sleep(Milliseconds(100));
+   } while ((end_time - TimeTicks::Now()).is_positive());
+-
++#endif
+   return result;
+ }
+ 
+diff --git a/src/3rdparty/chromium/base/process/launch_posix.cc b/src/3rdparty/chromium/base/process/launch_posix.cc
+index 182a119dae..90ab7508cc 100644
+--- a/src/3rdparty/chromium/base/process/launch_posix.cc
++++ b/src/3rdparty/chromium/base/process/launch_posix.cc
+@@ -14,7 +14,9 @@
+ #include <stdint.h>
+ #include <stdlib.h>
+ #include <sys/resource.h>
++#if !BUILDFLAG(IS_FREEBSD)
+ #include <sys/syscall.h>
++#endif
+ #include <sys/time.h>
+ #include <sys/types.h>
+ #include <sys/wait.h>
+diff --git a/src/3rdparty/chromium/base/process/process_handle_freebsd.cc b/src/3rdparty/chromium/base/process/process_handle_freebsd.cc
+index 9a03e146c5..5213394620 100644
+--- a/src/3rdparty/chromium/base/process/process_handle_freebsd.cc
++++ b/src/3rdparty/chromium/base/process/process_handle_freebsd.cc
+@@ -9,7 +9,9 @@
+ #include <stddef.h>
+ #include <sys/sysctl.h>
+ #include <sys/types.h>
++#if 0
+ #include <sys/user.h>
++#endif
+ #include <unistd.h>
+ 
+ #include "base/files/file_path.h"
+@@ -19,6 +21,7 @@
+ namespace base {
+ 
+ ProcessId GetParentProcessId(ProcessHandle process) {
++#if 0
+   struct kinfo_proc info;
+   size_t length = sizeof(struct kinfo_proc);
+   int mib[] = { CTL_KERN, KERN_PROC, KERN_PROC_PID, process };
+@@ -30,6 +33,9 @@ ProcessId GetParentProcessId(ProcessHandle process) {
+     return -1;
+ 
+   return info.ki_ppid;
++#else
++  return -1;
++#endif
+ }
+ 
+ FilePath GetProcessExecutablePath(ProcessHandle process) {
+diff --git a/src/3rdparty/chromium/base/process/process_metrics_freebsd.cc b/src/3rdparty/chromium/base/process/process_metrics_freebsd.cc
+index 946063d3cc..081d99bbb4 100644
+--- a/src/3rdparty/chromium/base/process/process_metrics_freebsd.cc
++++ b/src/3rdparty/chromium/base/process/process_metrics_freebsd.cc
+@@ -8,7 +8,9 @@
+ #include <stddef.h>
+ #include <sys/types.h>
+ #include <sys/sysctl.h>
++#if 0
+ #include <sys/user.h>
++#endif
+ #include <unistd.h>
+ 
+ #include <fcntl.h> /* O_RDONLY */
+@@ -44,6 +46,7 @@ std::unique_ptr<ProcessMetrics> ProcessMetrics::CreateProcessMetrics(
+ }
+ 
+ TimeDelta ProcessMetrics::GetCumulativeCPUUsage() {
++#if 0
+   struct kinfo_proc info;
+   size_t length = sizeof(struct kinfo_proc);
+   struct timeval tv;
+@@ -54,6 +57,9 @@ TimeDelta ProcessMetrics::GetCumulativeCPUUsage() {
+     return TimeDelta();
+ 
+   return Microseconds(info.ki_runtime);
++#else
++  return TimeDelta();
++#endif
+ }
+ 
+ bool ProcessMetrics::GetIOCounters(IoCounters* io_counters) const {
+diff --git a/src/3rdparty/chromium/base/rand_util_posix.cc b/src/3rdparty/chromium/base/rand_util_posix.cc
+index fd92544bd3..1d2a7277e0 100644
+--- a/src/3rdparty/chromium/base/rand_util_posix.cc
++++ b/src/3rdparty/chromium/base/rand_util_posix.cc
+@@ -8,7 +8,9 @@
+ #include <fcntl.h>
+ #include <stddef.h>
+ #include <stdint.h>
++#if !BUILDFLAG(IS_FREEBSD)
+ #include <sys/syscall.h>
++#endif
+ #include <sys/utsname.h>
+ #include <unistd.h>
+ 
+diff --git a/src/3rdparty/chromium/net/dns/address_sorter_posix.cc b/src/3rdparty/chromium/net/dns/address_sorter_posix.cc
+index 4c7ab1c907..4a678d4d73 100644
+--- a/src/3rdparty/chromium/net/dns/address_sorter_posix.cc
++++ b/src/3rdparty/chromium/net/dns/address_sorter_posix.cc
+@@ -13,7 +13,7 @@
+ #include "base/memory/raw_ptr.h"
+ #include "build/build_config.h"
+ 
+-#if BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_BSD)
++#if (BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_BSD)) && 0
+ #include <sys/socket.h>  // Must be included before ifaddrs.h.
+ #include <ifaddrs.h>
+ #include <net/if.h>
+@@ -418,7 +418,7 @@ void AddressSorterPosix::OnIPAddressChanged() {
+     info.prefix_length = msg.ifa_prefixlen;
+     FillPolicy(address, &info);
+   }
+-#elif BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_BSD)
++#elif (BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_BSD)) && 0
+   // It's not clear we will receive notification when deprecated flag changes.
+   // Socket for ioctl.
+   int ioctl_socket = socket(AF_INET6, SOCK_DGRAM, 0);
+diff --git a/src/3rdparty/chromium/services/device/hid/BUILD.gn b/src/3rdparty/chromium/services/device/hid/BUILD.gn
+index 1215615a54..f8412e9aa5 100644
+--- a/src/3rdparty/chromium/services/device/hid/BUILD.gn
++++ b/src/3rdparty/chromium/services/device/hid/BUILD.gn
+@@ -46,7 +46,7 @@ source_set("hid") {
+     libs = ["fido2", "cbor", "usbhid", "crypto", "util"]
+   }
+ 
+-  if (is_freebsd) {
++  if (is_freebsd && false) {
+     sources += [
+       "hid_connection_freebsd.cc",
+       "hid_connection_freebsd.h",
+diff --git a/src/3rdparty/chromium/services/device/hid/hid_service.cc b/src/3rdparty/chromium/services/device/hid/hid_service.cc
+index cac62e0e93..c41ec3506b 100644
+--- a/src/3rdparty/chromium/services/device/hid/hid_service.cc
++++ b/src/3rdparty/chromium/services/device/hid/hid_service.cc
+@@ -74,7 +74,7 @@ std::unique_ptr<HidService> HidService::Create() {
+   return std::make_unique<HidServiceLinux>();
+ #elif BUILDFLAG(IS_OPENBSD)
+   return std::make_unique<HidServiceFido>();
+-#elif BUILDFLAG(IS_FREEBSD)
++#elif BUILDFLAG(IS_FREEBSD) && 0
+   return std::make_unique<HidServiceFreeBSD>();
+ #elif BUILDFLAG(IS_MAC)
+   return std::make_unique<HidServiceMac>();
+diff --git a/src/3rdparty/chromium/services/resource_coordinator/public/cpp/memory_instrumentation/os_metrics_bsd.cc b/src/3rdparty/chromium/services/resource_coordinator/public/cpp/memory_instrumentation/os_metrics_bsd.cc
+index 8420decc95..2054da6c88 100644
+--- a/src/3rdparty/chromium/services/resource_coordinator/public/cpp/memory_instrumentation/os_metrics_bsd.cc
++++ b/src/3rdparty/chromium/services/resource_coordinator/public/cpp/memory_instrumentation/os_metrics_bsd.cc
+@@ -14,7 +14,7 @@
+ 
+ #if BUILDFLAG(IS_OPENBSD)
+ #define vm_rssize info.p_vm_rssize
+-#elif BUILDFLAG(IS_FREEBSD)
++#elif BUILDFLAG(IS_FREEBSD) && 0
+ #include <sys/user.h>
+ #define vm_rssize info.ki_rssize
+ #endif
+@@ -24,6 +24,7 @@ namespace memory_instrumentation {
+ // static
+ bool OSMetrics::FillOSMemoryDump(base::ProcessId pid,
+                                  mojom::RawOSMemDump* dump) {
++#if 0
+   base::Process process = pid == base::kNullProcessId
+                               ? base::Process::Current()
+                               : base::Process::Open(pid);
+@@ -46,6 +47,9 @@ bool OSMetrics::FillOSMemoryDump(base::ProcessId pid,
+   dump->platform_private_footprint->vm_swap_bytes = 0;
+ 
+   return true;
++#else
++  return false;
++#endif
+ }
+ 
+ // static
+diff --git a/src/3rdparty/chromium/third_party/abseil-cpp/absl/base/internal/raw_logging.cc b/src/3rdparty/chromium/third_party/abseil-cpp/absl/base/internal/raw_logging.cc
+index d32b40a8bb..a03c7e7d59 100644
+--- a/src/3rdparty/chromium/third_party/abseil-cpp/absl/base/internal/raw_logging.cc
++++ b/src/3rdparty/chromium/third_party/abseil-cpp/absl/base/internal/raw_logging.cc
+@@ -57,7 +57,7 @@
+ // ABSL_HAVE_SYSCALL_WRITE is defined when the platform provides the syscall
+ //   syscall(SYS_write, /*int*/ fd, /*char* */ buf, /*size_t*/ len);
+ // for low level operations that want to avoid libc.
+-#if (defined(__linux__) || defined(__FreeBSD__)) && !defined(__ANDROID__)
++#if defined(__linux__) && !defined(__ANDROID__)
+ #include <sys/syscall.h>
+ #define ABSL_HAVE_SYSCALL_WRITE 1
+ #define ABSL_LOW_LEVEL_WRITE_SUPPORTED 1
+diff --git a/src/3rdparty/chromium/third_party/perfetto/include/perfetto/base/build_config.h b/src/3rdparty/chromium/third_party/perfetto/include/perfetto/base/build_config.h
+index 316c577435..f52647b7db 100644
+--- a/src/3rdparty/chromium/third_party/perfetto/include/perfetto/base/build_config.h
++++ b/src/3rdparty/chromium/third_party/perfetto/include/perfetto/base/build_config.h
+@@ -53,9 +53,20 @@
+ #define PERFETTO_BUILDFLAG_DEFINE_PERFETTO_OS_MAC() 1
+ #define PERFETTO_BUILDFLAG_DEFINE_PERFETTO_OS_IOS() 0
+ #endif
+-#elif defined(__linux__) || defined(__OpenBSD__) || defined(__FreeBSD__)
++#elif defined(__linux__)
+ #define PERFETTO_BUILDFLAG_DEFINE_PERFETTO_OS_ANDROID() 0
+ #define PERFETTO_BUILDFLAG_DEFINE_PERFETTO_OS_LINUX() 1
++#define PERFETTO_BUILDFLAG_DEFINE_PERFETTO_OS_BSD() 0
++#define PERFETTO_BUILDFLAG_DEFINE_PERFETTO_OS_WIN() 0
++#define PERFETTO_BUILDFLAG_DEFINE_PERFETTO_OS_APPLE() 0
++#define PERFETTO_BUILDFLAG_DEFINE_PERFETTO_OS_MAC() 0
++#define PERFETTO_BUILDFLAG_DEFINE_PERFETTO_OS_IOS() 0
++#define PERFETTO_BUILDFLAG_DEFINE_PERFETTO_OS_WASM() 0
++#define PERFETTO_BUILDFLAG_DEFINE_PERFETTO_OS_FUCHSIA() 0
++#define PERFETTO_BUILDFLAG_DEFINE_PERFETTO_OS_NACL() 0
++#elif defined(__OpenBSD__) || defined(__FreeBSD__)
++#define PERFETTO_BUILDFLAG_DEFINE_PERFETTO_OS_ANDROID() 0
++#define PERFETTO_BUILDFLAG_DEFINE_PERFETTO_OS_LINUX() 0
+ #define PERFETTO_BUILDFLAG_DEFINE_PERFETTO_OS_BSD() 1
+ #define PERFETTO_BUILDFLAG_DEFINE_PERFETTO_OS_WIN() 0
+ #define PERFETTO_BUILDFLAG_DEFINE_PERFETTO_OS_APPLE() 0
+diff --git a/src/3rdparty/chromium/third_party/perfetto/src/tracing/ipc/posix_shared_memory.cc b/src/3rdparty/chromium/third_party/perfetto/src/tracing/ipc/posix_shared_memory.cc
+index 40fa962e74..4dc9597815 100644
+--- a/src/3rdparty/chromium/third_party/perfetto/src/tracing/ipc/posix_shared_memory.cc
++++ b/src/3rdparty/chromium/third_party/perfetto/src/tracing/ipc/posix_shared_memory.cc
+@@ -17,6 +17,7 @@
+ #include "src/tracing/ipc/posix_shared_memory.h"
+ 
+ #if PERFETTO_BUILDFLAG(PERFETTO_OS_LINUX) ||   \
++    PERFETTO_BUILDFLAG(PERFETTO_OS_BSD) ||     \
+     PERFETTO_BUILDFLAG(PERFETTO_OS_ANDROID) || \
+     PERFETTO_BUILDFLAG(PERFETTO_OS_APPLE) ||   \
+     PERFETTO_BUILDFLAG(PERFETTO_OS_FUCHSIA) || \
+diff --git a/src/3rdparty/chromium/third_party/perfetto/src/tracing/ipc/posix_shared_memory.h b/src/3rdparty/chromium/third_party/perfetto/src/tracing/ipc/posix_shared_memory.h
+index d6209919e9..843b3ce752 100644
+--- a/src/3rdparty/chromium/third_party/perfetto/src/tracing/ipc/posix_shared_memory.h
++++ b/src/3rdparty/chromium/third_party/perfetto/src/tracing/ipc/posix_shared_memory.h
+@@ -20,6 +20,7 @@
+ #include "perfetto/base/build_config.h"
+ 
+ #if PERFETTO_BUILDFLAG(PERFETTO_OS_LINUX) ||   \
++    PERFETTO_BUILDFLAG(PERFETTO_OS_BSD) ||     \
+     PERFETTO_BUILDFLAG(PERFETTO_OS_ANDROID) || \
+     PERFETTO_BUILDFLAG(PERFETTO_OS_APPLE) ||   \
+     PERFETTO_BUILDFLAG(PERFETTO_OS_FUCHSIA) || \
+diff --git a/src/3rdparty/chromium/third_party/perfetto/src/tracing/platform_posix.cc b/src/3rdparty/chromium/third_party/perfetto/src/tracing/platform_posix.cc
+index e2e8e95b20..aa89f21df2 100644
+--- a/src/3rdparty/chromium/third_party/perfetto/src/tracing/platform_posix.cc
++++ b/src/3rdparty/chromium/third_party/perfetto/src/tracing/platform_posix.cc
+@@ -19,6 +19,7 @@
+ #if PERFETTO_BUILDFLAG(PERFETTO_OS_LINUX) ||   \
+     PERFETTO_BUILDFLAG(PERFETTO_OS_ANDROID) || \
+     PERFETTO_BUILDFLAG(PERFETTO_OS_FUCHSIA) || \
++    PERFETTO_BUILDFLAG(PERFETTO_OS_BSD) || \
+     PERFETTO_BUILDFLAG(PERFETTO_OS_APPLE)
+ 
+ #include "perfetto/ext/base/file_utils.h"
+diff --git a/src/3rdparty/chromium/third_party/skia/src/base/SkContainers.cpp b/src/3rdparty/chromium/third_party/skia/src/base/SkContainers.cpp
+index 2699cb18b1..a368e8f393 100644
+--- a/src/3rdparty/chromium/third_party/skia/src/base/SkContainers.cpp
++++ b/src/3rdparty/chromium/third_party/skia/src/base/SkContainers.cpp
+@@ -17,8 +17,6 @@
+ #elif defined(SK_BUILD_FOR_ANDROID) || defined(SK_BUILD_FOR_UNIX) && !defined(__OpenBSD__)
+ #if 0
+ #include <malloc.h>
+-#else
+-#include <malloc_np.h>
+ #endif
+ #elif defined(SK_BUILD_FOR_WIN)
+ #include <malloc.h>
+@@ -42,7 +40,7 @@ SkSpan<std::byte> complete_size(void* ptr, size_t size) {
+     #elif defined(SK_BUILD_FOR_ANDROID) && __ANDROID_API__ >= 17
+         completeSize = malloc_usable_size(ptr);
+         SkASSERT(completeSize >= size);
+-    #elif defined(SK_BUILD_FOR_UNIX) && !defined(__OpenBSD__)
++    #elif defined(SK_BUILD_FOR_UNIX) && !defined(__OpenBSD__) && 0
+         completeSize = malloc_usable_size(ptr);
+         SkASSERT(completeSize >= size);
+     #elif defined(SK_BUILD_FOR_WIN)
+diff --git a/src/3rdparty/chromium/third_party/webrtc/rtc_base/platform_thread_types.cc b/src/3rdparty/chromium/third_party/webrtc/rtc_base/platform_thread_types.cc
+index f15842ffa5..369f3c7695 100644
+--- a/src/3rdparty/chromium/third_party/webrtc/rtc_base/platform_thread_types.cc
++++ b/src/3rdparty/chromium/third_party/webrtc/rtc_base/platform_thread_types.cc
+@@ -14,8 +14,10 @@
+ #if !defined(WEBRTC_BSD)
+ #include <sys/prctl.h>
+ #endif
++#if !defined(WEBRTC_BSD)
+ #include <sys/syscall.h>
+ #endif
++#endif
+ 
+ #if defined(WEBRTC_WIN)
+ #include "rtc_base/arraysize.h"
+diff --git a/src/3rdparty/chromium/v8/src/base/platform/platform-freebsd.cc b/src/3rdparty/chromium/v8/src/base/platform/platform-freebsd.cc
+index f339e1a882..5a84d7bb90 100644
+--- a/src/3rdparty/chromium/v8/src/base/platform/platform-freebsd.cc
++++ b/src/3rdparty/chromium/v8/src/base/platform/platform-freebsd.cc
+@@ -14,8 +14,9 @@
+ #include <sys/time.h>
+ #include <sys/types.h>
+ #include <sys/ucontext.h>
++#if 0
+ #include <sys/user.h>
+-
++#endif
+ #include <sys/fcntl.h>  // open
+ #include <sys/mman.h>   // mmap & munmap
+ #include <sys/stat.h>   // open
+@@ -45,6 +46,7 @@ TimezoneCache* OS::CreateTimezoneCache() {
+ 
+ std::vector<OS::SharedLibraryAddress> OS::GetSharedLibraryAddresses() {
+   std::vector<SharedLibraryAddress> result;
++#if 0
+   int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_VMMAP, getpid()};
+   unsigned int miblen = sizeof(mib) / sizeof(mib[0]);
+   size_t buffer_size;
+@@ -91,6 +93,7 @@ std::vector<OS::SharedLibraryAddress> OS::GetSharedLibraryAddresses() {
+       }
+     }
+   }
++#endif
+   return result;
+ }
+ 
+diff --git a/src/3rdparty/chromium/v8/src/base/platform/platform-posix.cc b/src/3rdparty/chromium/v8/src/base/platform/platform-posix.cc
+index cd8b000eec..37249c706a 100644
+--- a/src/3rdparty/chromium/v8/src/base/platform/platform-posix.cc
++++ b/src/3rdparty/chromium/v8/src/base/platform/platform-posix.cc
+@@ -68,7 +68,7 @@
+ #include <sys/resource.h>
+ #endif
+ 
+-#if !defined(_AIX) && !defined(V8_OS_FUCHSIA)
++#if !defined(_AIX) && !defined(V8_OS_FUCHSIA) && !defined(V8_OS_FREEBSD)
+ #include <sys/syscall.h>
+ #endif
+ 
+diff --git a/src/3rdparty/chromium/v8/src/libsampler/sampler.cc b/src/3rdparty/chromium/v8/src/libsampler/sampler.cc
+index 0164cbbf5b..8f58041af1 100644
+--- a/src/3rdparty/chromium/v8/src/libsampler/sampler.cc
++++ b/src/3rdparty/chromium/v8/src/libsampler/sampler.cc
+@@ -16,7 +16,7 @@
+ #include <sys/time.h>
+ #include <atomic>
+ 
+-#if !V8_OS_QNX && !V8_OS_AIX
++#if !V8_OS_QNX && !V8_OS_AIX && !V8_OS_FREEBSD
+ #include <sys/syscall.h>
+ #endif
+ 

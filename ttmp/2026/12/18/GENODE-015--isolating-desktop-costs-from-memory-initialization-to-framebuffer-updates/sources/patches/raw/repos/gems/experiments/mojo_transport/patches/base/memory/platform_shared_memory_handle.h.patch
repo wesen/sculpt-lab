@@ -1,0 +1,13 @@
+--- a/base/memory/platform_shared_memory_handle.h
++++ b/base/memory/platform_shared_memory_handle.h
+@@ -20,0 +21,4 @@
++#endif
++
++#if BUILDFLAG(IS_GENODE)
++#include "base/genode_handle.h"
+@@ -52 +56,4 @@
+-#if BUILDFLAG(IS_APPLE)
++#if BUILDFLAG(IS_GENODE)
++using PlatformSharedMemoryHandle = GenodeHandle*;
++using ScopedPlatformSharedMemoryHandle = ScopedGenodeHandle;
++#elif BUILDFLAG(IS_APPLE)

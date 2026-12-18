@@ -1,0 +1,320 @@
+diff --git a/repos/gems/experiments/web_browser/gn/browser.cc b/repos/gems/experiments/web_browser/gn/browser.cc
+index 9343c6352ec0724a9989f2c7c7030c6fdb1f0d39..0708de5ab42342498e9e0f1929d958e1ee036035 100644
+--- a/repos/gems/experiments/web_browser/gn/browser.cc
++++ b/repos/gems/experiments/web_browser/gn/browser.cc
+@@ -11,7 +11,10 @@
+ #include "base/command_line.h"
+ #include "base/containers/flat_set.h"
+ #include "base/functional/bind.h"
++#include "base/json/json_writer.h"
+ #include "base/path_service.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/values.h"
+ #include "base/scoped_observation.h"
+ #include "base/strings/utf_string_conversion_utils.h"
+ #include "base/task/bind_post_task.h"
+@@ -92,10 +95,36 @@ class Browser final : public content::WebContentsObserver,
+   }
+ 
+  private:
++  bool CanOffer() const {
++    if (!view_.offer || first_frame_ || !error_.empty())
++      return false;
++    const auto& url = web_contents()->GetLastCommittedURL();
++    return url.is_valid() && url.SchemeIsHTTPOrHTTPS() &&
++           !url.has_username() && !url.has_password() &&
++           !web_contents()->GetController().GetPendingEntry();
++  }
++
++  void Offer() {
++    if (!CanOffer())
++      return;
++    // Read only the committed main frame at the user action. No JS callback
++    // or service port is ever exposed to the document in this process.
++    GURL::Replacements strip;
++    strip.ClearQuery();
++    strip.ClearRef();
++    auto link = web_contents()->GetLastCommittedURL().ReplaceComponents(strip);
++    base::Value::Dict metadata;
++    metadata.Set("url", link.spec());
++    metadata.Set("title", base::UTF16ToUTF8(web_contents()->GetTitle()));
++    const auto bytes = base::WriteJson(metadata);
++    toolbar_.OfferResult(bytes && view_.offer(view_.context, bytes->c_str(),
++                                               bytes->size() + 1));
++  }
++
+   void Status() {
+     auto& history = web_contents()->GetController();
+     toolbar_.State(web_contents()->GetLastCommittedURL(), history.CanGoBack(),
+-                   history.CanGoForward(), progress_, error_);
++                   history.CanGoForward(), progress_, error_, CanOffer());
+   }
+ 
+   void Message(const char* title, const char* detail) {
+@@ -231,6 +260,7 @@ class Browser final : public content::WebContentsObserver,
+       Status();
+     } else if (first_frame_) {
+       first_frame_ = false;
++      Status();
+       std::fprintf(stderr, "web_browser content frame %dx%d generation=%llu\n",
+                    image.width(), image.height(),
+                    static_cast<unsigned long long>(generation_));
+@@ -261,6 +291,9 @@ class Browser final : public content::WebContentsObserver,
+         }
+         break;
+       }
++      case Action::Offer:
++        Offer();
++        break;
+       case Action::Quit:
+         quit_ = true;
+         break;
+@@ -433,9 +466,12 @@ extern "C" int browser_main(const Browser_view* view) {
+   constexpr int argc = std::size(argv);
+   base::CommandLine::Init(argc, argv);
+   const base::FilePath assets("/assets");
+-  if (!base::PathService::Override(base::DIR_ASSETS, assets) ||
+-      !base::PathService::Override(base::DIR_EXE, assets))
+-    return 1;
++  // This absolute directory is supplied by the read-only ROM mount.
++  // Chromium's default override also tries to create an absent directory.
++  for (const int key : {base::DIR_ASSETS, base::DIR_EXE})
++    if (!base::PathService::OverrideAndCreateIfNeeded(
++            key, assets, /*is_absolute=*/true, /*create=*/false))
++      return 1;
+   genode_browser::Browser host(*view);
+   auto browser = std::make_unique<headless::HeadlessBrowserImpl>(
+       base::BindOnce(&genode_browser::Browser::Start, base::Unretained(&host)));
+diff --git a/repos/gems/experiments/web_browser/gn/browser_api.h b/repos/gems/experiments/web_browser/gn/browser_api.h
+index f728f6acf2db8ecd6a79fc8402ea64bdfa3471ab..d9c3118b823b41dfc4350c91a99176f4b6d7fa11 100644
+--- a/repos/gems/experiments/web_browser/gn/browser_api.h
++++ b/repos/gems/experiments/web_browser/gn/browser_api.h
+@@ -22,6 +22,9 @@ struct Browser_view {
+     void (*drain_input)(void *, void *receiver, void (*receive)(void *, Browser_event));
+     void (*present)(void *, const void *, unsigned width, unsigned height,
+                     size_t stride, unsigned top);
++    // Only the integrated image supplies this Report. The byte count includes
++    // the terminating NUL and the data remains borrowed for this one call.
++    bool (*offer)(void *, const char *, size_t);
+ };
+ 
+ extern "C" int browser_main(const Browser_view *);
+diff --git a/repos/gems/experiments/web_browser/gn/toolbar.cc b/repos/gems/experiments/web_browser/gn/toolbar.cc
+index 1c2a27f12f200b5e56f850ba6f075234bd25be36..129352c39d34b42360d0fe08ff97631daea951b1 100644
+--- a/repos/gems/experiments/web_browser/gn/toolbar.cc
++++ b/repos/gems/experiments/web_browser/gn/toolbar.cc
+@@ -19,6 +19,8 @@ namespace genode_browser {
+ namespace {
+ constexpr int kMargin = 8;
+ constexpr int kButton = 40;
++// One text button occupies two standard navigation button slots.
++constexpr int kOfferWidth = 2 * kButton;
+ constexpr int kAddressLeft = kMargin + 4 * kButton;
+ constexpr SkColor kInk = 0xff142b39;
+ constexpr SkColor kMuted = 0xff536675;
+@@ -32,11 +34,14 @@ Toolbar::Toolbar(const Browser_view& view) : view_(view) {
+ 
+ int Toolbar::AddressEnd() const {
+   // Keep room for both lines of the diagnostic label at the packaged font size.
+-  return view_.width - 158;
++  return view_.width - 158 - (view_.offer ? kOfferWidth + kMargin : 0);
+ }
+ 
+ void Toolbar::State(const GURL& committed, bool can_back, bool can_forward,
+-                    double progress, const std::string& error) {
++                    double progress, const std::string& error, bool can_offer) {
++  can_offer_ = can_offer;
++  if (!can_offer)
++    offer_status_.clear();
+   can_back_ = can_back;
+   can_forward_ = can_forward;
+   progress_ = progress;
+@@ -52,6 +57,11 @@ void Toolbar::State(const GURL& committed, bool can_back, bool can_forward,
+   Paint();
+ }
+ 
++void Toolbar::OfferResult(bool sent) {
++  offer_status_ = sent ? "Review in Folio" : "Link too long";
++  Paint();
++}
++
+ void Toolbar::SelectAddress() {
+   invalid_ = false;
+   editing_ = true;
+@@ -75,6 +85,9 @@ Toolbar::Action Toolbar::Click(int x) {
+     return Action::None;
+   }
+   Blur();
++  if (can_offer_ && x >= AddressEnd() + kMargin &&
++      x < AddressEnd() + kMargin + kOfferWidth)
++    return Action::Offer;
+   if (x >= kMargin && x < kAddressLeft) {
+     constexpr Action controls[] = {
+         Action::Back, Action::Forward, Action::Reload, Action::Home};
+@@ -88,6 +101,8 @@ Toolbar::Action Toolbar::Key(ui::KeyboardCode key, uint32_t character, int flags
+   const bool shift = flags & ui::EF_SHIFT_DOWN;
+   if (ctrl && key == ui::VKEY_Q)
+     return Action::Quit;
++  if (ctrl && key == ui::VKEY_D && view_.offer)
++    return Action::Offer;
+   if (ctrl && key == ui::VKEY_L) {
+     SelectAddress();
+     return Action::None;
+@@ -254,12 +269,22 @@ void Toolbar::Paint() {
+     c.drawString(label.c_str(), offset, 35, font, p);
+   c.restore();
+ 
++  int status_left = right + 16;
++  if (view_.offer) {
++    const int x = right + kMargin;
++    p.setColor(can_offer_ ? kAccent : 0xffd4dfe3);
++    c.drawRoundRect(SkRect::MakeXYWH(x, 11, kOfferWidth, 38), 9, 9, p);
++    p.setColor(can_offer_ ? SK_ColorWHITE : kMuted);
++    c.drawString("Save", x + (kOfferWidth - measure("Save")) / 2, 35, font, p);
++    status_left += kOfferWidth + kMargin;
++  }
+   font.setSize(12);
+   p.setColor(kInk);
+-  c.drawString("Single process", right + 16, 26, font, p);
++  c.drawString("Single process", status_left, 26, font, p);
+   p.setColor(!invalid_ && error_.empty() ? kMuted : kError);
+-  c.drawString(invalid_ ? "Check address" : error_.empty() ? "Temporary profile" : error_.c_str(),
+-               right + 16, 42, font, p);
++  const char* status = offer_status_.empty() ? "Temporary profile" : offer_status_.c_str();
++  c.drawString(invalid_ ? "Check address" : error_.empty() ? status : error_.c_str(),
++               status_left, 42, font, p);
+   p.setColor(0xffc3d1d7);
+   c.drawRect(SkRect::MakeXYWH(0, kHeight - 1, view_.width, 1), p);
+   if (progress_ < 1.0) {
+diff --git a/repos/gems/experiments/web_browser/gn/toolbar.h b/repos/gems/experiments/web_browser/gn/toolbar.h
+index a223c048352e3a4fad44fe0675dc1737f5c7303d..6c701b34db7e2f0af925da406fd27f085fe95faf 100644
+--- a/repos/gems/experiments/web_browser/gn/toolbar.h
++++ b/repos/gems/experiments/web_browser/gn/toolbar.h
+@@ -15,13 +15,14 @@ inline constexpr char kStart[] = "file:///assets/start.html";
+ 
+ class Toolbar {
+  public:
+-  enum class Action { None, Back, Forward, Reload, Home, Navigate, Quit };
++  enum class Action { None, Back, Forward, Reload, Home, Navigate, Offer, Quit };
+   // The 40-pixel pointer targets have 10 pixels of vertical margin.
+   static constexpr int kHeight = 60;
+ 
+   explicit Toolbar(const Browser_view& view);
+   void State(const GURL& committed, bool can_back, bool can_forward,
+-             double progress, const std::string& error);
++             double progress, const std::string& error, bool can_offer);
++  void OfferResult(bool sent);
+   bool editing() const { return editing_; }
+   void Blur();
+   Action Click(int x);
+@@ -35,7 +36,8 @@ class Toolbar {
+   const Browser_view& view_;
+   SkBitmap pixels_;
+   std::wstring address_, edit_;
+-  std::string error_;
++  std::string error_, offer_status_;
++  bool can_offer_ = false;
+   size_t cursor_ = 0, anchor_ = 0;
+   bool editing_ = false, invalid_ = false, can_back_ = false, can_forward_ = false;
+   double progress_ = 1.0;
+diff --git a/repos/gems/experiments/web_browser/src/app/web_browser/main.cc b/repos/gems/experiments/web_browser/src/app/web_browser/main.cc
+index 7c7cfc229b6b451c3ac1edc0db46d092be689b20..525ceac5f378cc9794edfb5e47d9a6b6eb1aa7fd 100644
+--- a/repos/gems/experiments/web_browser/src/app/web_browser/main.cc
++++ b/repos/gems/experiments/web_browser/src/app/web_browser/main.cc
+@@ -5,6 +5,8 @@
+ #include <base/attached_dataspace.h>
+ #include <gui_session/connection.h>
+ #include <libc/component.h>
++#include <os/reporter.h>
++#include <cstring>
+ #include <util/string.h>
+ 
+ #include "browser_api.h"
+@@ -13,20 +15,19 @@ namespace {
+ 
+ using Pixel = Genode::uint32_t;
+ 
+-// Leave a 32-pixel horizontal and 64-pixel vertical margin on either side
+-// of the 1024x768 test desktop for the Sculpt decorations and system panel.
+-constexpr unsigned WIDTH = 960, HEIGHT = 640;
+-constexpr Gui::Area AREA { WIDTH, HEIGHT };
+-
+ struct Window
+ {
+     Libc::Env &env;
++    bool const desktop;
++    // Match the browser and side-by-side Sculpt layouts.
++    Gui::Area const area = desktop ? Gui::Area {1024,992} : Gui::Area {960,640};
++    Genode::Constructible<Genode::Reporter> proposal { };
+     Gui::Connection gui { env };
+     Gui::Top_level_view view { gui };
+ 
+     Genode::Dataspace_capability buffer()
+     {
+-        gui.buffer({ .area = AREA, .alpha = false });
++        gui.buffer({ .area = area, .alpha = false });
+         return gui.framebuffer.dataspace();
+     }
+ 
+@@ -81,10 +82,10 @@ struct Window
+                         unsigned height, size_t stride, unsigned top)
+     {
+         Window &win = *static_cast<Window *>(context);
+-        constexpr size_t row = WIDTH * sizeof(Pixel);
+-        if (win.closed || !pixels || width != WIDTH || top > HEIGHT ||
+-            !height || height > HEIGHT - top || stride < row ||
+-            stride > SIZE_MAX / height || win.fb.size() < row * HEIGHT)
++        size_t const row = win.area.w * sizeof(Pixel);
++        if (win.closed || !pixels || width != win.area.w || top > win.area.h ||
++            !height || height > win.area.h - top || stride < row ||
++            stride > SIZE_MAX / height || win.fb.size() < row * win.area.h)
+             return;
+         auto *src = static_cast<unsigned char const *>(pixels);
+         auto *dst = win.fb.local_addr<unsigned char>() + top * row;
+@@ -93,12 +94,31 @@ struct Window
+         win.gui.framebuffer.refresh({ { 0, int(top) }, { width, height } });
+     }
+ 
++    static bool offer(void *context, char const *bytes, size_t extent)
++    {
++        Window &win = *static_cast<Window *>(context);
++        // Reporter has a single 4096-byte buffer, including the terminator.
++        if (!win.proposal.constructed() || !bytes || !extent || extent > 4096 ||
++            bytes[extent - 1] || memchr(bytes, 0, extent - 1))
++            return false;
++        Genode::Const_byte_range_ptr record(bytes, extent);
++        if (win.proposal->generate(record) == Genode::Buffer_error::EXCEEDED)
++            return false;
++        Genode::log("web_browser offered page bytes=", extent);
++        return true;
++    }
++
+     int run()
+     {
++        if (desktop) {
++            proposal.construct(env, "offer");
++            proposal->enabled(true);
++        }
+         gui.enqueue<Gui::Session::Command::Title>(view.id(), Gui::Title("Web"));
+-        view.geometry({ { 0, 0 }, AREA });
++        view.geometry({ { 0, 0 }, area });
+         gui.info_sigh(info);
+-        Browser_view const callbacks { this, WIDTH, HEIGHT, drain_input, present };
++        Browser_view const callbacks { this, area.w, area.h, drain_input,
++                                       present, desktop ? offer : nullptr };
+         return browser_main(&callbacks);
+     }
+ };
+@@ -108,7 +128,11 @@ struct Window
+ void Libc::Component::construct(Libc::Env &env)
+ {
+     Libc::with_libc([&] {
+-        static Window window { env };
++        bool desktop = false;
++        env.with_config([&] (Genode::Node const &config) {
++            desktop = config.attribute_value("desktop", false);
++        });
++        static Window window { env, desktop };
+         int const result = window.run();
+         Genode::log("web_browser stopped, result=", result);
+         env.parent().exit(result);

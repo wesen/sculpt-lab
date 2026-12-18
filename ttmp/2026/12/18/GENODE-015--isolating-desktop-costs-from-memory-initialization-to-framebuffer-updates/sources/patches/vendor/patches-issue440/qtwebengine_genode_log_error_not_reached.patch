@@ -1,0 +1,21 @@
+qtwebengine_genode_log_error_not_reached.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/chromium/build/config/logging.gni |    2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/3rdparty/chromium/build/config/logging.gni b/src/3rdparty/chromium/build/config/logging.gni
+index 54ce517813..68e0b07566 100644
+--- a/src/3rdparty/chromium/build/config/logging.gni
++++ b/src/3rdparty/chromium/build/config/logging.gni
+@@ -8,6 +8,6 @@ import("//build/config/dcheck_always_on.gni")
+ declare_args() {
+   # Use LogErrorNotReached() for NOTREACHED().
+   enable_log_error_not_reached =
+-      is_chromeos_ash && !(is_debug || dcheck_always_on)
++      (is_chromeos_ash && !(is_debug || dcheck_always_on)) || true
+   enable_stack_trace_line_numbers = false
+ }

@@ -1,0 +1,22 @@
+qtwebengine_freebsd_gcc_v8_va_list.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/chromium/v8/src/base/strings.h |    2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/src/3rdparty/chromium/v8/src/base/strings.h b/src/3rdparty/chromium/v8/src/base/strings.h
+index c3015e72c8..7404159cfc 100644
+--- a/src/3rdparty/chromium/v8/src/base/strings.h
++++ b/src/3rdparty/chromium/v8/src/base/strings.h
+@@ -5,6 +5,8 @@
+ #ifndef V8_BASE_STRINGS_H_
+ #define V8_BASE_STRINGS_H_
+ 
++#include <stdarg.h>
++
+ #include "src/base/base-export.h"
+ #include "src/base/macros.h"
+ #include "src/base/vector.h"

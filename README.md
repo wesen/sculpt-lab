@@ -51,7 +51,15 @@ The script checks the exact base commit and requires a clean, dedicated checkout
 
 Reconstructing the source is the first step. You also need the Genode toolchain, depot archives, host build dependencies, the Chromium source preparation and space for the build outputs. The tree excludes disk images, binaries, generated workspaces and private machine state.
 
-The [source tools](genode/tool/) and application build recipes describe the lab-specific changes. Host-specific launchers and historical research notebooks remain in the development workspace.
+The [source tools](genode/tool/) and [experiment scripts](ttmp/2026/12/) describe the lab-specific changes. The historical scripts retain my local paths and build host names. Review them before use and adjust the paths to your checkout.
+
+| Experiment | Recipe |
+|---|---|
+| Chromium and Sculpt | [Desktop build notes](ttmp/2026/12/18/GENODE-014--optimizing-the-chromium-desktop-from-rom-delivery-to-presentation/scripts/01-reproduction.md) |
+| Source changes | [Patch inventory](ttmp/2026/12/18/GENODE-015--isolating-desktop-costs-from-memory-initialization-to-framebuffer-updates/sources/patches/) |
+| Isolated rebuild | [Build scripts](ttmp/2026/12/18/GENODE-016--reproducible-genode-and-chromium-builds/scripts/) |
+| Desktop and replay | [Atlas tests](ttmp/2026/12/18/GENODE-019--html-window-manager-for-independent-genode-applications/scripts/) |
+| View recreation | [Notes tests](ttmp/2026/12/18/GENODE-018--javascript-applications-and-native-service-apis/scripts/) |
 
 I normally test with two virtual CPUs, 8 GiB RAM, a 1920 × 1080 display and disposable disk writes. **F12** switches between Sculpt's control interface and the desktop. Use synthetic data. This is research software, with experimental ports, incomplete browser support and deliberately instrumented builds. I don't use it for real accounts or sensitive data.
 

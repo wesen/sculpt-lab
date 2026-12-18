@@ -1,0 +1,51 @@
+qtwebengine_genode_os_genode.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/chromium/build/build_config.h  |    9 +++++++++
+ src/3rdparty/chromium/v8/include/v8config.h |    3 +++
+ 2 files changed, 12 insertions(+)
+
+diff --git a/src/3rdparty/chromium/build/build_config.h b/src/3rdparty/chromium/build/build_config.h
+index 03af2618c1..b841faa1cf 100644
+--- a/src/3rdparty/chromium/build/build_config.h
++++ b/src/3rdparty/chromium/build/build_config.h
+@@ -93,6 +93,9 @@
+ #define OS_FUCHSIA 1
+ #elif defined(__FreeBSD__)
+ #define OS_FREEBSD 1
++#if defined(__GENODE__)
++#define OS_GENODE 1
++#endif
+ #elif defined(__NetBSD__)
+ #define OS_NETBSD 1
+ #elif defined(__OpenBSD__)
+@@ -182,6 +185,12 @@
+ #define BUILDFLAG_INTERNAL_IS_FUCHSIA() (0)
+ #endif
+ 
++#if defined(OS_GENODE)
++#define BUILDFLAG_INTERNAL_IS_GENODE() (1)
++#else
++#define BUILDFLAG_INTERNAL_IS_GENODE() (0)
++#endif
++
+ #if defined(OS_IOS)
+ #define BUILDFLAG_INTERNAL_IS_IOS() (1)
+ #else
+diff --git a/src/3rdparty/chromium/v8/include/v8config.h b/src/3rdparty/chromium/v8/include/v8config.h
+index 229949e9a3..870ae487f7 100644
+--- a/src/3rdparty/chromium/v8/include/v8config.h
++++ b/src/3rdparty/chromium/v8/include/v8config.h
+@@ -130,6 +130,9 @@ path. Add it with -I<path> to the command line
+ # define V8_OS_BSD 1
+ # define V8_OS_FREEBSD 1
+ # define V8_OS_POSIX 1
++#if defined (__GENODE__)
++# define V8_OS_GENODE 1
++#endif
+ # define V8_OS_STRING "freebsd"
+ 
+ #elif defined(__Fuchsia__)

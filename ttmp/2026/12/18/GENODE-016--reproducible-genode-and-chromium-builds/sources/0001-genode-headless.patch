@@ -1,0 +1,15 @@
+diff --git a/repos/gems/experiments/blink/patches/headless/BUILD.gn.patch b/repos/gems/experiments/blink/patches/headless/BUILD.gn.patch
+new file mode 100644
+index 0000000..768f51e
+--- /dev/null
++++ b/repos/gems/experiments/blink/patches/headless/BUILD.gn.patch
+@@ -0,0 +1,9 @@
++--- a/headless/BUILD.gn
+++++ b/headless/BUILD.gn
++@@ -542,3 +542,5 @@
++-  if (is_linux || is_chromeos) {
+++  # Genode uses Linux build settings for the library. Its guest has no
+++  # Linux process launcher or ELF startup files for the Crashpad helper.
+++  if ((is_linux || is_chromeos) && current_toolchain != "//genode:target") {
++     data_deps += [ "//components/crash/core/app:chrome_crashpad_handler" ]
++   }

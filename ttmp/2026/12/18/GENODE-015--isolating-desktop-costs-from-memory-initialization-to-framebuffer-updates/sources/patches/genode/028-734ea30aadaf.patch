@@ -1,0 +1,111 @@
+diff --git a/repos/gems/experiments/web_browser/build b/repos/gems/experiments/web_browser/build
+index 5364df3722055098ff74b58df26773e3a1488551..d86413ed5f928a6540aaf21133737b7bc252f40d 100755
+--- a/repos/gems/experiments/web_browser/build
++++ b/repos/gems/experiments/web_browser/build
+@@ -9,38 +9,17 @@ here=$root/repos/gems/experiments/web_browser
+ depot=$root/build/headless-lab/depot
+ cross=$root/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-
+ bin=$depot/lab/bin/x86_64/web_browser/local
+-raw=$depot/lab/raw/web_browser/local
+-pkg=$depot/lab/pkg/web_browser/local
+-assets=("$gn"/{headless_lib_data.pak,headless_lib_strings.pak,icudtl.dat}
+-        "$here"/raw/{web_browser.config,start.html,start.js} "$here"/../blink/raw/fonts.conf)
+-for file in "$gn/obj/genode_browser/libbrowser.a" "${assets[@]}"; do
+-    if [[ ! -s "$file" ]]; then
+-        echo "Missing browser build input $file" >&2
+-        exit 1
+-    fi
+-done
+-mkdir -p "$depot/lab/src/web_browser"
+-link_input() {
+-    [[ "$1" -ef "$2" ]] || ln -sT "$1" "$2"
+-}
+-link_input "$root/depot/cproc/api" "$depot/lab/api"
+-link_input "$here" "$depot/lab/src/web_browser/local"
++archive=$gn/obj/genode_browser/libbrowser.a
++if [[ ! -s "$archive" ]]; then
++    echo "Missing browser build input $archive" >&2
++    exit 1
++fi
++"$here/publisher" "$depot"
+ if [[ -f $bin.build/Makefile && $bin.build/etc/build.conf -nt $here/used_apis ]]; then
+     make -j1 -C "$bin.build" BROWSER_OUT="$gn" CROSS_DEV_PREFIX="$cross"
+-    mkdir -p "$bin"
+-    cp -L "$bin.build/bin/web_browser" "$bin/"
+ else
+     make -j1 -f tool/depot/mk/build_bin_archive web_browser/local \
+         USER=lab SPEC=x86_64 DEPOT_DIR="$depot" KEEP_BUILD_DIR=1 \
+         BROWSER_OUT="$gn" CROSS_DEV_PREFIX="$cross"
+ fi
+-needed=$(readelf -d "$bin/web_browser" | grep NEEDED)
+-printf '%s\n' "$needed"
+-if grep -Eiq 'libqt|qt6_|qtwebengine' <<<"$needed"; then
+-    echo "Unexpected Qt dependency in web_browser" >&2
+-    exit 1
+-fi
+-mkdir -p "$raw" "$pkg"
+-cp "${assets[@]}" "$raw/"
+-cp "$here"/pkg/{runtime,archives} "$pkg/"
+-echo "Staged lab/pkg/web_browser/local under $depot"
++"$here/stage" "$gn" "$bin.build/bin/web_browser" "$depot"
+diff --git a/repos/gems/experiments/web_browser/publisher b/repos/gems/experiments/web_browser/publisher
+new file mode 100755
+index 0000000000000000000000000000000000000000..6432fc0ca821d17207d24ab299f5fd2d81d50b55
+--- /dev/null
++++ b/repos/gems/experiments/web_browser/publisher
+@@ -0,0 +1,12 @@
++#!/bin/bash
++# Prepare the local browser publisher. Both inputs are read-only links.
++set -euo pipefail
++depot=$(realpath -m "${1:?pass the depot directory}")
++cd "$(dirname "$0")/../../../.."
++root=$(pwd -P)
++mkdir -p "$depot/lab/src/web_browser"
++link_input() {
++    [[ "$1" -ef "$2" ]] || ln -sT "$1" "$2"
++}
++link_input "$root/depot/cproc/api" "$depot/lab/api"
++link_input "$root/repos/gems/experiments/web_browser" "$depot/lab/src/web_browser/local"
+diff --git a/repos/gems/experiments/web_browser/stage b/repos/gems/experiments/web_browser/stage
+new file mode 100755
+index 0000000000000000000000000000000000000000..b7a102621b798de01951c109ad3493c2e8cc86ad
+--- /dev/null
++++ b/repos/gems/experiments/web_browser/stage
+@@ -0,0 +1,37 @@
++#!/bin/bash
++# Package an already linked web_browser together with its matching GN assets.
++set -euo pipefail
++gn=$(realpath -e "${1:?pass the directory containing the Headless resource packs}")
++binary=$(realpath -e "${2:?pass the linked web_browser}")
++depot=$(realpath -m "${3:?pass the destination depot}")
++cd "$(dirname "$0")/../../../.."
++here=$(pwd -P)/repos/gems/experiments/web_browser
++bin=$depot/lab/bin/x86_64/web_browser/local
++raw=$depot/lab/raw/web_browser/local
++pkg=$depot/lab/pkg/web_browser/local
++assets=("$gn"/{headless_lib_data.pak,headless_lib_strings.pak,icudtl.dat}
++        "$here"/raw/{web_browser.config,start.html,start.js} "$here"/../blink/raw/fonts.conf)
++for file in "${assets[@]}"; do
++    if [[ ! -s "$file" ]]; then
++        echo "Missing browser build input $file" >&2
++        exit 1
++    fi
++done
++needed=$(readelf -d "$binary" | grep NEEDED)
++printf '%s\n' "$needed"
++if ! grep -Fq '[ld.lib.so]' <<<"$needed"; then
++    echo "Expected the Genode loader in web_browser" >&2
++    exit 1
++fi
++if grep -Eiq 'libqt|qt6_|qtwebengine' <<<"$needed"; then
++    echo "Unexpected Qt dependency in web_browser" >&2
++    exit 1
++fi
++"$here/publisher" "$depot"
++mkdir -p "$bin" "$raw" "$pkg"
++if [[ ! "$binary" -ef "$bin/web_browser" ]]; then
++    cp -L "$binary" "$bin/web_browser"
++fi
++cp "${assets[@]}" "$raw/"
++cp "$here"/pkg/{runtime,archives} "$pkg/"
++echo "Staged lab/pkg/web_browser/local under $depot"

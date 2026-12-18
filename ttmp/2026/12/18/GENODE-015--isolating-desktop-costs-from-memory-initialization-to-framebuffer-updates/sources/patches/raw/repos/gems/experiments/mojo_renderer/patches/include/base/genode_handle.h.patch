@@ -1,0 +1,13 @@
+--- a/include/base/genode_handle.h
++++ b/include/base/genode_handle.h
+@@ -17 +17,9 @@
+-using ScopedGenodeHandle = ScopedGeneric<GenodeHandle*, GenodeHandleTraits>;
++class ScopedGenodeHandle final
++    : public ScopedGeneric<GenodeHandle*, GenodeHandleTraits> {
++ public:
++  using ScopedGeneric<GenodeHandle*, GenodeHandleTraits>::ScopedGeneric;
++
++  // Granted extent of a region, or zero for a channel endpoint. Revalidate
++  // it with the issuing session when a region crosses a process boundary.
++  size_t extent = 0;
++};

@@ -1,0 +1,5 @@
+--- a/third_party/screen-ai/BUILD.gn
++++ b/third_party/screen-ai/BUILD.gn
+@@ -13 +13 @@
+-    data_deps = [ "//third_party/screen-ai/linux:screen_ai_resources" ]
++    data_deps = []

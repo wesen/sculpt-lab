@@ -1,0 +1,148 @@
+qtwebengine_genode_no_sandbox.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+fix the following error:
+
+fatal error: xcb/xcb.h: No such file or directory
+---
+ .../content/app/content_main_runner_impl.cc        |    2 +-
+ .../chromium/content/browser/browser_main_loop.cc  |    2 +-
+ src/3rdparty/chromium/content/gpu/gpu_main.cc      |    6 +++---
+ .../renderer_main_platform_delegate_linux.cc       |    3 ++-
+ .../chromium/content/utility/utility_main.cc       |    2 +-
+ src/3rdparty/chromium/sandbox/policy/BUILD.gn      |    2 +-
+ src/3rdparty/chromium/sandbox/policy/sandbox.cc    |    2 +-
+ src/3rdparty/chromium/sandbox/policy/sandbox.h     |    2 +-
+ 8 files changed, 11 insertions(+), 10 deletions(-)
+
+diff --git a/src/3rdparty/chromium/content/app/content_main_runner_impl.cc b/src/3rdparty/chromium/content/app/content_main_runner_impl.cc
+index 9e59089236..b817879341 100644
+--- a/src/3rdparty/chromium/content/app/content_main_runner_impl.cc
++++ b/src/3rdparty/chromium/content/app/content_main_runner_impl.cc
+@@ -1058,7 +1058,7 @@ int ContentMainRunnerImpl::Initialize(ContentMainParams params) {
+   PreSandboxInit();
+ #endif
+ 
+-#if BUILDFLAG(IS_BSD)
++#if BUILDFLAG(IS_BSD) && 0
+   if (process_type.empty()) {
+     sandbox::policy::SandboxLinux::Options sandbox_options;
+     sandbox::policy::SandboxLinux::GetInstance()->InitializeSandbox(
+diff --git a/src/3rdparty/chromium/content/browser/browser_main_loop.cc b/src/3rdparty/chromium/content/browser/browser_main_loop.cc
+index 125d8bfea3..6ca6ecc566 100644
+--- a/src/3rdparty/chromium/content/browser/browser_main_loop.cc
++++ b/src/3rdparty/chromium/content/browser/browser_main_loop.cc
+@@ -565,7 +565,7 @@ int BrowserMainLoop::EarlyInitialization() {
+   // by now since a thread to start the ServiceManager has been created
+   // before the browser main loop starts.
+   DCHECK(SandboxHostLinux::GetInstance()->IsInitialized());
+-#elif BUILDFLAG(IS_BSD)
++#elif BUILDFLAG(IS_BSD) && 0
+   base::FileHandleMappingVector additional_remapped_fds;
+   base::LaunchOptions options;
+   SandboxHostLinux::GetInstance()->Init();
+diff --git a/src/3rdparty/chromium/content/gpu/gpu_main.cc b/src/3rdparty/chromium/content/gpu/gpu_main.cc
+index a042fdb762..8c2c790a32 100644
+--- a/src/3rdparty/chromium/content/gpu/gpu_main.cc
++++ b/src/3rdparty/chromium/content/gpu/gpu_main.cc
+@@ -114,7 +114,7 @@ namespace content {
+ 
+ namespace {
+ 
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)
++#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)) && 0
+ bool StartSandboxLinux(gpu::GpuWatchdogThread*,
+                        const gpu::GPUInfo*,
+                        const gpu::GpuPreferences&);
+@@ -179,7 +179,7 @@ class ContentSandboxHelper : public gpu::GpuSandboxHelper {
+   bool EnsureSandboxInitialized(gpu::GpuWatchdogThread* watchdog_thread,
+                                 const gpu::GPUInfo* gpu_info,
+                                 const gpu::GpuPreferences& gpu_prefs) override {
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)
++#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)) && 0
+     return StartSandboxLinux(watchdog_thread, gpu_info, gpu_prefs);
+ #elif BUILDFLAG(IS_WIN)
+     return StartSandboxWindows(sandbox_info_);
+@@ -439,7 +439,7 @@ int GpuMain(MainFunctionParams parameters) {
+ 
+ namespace {
+ 
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)
++#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)) && 0
+ bool StartSandboxLinux(gpu::GpuWatchdogThread* watchdog_thread,
+                        const gpu::GPUInfo* gpu_info,
+                        const gpu::GpuPreferences& gpu_prefs) {
+diff --git a/src/3rdparty/chromium/content/renderer/renderer_main_platform_delegate_linux.cc b/src/3rdparty/chromium/content/renderer/renderer_main_platform_delegate_linux.cc
+index f881c84278..d1e6cd20f4 100644
+--- a/src/3rdparty/chromium/content/renderer/renderer_main_platform_delegate_linux.cc
++++ b/src/3rdparty/chromium/content/renderer/renderer_main_platform_delegate_linux.cc
+@@ -30,6 +30,7 @@ void RendererMainPlatformDelegate::PlatformUninitialize() {
+ }
+ 
+ bool RendererMainPlatformDelegate::EnableSandbox() {
++#if 0
+   // The setuid sandbox is started in the zygote process: zygote_main_linux.cc
+   // https://chromium.googlesource.com/chromium/src/+/main/docs/linux/suid_sandbox.md
+   //
+@@ -67,7 +68,7 @@ bool RendererMainPlatformDelegate::EnableSandbox() {
+   }
+ #endif  // __x86_64__
+ #endif
+-
++#endif
+   return true;
+ }
+ 
+diff --git a/src/3rdparty/chromium/content/utility/utility_main.cc b/src/3rdparty/chromium/content/utility/utility_main.cc
+index 20e8cfbf32..8d55cdde32 100644
+--- a/src/3rdparty/chromium/content/utility/utility_main.cc
++++ b/src/3rdparty/chromium/content/utility/utility_main.cc
+@@ -276,7 +276,7 @@ int UtilityMain(MainFunctionParams parameters) {
+   }
+ #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+ 
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)
++#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)) && 0
+   // Initializes the sandbox before any threads are created.
+   // TODO(jorgelo): move this after GTK initialization when we enable a strict
+   // Seccomp-BPF policy.
+diff --git a/src/3rdparty/chromium/sandbox/policy/BUILD.gn b/src/3rdparty/chromium/sandbox/policy/BUILD.gn
+index c918cb7fbe..7671c59b73 100644
+--- a/src/3rdparty/chromium/sandbox/policy/BUILD.gn
++++ b/src/3rdparty/chromium/sandbox/policy/BUILD.gn
+@@ -133,7 +133,7 @@ component("policy") {
+     ]
+     libs = [ "util" ]
+   }
+-  if (is_freebsd) {
++  if (is_freebsd && false) {
+     sources += [
+       "freebsd/sandbox_freebsd.cc",
+       "freebsd/sandbox_freebsd.h",
+diff --git a/src/3rdparty/chromium/sandbox/policy/sandbox.cc b/src/3rdparty/chromium/sandbox/policy/sandbox.cc
+index be0a5ee8d3..814f5deacb 100644
+--- a/src/3rdparty/chromium/sandbox/policy/sandbox.cc
++++ b/src/3rdparty/chromium/sandbox/policy/sandbox.cc
+@@ -37,7 +37,7 @@
+ namespace sandbox {
+ namespace policy {
+ 
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)
++#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)) && 0
+ bool Sandbox::Initialize(sandbox::mojom::Sandbox sandbox_type,
+                          SandboxLinux::PreSandboxHook hook,
+                          const SandboxLinux::Options& options) {
+diff --git a/src/3rdparty/chromium/sandbox/policy/sandbox.h b/src/3rdparty/chromium/sandbox/policy/sandbox.h
+index 44f331a70f..86eda360e4 100644
+--- a/src/3rdparty/chromium/sandbox/policy/sandbox.h
++++ b/src/3rdparty/chromium/sandbox/policy/sandbox.h
+@@ -38,7 +38,7 @@ namespace policy {
+ 
+ class SANDBOX_POLICY_EXPORT Sandbox {
+  public:
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)
++#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)) && 0
+   static bool Initialize(sandbox::mojom::Sandbox sandbox_type,
+                          SandboxLinux::PreSandboxHook hook,
+                          const SandboxLinux::Options& options);

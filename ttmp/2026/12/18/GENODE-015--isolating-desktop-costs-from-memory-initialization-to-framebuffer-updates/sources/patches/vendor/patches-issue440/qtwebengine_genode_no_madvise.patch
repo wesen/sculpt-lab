@@ -1,0 +1,45 @@
+qtwebengine_genode_no_madvise.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ .../page_allocator_internals_posix.h               |    2 ++
+ .../base/memory/discardable_shared_memory.cc       |    4 +++-
+ 2 files changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h b/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
+index d78f3dcd0a..d8c8147a75 100644
+--- a/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
++++ b/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
+@@ -437,6 +437,7 @@ bool TryRecommitSystemPagesInternal(
+ }
+ 
+ void DiscardSystemPagesInternal(uintptr_t address, size_t length) {
++#ifndef OS_GENODE
+   void* ptr = reinterpret_cast<void*>(address);
+ #if BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_BSD)
+ #if BUILDFLAG(IS_BSD)
+@@ -458,6 +459,7 @@ void DiscardSystemPagesInternal(uintptr_t address, size_t length) {
+   // Therefore, we just do the simple thing: MADV_DONTNEED.
+   PA_PCHECK(0 == madvise(ptr, length, MADV_DONTNEED));
+ #endif  // BUILDFLAG(IS_APPLE)
++#endif // OS_GENODE
+ }
+ 
+ }  // namespace partition_alloc::internal
+diff --git a/src/3rdparty/chromium/base/memory/discardable_shared_memory.cc b/src/3rdparty/chromium/base/memory/discardable_shared_memory.cc
+index ecba26075f..abb38ed416 100644
+--- a/src/3rdparty/chromium/base/memory/discardable_shared_memory.cc
++++ b/src/3rdparty/chromium/base/memory/discardable_shared_memory.cc
+@@ -397,7 +397,9 @@ bool DiscardableSharedMemory::Purge(Time current_time) {
+ // Note: this memory will not be accessed again.  The segment will be
+ // freed asynchronously at a later time, so just do the best
+ // immediately.
+-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_NACL)
++#if BUILDFLAG(IS_GENODE)
++/* madvise() is currently not implemented on Genode */
++#elif BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_NACL)
+ // Linux and Android provide MADV_REMOVE which is preferred as it has a
+ // behavior that can be verified in tests. Other POSIX flavors (MacOSX, BSDs),
+ // provide MADV_FREE which has the same result but memory is purged lazily.

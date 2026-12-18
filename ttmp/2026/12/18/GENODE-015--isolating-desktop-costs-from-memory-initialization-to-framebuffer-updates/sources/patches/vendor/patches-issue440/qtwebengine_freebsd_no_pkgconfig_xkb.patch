@@ -1,0 +1,65 @@
+qtwebengine_freebsd_no_pkgconfig_xkb.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/chromium/ui/events/keycodes/BUILD.gn  |    7 +++++--
+ .../chromium/ui/events/ozone/layout/BUILD.gn       |    7 +++++--
+ src/core/ozone/BUILD.gn                            |    7 +++++--
+ 3 files changed, 15 insertions(+), 6 deletions(-)
+
+diff --git a/src/3rdparty/chromium/ui/events/keycodes/BUILD.gn b/src/3rdparty/chromium/ui/events/keycodes/BUILD.gn
+index a0e71aa191..118f3d59d9 100644
+--- a/src/3rdparty/chromium/ui/events/keycodes/BUILD.gn
++++ b/src/3rdparty/chromium/ui/events/keycodes/BUILD.gn
+@@ -9,8 +9,11 @@ import("//build/config/ui.gni")
+ import("//ui/base/ui_features.gni")
+ 
+ if (use_xkbcommon) {
+-  pkg_config("xkbcommon") {
+-    packages = [ "xkbcommon" ]
++#  pkg_config("xkbcommon") {
++#    packages = [ "xkbcommon" ]
++#  }
++  config("xkbcommon") {
++    libs = [ "xkbcommon" ]
+   }
+ }
+ 
+diff --git a/src/3rdparty/chromium/ui/events/ozone/layout/BUILD.gn b/src/3rdparty/chromium/ui/events/ozone/layout/BUILD.gn
+index cc144da2d0..e50084148a 100644
+--- a/src/3rdparty/chromium/ui/events/ozone/layout/BUILD.gn
++++ b/src/3rdparty/chromium/ui/events/ozone/layout/BUILD.gn
+@@ -8,8 +8,11 @@ import("//ui/base/ui_features.gni")
+ assert(use_ozone)
+ 
+ if (use_xkbcommon) {
+-  pkg_config("xkbcommon") {
+-    packages = [ "xkbcommon" ]
++#  pkg_config("xkbcommon") {
++#    packages = [ "xkbcommon" ]
++#  }
++  config("xkbcommon") {
++    libs = [ "xkbcommon" ]
+   }
+ }
+ 
+diff --git a/src/core/ozone/BUILD.gn b/src/core/ozone/BUILD.gn
+index aa7b282ae4..d6b3682f4c 100644
+--- a/src/core/ozone/BUILD.gn
++++ b/src/core/ozone/BUILD.gn
+@@ -5,8 +5,11 @@ import("//ui/base/ui_features.gni")
+ import("//build/config/linux/pkg_config.gni")
+ 
+ if (use_xkbcommon) {
+-  pkg_config("xkb") {
+-    packages = [ "xkbcommon", "xkbfile" ]
++#  pkg_config("xkb") {
++#    packages = [ "xkbcommon", "xkbfile" ]
++#  }
++  config("xkb") {
++    libs = [ "xkbcommon", "xkbfile" ]
+   }
+ }
+ 

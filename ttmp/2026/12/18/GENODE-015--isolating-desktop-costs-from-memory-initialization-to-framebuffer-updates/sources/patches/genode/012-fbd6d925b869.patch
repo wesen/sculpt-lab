@@ -1,0 +1,136 @@
+diff --git a/repos/gems/experiments/html_window/src/app/html_window/CMakeLists.txt b/repos/gems/experiments/html_window/src/app/html_window/CMakeLists.txt
+index c5847fceba71d3d69395517d075da1701a732fb0..9831744ee61ac1fe1fde450f18d708ee9ccc7320 100644
+--- a/repos/gems/experiments/html_window/src/app/html_window/CMakeLists.txt
++++ b/repos/gems/experiments/html_window/src/app/html_window/CMakeLists.txt
+@@ -1,5 +1,8 @@
+ cmake_minimum_required(VERSION 3.16)
++# The CMake probe lacks the executable-provided Libc::Component::construct.
++set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+ project(html_window LANGUAGES CXX)
+ find_package(Qt6 REQUIRED COMPONENTS Widgets WebEngineWidgets)
+-add_executable(html_window main.cpp)
++add_executable(html_window main.cpp entry.cc)
++target_compile_features(html_window PRIVATE cxx_std_20)
+ target_link_libraries(html_window PRIVATE Qt6::WebEngineWidgets)
+diff --git a/repos/gems/experiments/html_window/src/app/html_window/entry.cc b/repos/gems/experiments/html_window/src/app/html_window/entry.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..f0e212f79ffef323eb53f5be970923358a431f5b
+--- /dev/null
++++ b/repos/gems/experiments/html_window/src/app/html_window/entry.cc
+@@ -0,0 +1,27 @@
++// The normal qt6_component entry calls libc exit(), which runs process-wide
++// destructors. On the lab WebEngine build that path faults after a close.
++// Keep the port's QPA and argument helpers and hand teardown to runtime init.
++#include <libc/args.h>
++#include <qt6_component/qpa_init.h>
++#include <base/sleep.h>
++#include <parent/parent.h>
++
++extern char **environ;
++int run_window(int, char **, Genode::Parent &);
++
++void Libc::Component::construct(Libc::Env &env)
++{
++    Libc::with_libc([&] {
++        qpa_init(env);
++        int argc = 0;
++        char **argv = nullptr;
++        populate_args_and_env(env, argc, argv, environ);
++        exit(run_window(argc, argv, env.parent()));
++    });
++}
++
++[[noreturn]] void finish_counter(Genode::Parent &parent, int status)
++{
++    parent.exit(status);
++    Genode::sleep_forever();
++}
+diff --git a/repos/gems/experiments/html_window/src/app/html_window/main.cpp b/repos/gems/experiments/html_window/src/app/html_window/main.cpp
+index 6675497b90a23ddaa5138862519d285f66cd2e02..a6d6179367c7e119ca8e052058868b58d002c672 100644
+--- a/repos/gems/experiments/html_window/src/app/html_window/main.cpp
++++ b/repos/gems/experiments/html_window/src/app/html_window/main.cpp
+@@ -2,9 +2,32 @@
+ #include <QWebEngineView>
+ #include <QFile>
+ #include <QDebug>
+-#include <QShortcut>
++#include <QKeyEvent>
++#include <QTimer>
+ 
+-int main(int argc, char **argv)
++// The focused WebEngine child consumes shortcut events. Handle the key
++// before delivery and defer close until the current dispatch has returned.
++class CounterKeys : public QObject
++{
++    QWidget &window;
++public:
++    explicit CounterKeys(QWidget &view) : window(view) { }
++
++    bool eventFilter(QObject *, QEvent *event) override
++    {
++        if (event->type() != QEvent::KeyPress) return false;
++        auto *key = static_cast<QKeyEvent *>(event);
++        if (key->key() != Qt::Key_Q || key->modifiers() != Qt::ControlModifier)
++            return false;
++        QTimer::singleShot(0, &window, &QWidget::close);
++        return true;
++    }
++};
++
++namespace Genode { struct Parent; }
++[[noreturn]] void finish_counter(Genode::Parent &, int);
++
++int run_window(int argc, char **argv, Genode::Parent &parent)
+ {
+     const QString role = argc > 1 ? QString::fromUtf8(argv[1]) : QString();
+     const bool duo = role == "alpha" || role == "beta";
+@@ -16,10 +39,10 @@ int main(int argc, char **argv)
+     }
+     QWebEngineView window;
+     window.setWindowTitle(duo ? "Counter " + role : "HTML window");
++    CounterKeys keys(window);
+     if (duo) {
+-        window.setGeometry(role == "alpha" ? 24 : 536, 140, 464, 480);
+-        auto *quit = new QShortcut(QKeySequence("Ctrl+Q"), &window);
+-        QObject::connect(quit, &QShortcut::activated, &window, &QWidget::close);
++        app.installEventFilter(&keys);
++        window.resize(464, 480);
+         QObject::connect(&window, &QWebEngineView::loadFinished, [role](bool ok) {
+             qInfo() << "duo loaded" << role << ok;
+         });
+@@ -27,6 +50,9 @@ int main(int argc, char **argv)
+     window.setHtml(QString::fromUtf8(html.readAll()));
+     window.show();
+     const int result = app.exec();
+-    if (duo) qInfo() << "duo exit" << role << result;
++    if (duo) {
++        qInfo() << "duo event loop returned" << role << result;
++        finish_counter(parent, result);
++    }
+     return result;
+ }
+diff --git a/repos/gems/experiments/html_window/src/app/html_window/target.mk b/repos/gems/experiments/html_window/src/app/html_window/target.mk
+index e8929377ecb78f0f9eb596b3c2adbb995249f4c0..158dbafca829ca81b4f795065a73c81fa0eac219 100644
+--- a/repos/gems/experiments/html_window/src/app/html_window/target.mk
++++ b/repos/gems/experiments/html_window/src/app/html_window/target.mk
+@@ -1,3 +1,4 @@
++QT6_COMPONENT_LIB_SO :=
+ REQUIRES = x86_64
+ CMAKE_LISTS_DIR = $(PRG_DIR)
+ CMAKE_TARGET_BINARIES = html_window
+@@ -6,5 +7,5 @@ QT6_PORT_LIBS = libQt6Core libQt6Gui libQt6Network libQt6OpenGL libQt6PrintSuppo
+                 libQt6Qml libQt6QmlMeta libQt6QmlModels libQt6QmlWorkerScript libQt6Quick libQt6QuickWidgets \
+                 libQt6WebChannel libQt6WebEngineCore libQt6WebEngineWidgets
+ LIBS = qt6_cmake egl-minimal libc libm mesa-minimal qt6_component stdcxx nss3 libcrypto-minimal
+-QT6_GENODE_LIBS_APP += libcrypto-minimal.lib.so nss3.lib.so
++QT6_GENODE_LIBS_APP += ld.lib.so libcrypto-minimal.lib.so nss3.lib.so
+ cmake_prepared.tag: $(addprefix build_dependencies/lib/,$(QT6_GENODE_LIBS_APP))
+diff --git a/repos/gems/experiments/html_window/used_apis b/repos/gems/experiments/html_window/used_apis
+index 9e4600792007447a54d51bfcc61fc31f484f0214..e72c5360e67bb7fc377af021d3d01703075e902f 100644
+--- a/repos/gems/experiments/html_window/used_apis
++++ b/repos/gems/experiments/html_window/used_apis
+@@ -1,3 +1,4 @@
++base/2026-10-22
+ libc/2026-10-27
+ mesa-minimal/2026-10-13
+ nss3/2025-05-26

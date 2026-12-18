@@ -1,0 +1,61 @@
+qtwebengine_genode_libevent.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+Fix the following runtime error:
+
+Error: LD: jump slot relocation failed for symbol: 'kqueue'
+---
+ .../chromium/third_party/libevent/freebsd/config.h |    2 +-
+ .../third_party/libevent/freebsd/event-config.h    |    2 +-
+ .../chromium/third_party/libevent/signal.c         |    4 ++++
+ 3 files changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/src/3rdparty/chromium/third_party/libevent/freebsd/config.h b/src/3rdparty/chromium/third_party/libevent/freebsd/config.h
+index 4fe3d6be66..5cdfe3f76a 100644
+--- a/src/3rdparty/chromium/third_party/libevent/freebsd/config.h
++++ b/src/3rdparty/chromium/third_party/libevent/freebsd/config.h
+@@ -203,7 +203,7 @@
+ #define HAVE_VASPRINTF 1
+ 
+ /* Define if kqueue works correctly with pipes */
+-#define HAVE_WORKING_KQUEUE 1
++/* #define HAVE_WORKING_KQUEUE 1 */
+ 
+ /* Name of package */
+ #define PACKAGE "libevent"
+diff --git a/src/3rdparty/chromium/third_party/libevent/freebsd/event-config.h b/src/3rdparty/chromium/third_party/libevent/freebsd/event-config.h
+index be1eae4a89..0a4e84ef7d 100644
+--- a/src/3rdparty/chromium/third_party/libevent/freebsd/event-config.h
++++ b/src/3rdparty/chromium/third_party/libevent/freebsd/event-config.h
+@@ -210,7 +210,7 @@
+ #define _EVENT_HAVE_VASPRINTF 1
+ 
+ /* Define if kqueue works correctly with pipes */
+-#define _EVENT_HAVE_WORKING_KQUEUE 1
++/* #define _EVENT_HAVE_WORKING_KQUEUE 1 */
+ 
+ /* Define to the sub-directory in which libtool stores uninstalled libraries.
+    */
+diff --git a/src/3rdparty/chromium/third_party/libevent/signal.c b/src/3rdparty/chromium/third_party/libevent/signal.c
+index b8d51ab519..7da537fc4a 100644
+--- a/src/3rdparty/chromium/third_party/libevent/signal.c
++++ b/src/3rdparty/chromium/third_party/libevent/signal.c
+@@ -105,6 +105,9 @@ evsignal_cb(int fd, short what, void *arg)
+ int
+ evsignal_init(struct event_base *base)
+ {
++#ifdef __GENODE__
++	return -1;
++#else
+ 	int i;
+ 
+ 	/* 
+@@ -143,6 +146,7 @@ evsignal_init(struct event_base *base)
+ 	base->sig.ev_signal.ev_flags |= EVLIST_INTERNAL;
+ 
+ 	return 0;
++#endif
+ }
+ 
+ /* Helper: set the signal handler for evsignal to handler in base, so that

@@ -1,0 +1,32 @@
+qtwebengine_genode_aarch64_id.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+Prevent privileged id register access
+---
+ .../boringssl/src/crypto/cpu_aarch64_sysreg.c      |    5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/src/3rdparty/chromium/third_party/boringssl/src/crypto/cpu_aarch64_sysreg.c b/src/3rdparty/chromium/third_party/boringssl/src/crypto/cpu_aarch64_sysreg.c
+index 6d4a0c8c6c..8f6311f6c1 100644
+--- a/src/3rdparty/chromium/third_party/boringssl/src/crypto/cpu_aarch64_sysreg.c
++++ b/src/3rdparty/chromium/third_party/boringssl/src/crypto/cpu_aarch64_sysreg.c
+@@ -51,6 +51,10 @@ static int get_signed_id_field(uint64_t reg, unsigned field) {
+ }
+ 
+ static uint32_t read_armcap(void) {
++#if defined(__GENODE__)
++  /* the id registera are not accessible on Genode */
++  return 0;
++#else
+   uint32_t armcap = ARMV7_NEON;
+ 
+   uint64_t id_aa64pfr0_el1 = READ_SYSREG("id_aa64pfr0_el1");
+@@ -85,6 +89,7 @@ static uint32_t read_armcap(void) {
+   }
+ 
+   return armcap;
++#endif
+ }
+ 
+ void OPENSSL_cpuid_setup(void) { OPENSSL_armcap_P |= read_armcap(); }

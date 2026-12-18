@@ -1,0 +1,1488 @@
+diff --git a/repos/gems/experiments/mojo_transport/check b/repos/gems/experiments/mojo_transport/check
+index f0642ba98cbdc446fee98b3e13c025b1f9e1f741..bc9b5ea175a8299d5dc37594d560f194649c11e4 100755
+--- a/repos/gems/experiments/mojo_transport/check
++++ b/repos/gems/experiments/mojo_transport/check
+@@ -7,6 +7,15 @@ out="$root/build/transport/x86_64"
+ toolchain="$root/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-"
+ export PATH="$root/build/utils/usr/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+ 
++test=mojo_transport
++if [[ ${1:-} == ipcz ]]; then
++    test=mojo_ipcz
++    python3 repos/gems/experiments/mojo_transport/chromium.py
++elif [[ $# != 0 ]]; then
++    echo "usage: $0 [ipcz]" >&2
++    exit 1
++fi
++
+ if [[ ! -e "$out/Makefile" ]]; then
+     tool/create_builddir x86_64 BUILD_DIR="$out"
+ fi
+@@ -27,4 +36,17 @@ RUN_OPT := --include power_on/qemu --include log/qemu --include image/disk \
+            --image-bender $(CURDIR)/grub/boot/bender
+ QEMU_OPT := -display none -accel tcg
+ EOF
+-make -C "$out" CROSS_DEV_PREFIX="$toolchain" run/mojo_transport
++if [[ $test == mojo_ipcz ]]; then
++    # Chromium already compiled the C++ code against the depot APIs. The
++    # Genode link stage only needs the corresponding ABI symbol lists.
++    symbols="$out/abi/lib/symbols"
++    mkdir -p "$symbols"
++    for lib in libc libm; do
++        ln -sfn "$root/depot/cproc/api/libc/2026-10-27/lib/symbols/$lib" "$symbols/$lib"
++    done
++    ln -sfn "$root/depot/cproc/api/stdcxx/2026-09-28/lib/symbols/stdcxx" "$symbols/stdcxx"
++    cat >> "$out/etc/build.conf" <<'EOF'
++REPOSITORIES += $(GENODE_DIR)/build/transport/x86_64/abi
++EOF
++fi
++make -C "$out" -j1 CROSS_DEV_PREFIX="$toolchain" "run/$test"
+diff --git a/repos/gems/experiments/mojo_transport/chromium.py b/repos/gems/experiments/mojo_transport/chromium.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..f9dda091ca7fd8ca5194cf785b2a73e811a52778
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/chromium.py
+@@ -0,0 +1,164 @@
++"""Compile selected Chromium source sets privately using the target GN rules."""
++from pathlib import Path
++import re
++import subprocess
++
++
++HERE = Path(__file__).resolve().parent
++ROOT = HERE.parents[3]
++ENGINE = ROOT / 'build/blink'
++ACTIVE = ENGINE / 'out'
++WORK = ROOT / 'build/transport/mojo'
++OUT = WORK / 'out'
++OVERLAY = WORK / 'overlay'
++
++
++def write_changed(path, content):
++    if not path.exists() or path.read_text() != content:
++        path.parent.mkdir(parents=True, exist_ok=True)
++        path.write_text(content)
++
++
++def overlay():
++    # Apply exact source hunks to a private copy of each touched file.
++    directory = HERE / 'patches'
++    for patch in directory.rglob('*.patch'):
++        name = patch.relative_to(directory).with_suffix('')
++        src = ENGINE / 'tree' / name
++        run = subprocess.run(['patch', '-s', '--batch', '--fuzz=0',
++                              '-o', '-', src, patch],
++                             check=True, capture_output=True, text=True)
++        write_changed(OVERLAY / name, run.stdout)
++
++    # Replace the POSIX mapper/region translation units with Genode's.
++    for src in (ACTIVE / 'gen/base').glob('base_jumbo_*.cc'):
++        lines = [line for line in src.read_text().splitlines()
++                 if '/platform_shared_memory_mapper_posix.cc' not in line
++                 and '/platform_shared_memory_region_posix.cc' not in line]
++        for i, line in enumerate(lines):
++            match = re.match(r'#include "\.\./tree/(.*)"', line)
++            if match and (OVERLAY / match[1]).exists():
++                lines[i] = f'#include "{OVERLAY / match[1]}"'
++        write_changed(OVERLAY / 'gen/base' / src.name, '\n'.join(lines) + '\n')
++
++
++def generate():
++    OUT.mkdir(parents=True, exist_ok=True)
++    overlay()
++    # Only read the engine checkout and generated headers. No generated
++    # targets or build metadata are ever written through these links.
++    for link, src in ((WORK / 'tree', ENGINE / 'tree'), (OUT / 'gen', ACTIVE / 'gen')):
++        if not link.is_symlink():
++            link.symlink_to(src)
++        if link.readlink() != src:
++            raise ValueError(f'Unexpected Chromium link {link}')
++    toolchain = (ACTIVE / 'toolchain.ninja').read_text()
++    rule = re.search(r'^rule cxx\n(?:  .*\n)+', toolchain, re.MULTILINE).group()
++    if '-D__GENODE__' not in rule or '-DTOOLKIT_QT' in rule:
++        raise ValueError('Expected Genode Chromium compiler rule')
++    native = rule.replace('rule cxx\n', 'rule genode\n')
++    includes = ' '.join(f'-I{ROOT}/repos/{directory}' for directory in (
++        'base/include/spec/x86_64', 'base/include/spec/x86',
++        'base/include/spec/64bit', 'base/include',
++        'os/include', 'libports/include'))
++    native = native.replace(' -c ${in}',
++                            ' -fexceptions -fvisibility=default ' + includes + ' -c ${in}')
++    # Genode's RPC object pool uses dynamic_cast. Limit RTTI to the
++    # entrypoint, as its Chromium Channel base class has RTTI disabled.
++    entry = native.replace('rule genode\n', 'rule entry\n')
++    entry = entry.replace(' -fexceptions ', ' -fexceptions -frtti ')
++    rules = [rule, native, entry]
++    objects = []
++    targets = {
++        'third_party/ipcz/src/impl_chromium': None,
++        'third_party/ipcz/src/util_chromium': None,
++        'third_party/ipcz/src/ipcz_chromium': None,
++        'third_party/perfetto/src/tracing/client_api_without_backends': {
++            'event_context', 'track_event_internal'},
++        'mojo/public/c/system/system': None,
++        'mojo/public/cpp/platform/platform': {
++            'platform_handle', 'platform_channel', 'platform_channel_endpoint',
++            'platform_channel_server_endpoint'},
++        'mojo/public/cpp/system/system': {'invitation', 'buffer', 'message_pipe'},
++        'mojo/core/impl_for_embedder': {
++            'channel', 'configuration', 'connection_params', 'core_ipcz',
++            'ipcz_api', 'platform_handle_in_transit', 'platform_handle_utils',
++            'scoped_ipcz_handle'},
++        'base/base': None,
++    }
++    for target, selected in targets.items():
++        lines = (ACTIVE / 'obj' / (target + '.ninja')).read_text().splitlines()
++        source_set = [line for line in lines if line.startswith((
++            'defines = ', 'include_dirs = ', 'cflags = ', 'cflags_cc = '))]
++        if len(source_set) != 4 or '-DTOOLKIT_QT' in source_set[0]:
++            raise ValueError(f'Unexpected target flags for {target}')
++        if not target.startswith('third_party/ipcz/'):
++            source_set[1] = source_set[1].replace(
++                'include_dirs = ', f'include_dirs = -I{OVERLAY} -I{HERE}/include -I. ')
++        if target == 'mojo/core/impl_for_embedder':
++            for name in ('platform/base/memory/platform_shared_memory_genode.cc',
++                         'platform/mojo/core/channel_genode.cc',
++                         'src/test/mojo_ipcz/main.cc'):
++                output = f'obj/genode/{Path(name).stem}.o'
++                compiler = 'entry' if name.endswith('/main.cc') else 'genode'
++                source_set.append(f'build {output}: {compiler} {HERE / name}')
++                objects.append(output)
++        for line in lines:
++            if not line.startswith('build obj/') or ': cxx ' not in line:
++                continue
++            # The original order-only stamp starts the full browser graph.
++            # Headers and generated sources must already exist in ACTIVE.
++            output, src = line[6:].split(': cxx ', 1)
++            src = src.split()[0]
++            if (selected and Path(src).stem not in selected
++                    and '/ipcz_driver/' not in src):
++                continue
++            patched = OVERLAY / src.removeprefix('../tree/')
++            if patched.exists():
++                src = str(patched)
++            if not (OUT / src).is_file():
++                raise FileNotFoundError(src)
++            objects.append(output)
++            source_set.append(f'build {output}: cxx {src}')
++        private = target.replace('/', '-') + '.ninja'
++        (OUT / private).write_text('\n'.join(source_set) + '\n')
++        rules.append(f'subninja {private}')
++    rules.append('build transport_objects: phony ' + ' '.join(objects))
++    (OUT / 'build.ninja').write_text('\n'.join(rules) + '\n')
++    return [OUT / obj for obj in objects]
++
++
++def archive(objects):
++    # The link map identified these unmodified dependencies. A thin
++    # archive leaves them in their original read-only locations. Keep the
++    # private tracing objects separate from the shared browser's versions.
++    for name in ('base/base_static', 'base/third_party/double_conversion',
++                 'third_party/abseil-cpp/absl', 'third_party/boringssl/boringssl',
++                 'third_party/boringssl/boringssl_asm',
++                 'third_party/perfetto/src/base/base',
++                 'third_party/perfetto/src/protozero/protozero'):
++        files = sorted((ACTIVE / 'obj' / name).rglob('*.o'))
++        if not files:
++            raise FileNotFoundError(name)
++        objects.extend(files)
++    ar = ROOT / 'build/utils/usr/local/genode/tool/25.05/bin/genode-x86-ar'
++    objects.remove(OUT / 'obj/genode/main.o')
++    target = OUT / 'libmojo.a'
++    manifest = target.with_suffix('.members')
++    members = '\n'.join(f'{obj.stat().st_mtime_ns} {obj}' for obj in objects)
++    if target.is_file() and manifest.is_file() and manifest.read_text() == members:
++        return
++    tmp = target.with_suffix('.new')
++    if tmp.exists():
++        tmp.unlink()
++    subprocess.run([ar, 'rcsT', tmp, *objects], check=True)
++    tmp.replace(target)
++    manifest.write_text(members)
++    print(f'Created {target} with {len(objects)} members')
++
++
++if __name__ == '__main__':
++    objects = generate()
++    subprocess.run(['ninja', '-C', OUT, '-j1', '-k0', 'transport_objects'],
++                   check=True)
++    archive(objects)
+diff --git a/repos/gems/experiments/mojo_transport/include/base/genode_handle.h b/repos/gems/experiments/mojo_transport/include/base/genode_handle.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..095f9b44b72f792231921c942ad6f76a28c4d3cf
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/include/base/genode_handle.h
+@@ -0,0 +1,23 @@
++#ifndef BASE_GENODE_HANDLE_H_
++#define BASE_GENODE_HANDLE_H_
++
++#include "base/scoped_generic.h"
++
++namespace base {
++
++// Owned local reference to a Genode capability or a channel endpoint.
++// Only the actual capability is delegated between protection domains.
++struct GenodeHandle;
++
++struct GenodeHandleTraits {
++  static GenodeHandle* InvalidValue() { return nullptr; }
++  static void Free(GenodeHandle*);
++};
++
++using ScopedGenodeHandle = ScopedGeneric<GenodeHandle*, GenodeHandleTraits>;
++
++ScopedGenodeHandle CloneGenodeHandle(GenodeHandle* handle);
++
++}  // namespace base
++
++#endif  // BASE_GENODE_HANDLE_H_
+diff --git a/repos/gems/experiments/mojo_transport/include/transport/channel.h b/repos/gems/experiments/mojo_transport/include/transport/channel.h
+index f5afa035ad4907e28bd602c4f7124d12790a7c9c..ee77aee9be77c37cbeaa19c0bb9366b14b719897 100644
+--- a/repos/gems/experiments/mojo_transport/include/transport/channel.h
++++ b/repos/gems/experiments/mojo_transport/include/transport/channel.h
+@@ -38,6 +38,34 @@ namespace Transport {
+ 		Dataspace_capability caps[MAX_HANDLES] { };
+ 	};
+ 
++	/* At most one bundle per outstanding packet in each direction. Take the
++	   references one at a time, in order, before acknowledging that packet. */
++	struct Bundle
++	{
++		uint64_t serial = 0;
++		unsigned staged = 0, taken = 0;
++		Dataspace_capability caps[MAX_HANDLES] { };
++
++		bool stage(uint64_t seq, unsigned index, Dataspace_capability cap)
++		{
++			if (!cap.valid() || index != staged || staged == MAX_HANDLES || taken)
++				return false;
++			if (staged && serial != seq) return false;
++			serial = seq;
++			caps[staged++] = cap;
++			return true;
++		}
++
++		Dataspace_capability take(uint64_t seq, unsigned index)
++		{
++			if (seq != serial || index != taken || taken == staged) return { };
++			auto const cap = caps[taken];
++			caps[taken++] = { };
++			if (taken == staged) taken = staged = 0;
++			return cap;
++		}
++	};
++
+ 	struct Failed { };
+ 
+ 	inline void require(bool ok, char const *message)
+diff --git a/repos/gems/experiments/mojo_transport/include/transport/ipcz.h b/repos/gems/experiments/mojo_transport/include/transport/ipcz.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..84e611d5ab77a7c3b6245c857dbe4bf52f3090c5
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/include/transport/ipcz.h
+@@ -0,0 +1,93 @@
++/* Native state for Chromium's ipcz channel and platform shared regions.
++   One Genode entrypoint owns one broker/non-broker connection in this test. */
++#ifndef _TRANSPORT_IPCZ_H_
++#define _TRANSPORT_IPCZ_H_
++
++#include <base/genode_handle.h>
++#include <base/env.h>
++#include <transport/channel.h>
++
++namespace mojo::core { class GenodeChannel; }
++
++namespace Transport {
++
++struct Region_info
++{
++	uint64_t size = 0, high = 0, low = 0, mode = 0;
++};
++
++struct Ipcz_session : Session
++{
++	virtual Region_info describe(Dataspace_capability) = 0;
++	virtual void ready() = 0;
++
++	GENODE_RPC(Rpc_describe, Region_info, describe, Dataspace_capability);
++	GENODE_RPC(Rpc_ready, void, ready);
++	GENODE_RPC_INTERFACE_INHERIT(Session, Rpc_describe, Rpc_ready);
++};
++
++struct Link : Genode::Noncopyable
++{
++	Genode::Env &env;
++	Ipcz_session &session;
++	bool const broker;
++	Genode::Signal_context_capability const progress;
++	Channel channel;
++	Bundle incoming[WINDOW] { }, outgoing[WINDOW] { };
++	mojo::core::GenodeChannel *driver = nullptr;
++
++	Link(Genode::Env &env, Ipcz_session &session, bool broker,
++	     Genode::Signal_context_capability progress,
++	     Tx::Source &source, Rx::Sink &sink)
++	:
++		env(env), session(session), broker(broker), progress(progress),
++		channel(source, sink)
++	{ }
++
++	void schedule() { Genode::Signal_transmitter(progress).submit(); }
++	void pump();
++	void disconnect();
++	bool idle() const;
++
++	/* Exactly the primary ipcz link allocation (node_link_memory.cc),
++	   one writable test page and one sealed test page. The owning PD
++	   retains the dataspaces through both ipcz nodes' teardown. */
++	struct Region
++	{
++		Genode::Ram_dataspace_capability cap { };
++		Region_info info { };
++	};
++	Region regions[3] { };
++	static constexpr size_t LIMIT = 128 * 1024 + 2 * PAGE;
++	size_t allocated = 0;
++
++	Region *lookup(Dataspace_capability cap)
++	{
++		if (cap.valid())
++			for (auto &region : regions)
++				if (region.cap == cap) return &region;
++		return nullptr;
++	}
++
++	~Link()
++	{
++		for (auto &region : regions)
++			if (region.cap.valid()) env.ram().free(region.cap, region.info.size);
++	}
++};
++
++/* base::PlatformSharedMemoryMapper is process-global in this checkout. */
++extern Link *active_link;
++
++}
++
++namespace base {
++
++struct GenodeHandle {
++  Transport::Link& link;
++  Genode::Dataspace_capability dataspace;
++};
++
++}
++
++#endif
+diff --git a/repos/gems/experiments/mojo_transport/patches/base/memory/platform_shared_memory_handle.h.patch b/repos/gems/experiments/mojo_transport/patches/base/memory/platform_shared_memory_handle.h.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..d4cd4f6b9743c4ceec0fd0dc413cb8a6243d70f0
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/patches/base/memory/platform_shared_memory_handle.h.patch
+@@ -0,0 +1,13 @@
++--- a/base/memory/platform_shared_memory_handle.h
+++++ b/base/memory/platform_shared_memory_handle.h
++@@ -20,0 +21,4 @@
+++#endif
+++
+++#if BUILDFLAG(IS_GENODE)
+++#include "base/genode_handle.h"
++@@ -52 +56,4 @@
++-#if BUILDFLAG(IS_APPLE)
+++#if BUILDFLAG(IS_GENODE)
+++using PlatformSharedMemoryHandle = GenodeHandle*;
+++using ScopedPlatformSharedMemoryHandle = ScopedGenodeHandle;
+++#elif BUILDFLAG(IS_APPLE)
+diff --git a/repos/gems/experiments/mojo_transport/patches/base/metrics/field_trial.cc.patch b/repos/gems/experiments/mojo_transport/patches/base/metrics/field_trial.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..a6808051af4cdcf1743918511f2a0cc8bab97296
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/patches/base/metrics/field_trial.cc.patch
+@@ -0,0 +1,15 @@
++--- a/base/metrics/field_trial.cc
+++++ b/base/metrics/field_trial.cc
++@@ -787 +787,4 @@
++-#if BUILDFLAG(IS_ANDROID)
+++#if BUILDFLAG(IS_GENODE)
+++  // No descriptor can be inherited for a native Genode capability.
+++  return -1;
+++#elif BUILDFLAG(IS_ANDROID)
++@@ -1127,0 +1131,4 @@
+++#if BUILDFLAG(IS_GENODE)
+++  // The POSIX command line cannot identify a Genode dataspace.
+++  return base::unexpected(SharedMemError::kInvalidHandle);
+++#else
++@@ -1211,0 +1219 @@
+++#endif  // BUILDFLAG(IS_GENODE)
+diff --git a/repos/gems/experiments/mojo_transport/patches/mojo/core/core_ipcz.cc.patch b/repos/gems/experiments/mojo_transport/patches/mojo/core/core_ipcz.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..1ce74a16883f6367b28d79e651ff87b07b721dee
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/patches/mojo/core/core_ipcz.cc.patch
+@@ -0,0 +1,10 @@
++--- a/mojo/core/core_ipcz.cc
+++++ b/mojo/core/core_ipcz.cc
++@@ -681 +681,2 @@
++-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_APPLE) && !BUILDFLAG(IS_ANDROID)
+++#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_APPLE) && !BUILDFLAG(IS_ANDROID) && \
+++    !BUILDFLAG(IS_GENODE)
++@@ -695 +696,2 @@
++-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_APPLE) && !BUILDFLAG(IS_ANDROID)
+++#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_APPLE) && !BUILDFLAG(IS_ANDROID) && \
+++    !BUILDFLAG(IS_GENODE)
+diff --git a/repos/gems/experiments/mojo_transport/patches/mojo/core/ipcz_driver/base_shared_memory_service.cc.patch b/repos/gems/experiments/mojo_transport/patches/mojo/core/ipcz_driver/base_shared_memory_service.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..bbc332bcbd2490941f6d7c5592b1bddf26c35b2d
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/patches/mojo/core/ipcz_driver/base_shared_memory_service.cc.patch
+@@ -0,0 +1,18 @@
++--- a/mojo/core/ipcz_driver/base_shared_memory_service.cc
+++++ b/mojo/core/ipcz_driver/base_shared_memory_service.cc
++@@ -33 +33,2 @@
++-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_NACL) && !BUILDFLAG(IS_APPLE)
+++#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_NACL) && !BUILDFLAG(IS_APPLE) && \
+++    !BUILDFLAG(IS_GENODE)
++@@ -141 +142,2 @@
++-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_NACL) && !BUILDFLAG(IS_APPLE)
+++#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_NACL) && !BUILDFLAG(IS_APPLE) && \
+++    !BUILDFLAG(IS_GENODE)
++@@ -148 +150,2 @@
++-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_NACL) && !BUILDFLAG(IS_APPLE)
+++#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_NACL) && !BUILDFLAG(IS_APPLE) && \
+++    !BUILDFLAG(IS_GENODE)
++@@ -175 +178,2 @@
++-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_NACL) && !BUILDFLAG(IS_APPLE)
+++#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_NACL) && !BUILDFLAG(IS_APPLE) && \
+++    !BUILDFLAG(IS_GENODE)
+diff --git a/repos/gems/experiments/mojo_transport/patches/mojo/core/ipcz_driver/shared_buffer.cc.patch b/repos/gems/experiments/mojo_transport/patches/mojo/core/ipcz_driver/shared_buffer.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..dece7bd62fc96f94b6e3af4b3f68fc2a5c9e479a
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/patches/mojo/core/ipcz_driver/shared_buffer.cc.patch
+@@ -0,0 +1,11 @@
++--- a/mojo/core/ipcz_driver/shared_buffer.cc
+++++ b/mojo/core/ipcz_driver/shared_buffer.cc
++@@ -64,0 +65,2 @@
+++#elif BUILDFLAG(IS_GENODE)
+++  return handles[0].TakeGenode();
++@@ -175 +177 @@
++-    BUILDFLAG(IS_ANDROID)
+++    BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_GENODE)
++@@ -217 +219 @@
++-    BUILDFLAG(IS_ANDROID)
+++    BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_GENODE)
+diff --git a/repos/gems/experiments/mojo_transport/patches/mojo/core/platform_handle_utils.cc.patch b/repos/gems/experiments/mojo_transport/patches/mojo/core/platform_handle_utils.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..c90f1b23b47e88ad770c919de63d2251baa63691
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/patches/mojo/core/platform_handle_utils.cc.patch
+@@ -0,0 +1,9 @@
++--- a/mojo/core/platform_handle_utils.cc
+++++ b/mojo/core/platform_handle_utils.cc
++@@ -38,0 +39,2 @@
+++#elif BUILDFLAG(IS_GENODE)
+++  *extracted_handle = PlatformHandle(std::move(handle));
++@@ -60,0 +63,3 @@
+++#elif BUILDFLAG(IS_GENODE)
+++  DCHECK(!readonly_handle.is_valid());
+++  return handle.TakeGenode();
+diff --git a/repos/gems/experiments/mojo_transport/patches/mojo/public/c/system/platform_handle.h.patch b/repos/gems/experiments/mojo_transport/patches/mojo/public/c/system/platform_handle.h.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..f001b1b22e80b1db8f160cd31c3d1043bd3f4ace
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/patches/mojo/public/c/system/platform_handle.h.patch
+@@ -0,0 +1,4 @@
++--- a/mojo/public/c/system/platform_handle.h
+++++ b/mojo/public/c/system/platform_handle.h
++@@ -51,0 +52 @@
+++#define MOJO_PLATFORM_HANDLE_TYPE_GENODE ((MojoPlatformHandleType)6)
+diff --git a/repos/gems/experiments/mojo_transport/patches/mojo/public/cpp/platform/platform_handle.cc.patch b/repos/gems/experiments/mojo_transport/patches/mojo/public/cpp/platform/platform_handle.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..d8b27a20faa8466d3daf97fe90690acc3b197754
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/patches/mojo/public/cpp/platform/platform_handle.cc.patch
+@@ -0,0 +1,33 @@
++--- a/mojo/public/cpp/platform/platform_handle.cc
+++++ b/mojo/public/cpp/platform/platform_handle.cc
++@@ -130,0 +131,3 @@
+++#if BUILDFLAG(IS_GENODE)
+++  genode_ = std::move(other.genode_);
+++#endif
++@@ -159,0 +163,7 @@
+++#if BUILDFLAG(IS_GENODE)
+++    if (handle.is_genode()) {
+++      out_handle->type = MOJO_PLATFORM_HANDLE_TYPE_GENODE;
+++      out_handle->value = reinterpret_cast<uintptr_t>(handle.TakeGenode().release());
+++      break;
+++    }
+++#endif
++@@ -202,0 +213,5 @@
+++#if BUILDFLAG(IS_GENODE)
+++  if (handle->type == MOJO_PLATFORM_HANDLE_TYPE_GENODE)
+++    return PlatformHandle(base::ScopedGenodeHandle(
+++        reinterpret_cast<base::GenodeHandle*>(handle->value)));
+++#endif
++@@ -242,0 +258,3 @@
+++#if BUILDFLAG(IS_GENODE)
+++  genode_.reset();
+++#endif
++@@ -259,0 +278,3 @@
+++#if BUILDFLAG(IS_GENODE)
+++  std::ignore = genode_.release();
+++#endif
++@@ -262,0 +284,4 @@
+++#if BUILDFLAG(IS_GENODE)
+++  if (is_genode())
+++    return PlatformHandle(base::CloneGenodeHandle(genode_.get()));
+++#endif
+diff --git a/repos/gems/experiments/mojo_transport/patches/mojo/public/cpp/platform/platform_handle.h.patch b/repos/gems/experiments/mojo_transport/patches/mojo/public/cpp/platform/platform_handle.h.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..72099915818451d304b80292a55bc12f8275330e
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/patches/mojo/public/cpp/platform/platform_handle.h.patch
+@@ -0,0 +1,30 @@
++--- a/mojo/public/cpp/platform/platform_handle.h
+++++ b/mojo/public/cpp/platform/platform_handle.h
++@@ -23,0 +24,4 @@
+++#endif
+++
+++#if BUILDFLAG(IS_GENODE)
+++#include "base/genode_handle.h"
++@@ -45,0 +50,3 @@
+++#if BUILDFLAG(IS_GENODE)
+++    kGenode,
+++#endif
++@@ -55,0 +63,11 @@
+++
+++#if BUILDFLAG(IS_GENODE)
+++  explicit PlatformHandle(base::ScopedGenodeHandle handle)
+++      : type_(Type::kGenode), genode_(std::move(handle)) {}
+++  bool is_genode() const { return type_ == Type::kGenode; }
+++  base::ScopedGenodeHandle TakeGenode() {
+++    if (is_genode())
+++      type_ = Type::kNone;
+++    return std::move(genode_);
+++  }
+++#endif
++@@ -167,0 +186,2 @@
+++#elif BUILDFLAG(IS_GENODE)
+++  bool is_valid() const { return genode_.is_valid() || is_valid_fd(); }
++@@ -219,0 +240,3 @@
+++#if BUILDFLAG(IS_GENODE)
+++  base::ScopedGenodeHandle genode_;
+++#endif
+diff --git a/repos/gems/experiments/mojo_transport/platform/base/memory/platform_shared_memory_genode.cc b/repos/gems/experiments/mojo_transport/platform/base/memory/platform_shared_memory_genode.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..b0646a20d639bad3d838d1183f01342ff86faa53
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/platform/base/memory/platform_shared_memory_genode.cc
+@@ -0,0 +1,155 @@
++// Genode implementation of Chromium's platform region and mapper.
++#include "base/memory/platform_shared_memory_mapper.h"
++#include "base/memory/platform_shared_memory_region.h"
++#include "transport/ipcz.h"
++
++namespace Transport {
++Link *active_link = nullptr;
++}
++
++namespace base {
++
++void GenodeHandleTraits::Free(GenodeHandle* handle) {
++  delete handle;
++}
++
++ScopedGenodeHandle CloneGenodeHandle(GenodeHandle* handle) {
++  if (!handle || !handle->dataspace.valid())
++    return {};
++  return ScopedGenodeHandle(new GenodeHandle(*handle));
++}
++
++namespace subtle {
++
++PlatformSharedMemoryRegion::PlatformSharedMemoryRegion(
++    ScopedPlatformSharedMemoryHandle handle,
++    Mode mode,
++    size_t size,
++    const UnguessableToken& guid)
++    : handle_(std::move(handle)), mode_(mode), size_(size), guid_(guid) {}
++
++// The broker owns RAM for the lifetime of this one connection. A remote
++// reference never names a dataspace by a sender-supplied integer.
++PlatformSharedMemoryRegion PlatformSharedMemoryRegion::Create(
++    Mode mode, size_t size, bool executable) {
++  auto* link = Transport::active_link;
++  if (!link || !link->broker || !size || mode == Mode::kReadOnly || executable ||
++      size > link->LIMIT - link->allocated)
++    return {};
++
++  for (auto& region : link->regions) {
++    if (region.cap.valid())
++      continue;
++    const auto bytes = Genode::align_addr(size, Genode::AT_PAGE);
++    link->env.ram().try_alloc(bytes).with_result(
++        [&](auto& allocation) {
++          region.cap = allocation.cap;
++          allocation.deallocate = false;
++        },
++        [](auto) {});
++    if (!region.cap.valid())
++      return {};
++    link->allocated += bytes;
++    const auto guid = UnguessableToken::Create();
++    region.info = {size, guid.GetHighForSerialization(), guid.GetLowForSerialization(),
++                   static_cast<uint64_t>(mode)};
++    Genode::log("Mojo broker allocated ", bytes, " bytes mode=", region.info.mode);
++    return PlatformSharedMemoryRegion(
++        ScopedGenodeHandle(new GenodeHandle{*link, region.cap}), mode, size, guid);
++  }
++  return {};
++}
++
++// The session records permissions with the issuing capability. Compare all
++// metadata supplied by ipcz against the broker's copy before accepting it.
++bool PlatformSharedMemoryRegion::CheckPlatformHandlePermissionsCorrespondToMode(
++    PlatformSharedMemoryHandle handle, Mode mode, size_t size) {
++  if (!handle || !handle->dataspace.valid() || !size)
++    return false;
++  const auto info = handle->link.session.describe(handle->dataspace);
++  return info.size == size && info.mode == static_cast<uint64_t>(mode);
++}
++
++PlatformSharedMemoryRegion PlatformSharedMemoryRegion::Take(
++    ScopedPlatformSharedMemoryHandle handle, Mode mode, size_t size,
++    const UnguessableToken& guid) {
++  if (!CheckPlatformHandlePermissionsCorrespondToMode(handle.get(), mode, size))
++    return {};
++  const auto info = handle.get()->link.session.describe(handle.get()->dataspace);
++  if (info.high != guid.GetHighForSerialization() ||
++      info.low != guid.GetLowForSerialization())
++    return {};
++  return PlatformSharedMemoryRegion(std::move(handle), mode, size, guid);
++}
++
++PlatformSharedMemoryHandle PlatformSharedMemoryRegion::GetPlatformHandle() const {
++  return handle_.get();
++}
++
++bool PlatformSharedMemoryRegion::IsValid() const {
++  return handle_.is_valid() && handle_.get()->dataspace.valid();
++}
++
++PlatformSharedMemoryRegion PlatformSharedMemoryRegion::Duplicate() const {
++  if (!IsValid())
++    return {};
++  CHECK_NE(mode_, Mode::kWritable);
++  return PlatformSharedMemoryRegion(CloneGenodeHandle(handle_.get()), mode_,
++                                    size_, guid_);
++}
++
++bool PlatformSharedMemoryRegion::ConvertToReadOnly() {
++  if (!IsValid() || mode_ != Mode::kWritable)
++    return false;
++  auto& handle = *handle_.get();
++  auto* region = handle.link.lookup(handle.dataspace);
++  if (!region)
++    return false;
++  handle.link.env.pd().seal_ram(region->cap);
++  mode_ = Mode::kReadOnly;
++  region->info.mode = static_cast<uint64_t>(mode_);
++  return true;
++}
++
++bool PlatformSharedMemoryRegion::ConvertToUnsafe() {
++  if (!IsValid() || mode_ != Mode::kWritable)
++    return false;
++  auto& handle = *handle_.get();
++  auto* region = handle.link.lookup(handle.dataspace);
++  if (!region)
++    return false;
++  mode_ = Mode::kUnsafe;
++  region->info.mode = static_cast<uint64_t>(mode_);
++  return true;
++}
++
++}  // namespace subtle
++
++absl::optional<span<uint8_t>> PlatformSharedMemoryMapper::Map(
++    subtle::PlatformSharedMemoryHandle handle, bool write_allowed,
++    uint64_t offset, size_t size) {
++  if (!handle || !handle->dataspace.valid() || !size)
++    return absl::nullopt;
++  const auto info = handle->link.session.describe(handle->dataspace);
++  using Mode = subtle::PlatformSharedMemoryRegion::Mode;
++  if (offset > info.size || size > info.size - offset ||
++      (write_allowed && info.mode == static_cast<uint64_t>(Mode::kReadOnly)))
++    return absl::nullopt;
++  auto mapped = handle->link.env.rm().attach(
++      handle->dataspace,
++      {.size = size, .offset = offset, .writeable = write_allowed});
++  return mapped.convert<absl::optional<span<uint8_t>>>(
++      [&](auto& attachment) {
++        // The caller releases this mapping via Unmap().
++        attachment.deallocate = false;
++        return make_span(reinterpret_cast<uint8_t*>(attachment.ptr), size);
++      },
++      [](auto) { return absl::nullopt; });
++}
++
++void PlatformSharedMemoryMapper::Unmap(span<uint8_t> mapping) {
++  const auto p = reinterpret_cast<Genode::addr_t>(mapping.data());
++  Transport::active_link->env.rm().detach(p & ~(Transport::PAGE - 1));
++}
++
++}  // namespace base
+diff --git a/repos/gems/experiments/mojo_transport/platform/mojo/core/channel_genode.cc b/repos/gems/experiments/mojo_transport/platform/mojo/core/channel_genode.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..2d3e9adbff4a46fdc90a9ff9fe88709b33f5f46a
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/platform/mojo/core/channel_genode.cc
+@@ -0,0 +1,187 @@
++// One real ipcz Channel per Genode entrypoint in the two-process guest.
++#include "mojo/core/channel.h"
++
++#include <deque>
++
++#include "base/task/single_thread_task_runner.h"
++#include "mojo/core/connection_params.h"
++#include "mojo/core/platform_handle_in_transit.h"
++#include "transport/ipcz.h"
++
++namespace mojo::core {
++
++class GenodeChannel final : public Channel {
++ public:
++  GenodeChannel(Delegate* delegate, HandlePolicy policy,
++                base::ScopedGenodeHandle endpoint)
++      : Channel(delegate, policy, DispatchBufferPolicy::kUnmanaged),
++        endpoint_(std::move(endpoint)),
++        link_(endpoint_.get()->link) {
++    CHECK(is_for_ipcz());
++    CHECK(!link_.driver && !endpoint_.get()->dataspace.valid());
++  }
++
++  void Start() override {
++    link_.driver = this;
++    // ipcz holds its transport lock during activation. Only notify the
++    // delegate from the entrypoint's next signal dispatch.
++    link_.schedule();
++  }
++
++  void Write(MessagePtr message) override {
++    queue_.push_back(std::move(message));
++    link_.schedule();
++  }
++
++  void ShutDownImpl() override {
++    link_.driver = nullptr;
++    if (leak_)
++      std::ignore = endpoint_.release();
++  }
++
++  void LeakHandle() override { leak_ = true; }
++
++  bool queued() const { return !queue_.empty(); }
++
++  void Disconnect() {
++    // The RPC session disappeared. The activity handler can drop the last
++    // transport reference synchronously while notifying all open portals.
++    auto keep_alive = base::WrapRefCounted(this);
++    OnError(Error::kDisconnected);
++  }
++
++  void Pump() {
++    // Dispatch may synchronously deactivate the transport.
++    auto keep_alive = base::WrapRefCounted(this);
++    auto& channel = link_.channel;
++    try {
++      channel.retire();
++      for (auto& slot : link_.outgoing) {
++        ::Transport::require(!slot.staged || slot.serial >= channel.acked,
++                             "peer acknowledged before collecting capabilities");
++      }
++      while (link_.driver && channel.readable()) {
++        ::Transport::Message message;
++        channel.receive(message, [&](auto& m) { return Collect(m); });
++        Dispatch(message);
++      }
++      while (link_.driver && !queue_.empty() && channel.writable()) {
++        Send(*queue_.front());
++        queue_.pop_front();
++      }
++      channel.wakeup();
++    } catch (::Transport::Failed const&) {
++      OnError(Error::kReceivedMalformedData);
++      throw;
++    }
++  }
++
++ private:
++  bool Collect(::Transport::Message& message) {
++    auto& h = message.wire.header;
++    auto& bundle = link_.incoming[h.serial % ::Transport::WINDOW];
++    if (link_.broker && bundle.staged != h.count)
++      return false;
++    for (unsigned i = 0; i < h.count; ++i) {
++      auto cap = link_.broker ? bundle.take(h.serial, i)
++                              : link_.session.take(h.serial, i);
++      if (!cap.valid() || !link_.session.describe(cap).size)
++        return false;
++      message.caps[i] = cap;
++    }
++    return true;
++  }
++
++  void Dispatch(const ::Transport::Message& message) {
++    const auto& h = message.wire.header;
++    const auto* bytes = message.wire.data;
++    // TryDispatchMessage expects a complete and aligned ipcz header.
++    static_assert(offsetof(::Transport::Wire, data) % alignof(Message::IpczHeader) == 0);
++    static_assert(alignof(::Transport::Wire) >= alignof(Message::IpczHeader));
++    ::Transport::require(h.length >= sizeof(Message::IpczHeader), "short ipcz header");
++    const auto& header = *reinterpret_cast<const Message::IpczHeader*>(bytes);
++    ::Transport::require(header.num_bytes == h.length && header.num_handles == h.count,
++                         "ipcz packet and channel header disagree");
++    for (unsigned i = 0; i < h.count; ++i)
++      received_.emplace_back(base::ScopedGenodeHandle(
++          new base::GenodeHandle{link_, message.caps[i]}));
++    size_t used = 0;
++    const auto result = TryDispatchMessage(base::make_span(bytes, h.length), &used);
++    ::Transport::require(result == DispatchResult::kOK && used == h.length &&
++                         received_.empty(), "Mojo rejected an ipcz packet");
++  }
++
++  bool GetReadPlatformHandlesForIpcz(
++      size_t count, std::vector<PlatformHandle>& handles) override {
++    if (received_.size() != count)
++      return false;
++    handles.swap(received_);
++    return true;
++  }
++
++  bool GetReadPlatformHandles(const void*, size_t, size_t, const void*, size_t,
++                              std::vector<PlatformHandle>*, bool*) override {
++    return false;  // No legacy Mojo node on this channel.
++  }
++
++  void Send(Message& message) {
++    auto& channel = link_.channel;
++    auto handles = message.TakeHandles();
++    const auto bytes = message.data_num_bytes();
++    ::Transport::require(bytes <= ::Transport::MAX_BYTES &&
++                         handles.size() <= ::Transport::MAX_HANDLES,
++                         "ipcz packet outside this channel's limits");
++    ::Transport::Message frame;
++    frame.wire.header = {channel.sent, static_cast<uint32_t>(bytes),
++                         static_cast<uint32_t>(handles.size())};
++    Genode::memcpy(frame.wire.data, message.data(), bytes);
++    for (size_t i = 0; i < handles.size(); ++i) {
++      auto handle = handles[i].TakeHandle().TakeGenode();
++      ::Transport::require(handle.is_valid() && &handle.get()->link == &link_ &&
++                           handle.get()->dataspace.valid(),
++                           "expected a local Genode dataspace");
++      frame.caps[i] = handle.get()->dataspace;
++    }
++    ::Transport::require(channel.send(frame, [&](uint64_t seq, unsigned i, auto cap) {
++      if (!link_.broker)
++        return link_.session.offer(seq, i, cap);
++      return link_.outgoing[seq % ::Transport::WINDOW].stage(seq, i, cap);
++    }), "channel backpressure changed during send");
++    Genode::log("Mojo ipcz tx seq=", frame.wire.header.serial,
++                " bytes=", bytes, " caps=", handles.size());
++  }
++
++  base::ScopedGenodeHandle endpoint_;
++  ::Transport::Link& link_;
++  std::deque<MessagePtr> queue_;
++  std::vector<PlatformHandle> received_;
++  bool leak_ = false;
++};
++
++scoped_refptr<Channel> Channel::Create(
++    Delegate* delegate, ConnectionParams params, HandlePolicy policy,
++    scoped_refptr<base::SingleThreadTaskRunner> io_task_runner) {
++  auto handle = params.TakeEndpoint().TakePlatformHandle().TakeGenode();
++  CHECK(handle.is_valid());
++  return base::MakeRefCounted<GenodeChannel>(delegate, policy, std::move(handle));
++}
++
++}  // namespace mojo::core
++
++namespace Transport {
++
++void Link::pump() {
++  if (driver)
++    driver->Pump();
++}
++
++void Link::disconnect() {
++  if (driver)
++    driver->Disconnect();
++}
++
++bool Link::idle() const {
++  return driver && !driver->queued() && channel.idle() && !channel.in.packet_avail();
++}
++
++}  // namespace Transport
+diff --git a/repos/gems/experiments/mojo_transport/run/mojo_ipcz.run b/repos/gems/experiments/mojo_transport/run/mojo_ipcz.run
+new file mode 100644
+index 0000000000000000000000000000000000000000..bdb115a261e4422c5fb43cb70e57c1a47268546c
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/run/mojo_ipcz.run
+@@ -0,0 +1,96 @@
++# Start the same Chromium executable twice, with separate address spaces.
++build { test/mojo_ipcz }
++create_boot_directory
++set depot [genode_dir]/depot/genodelabs/bin/x86_64
++foreach binary { core-sel4.a ld.lib.so sel4-pc timer } {
++    copy_file $depot/base-sel4-x86/2026-12-16/$binary [run_dir]/genode/$binary
++}
++copy_file $depot/init/2026-10-26/init [run_dir]/genode/init
++set libs [genode_dir]/depot/cproc/bin/x86_64
++set modules { }
++foreach file {
++    libc/2026-10-27-a/libc.lib.so
++    libc/2026-10-27-a/libm.lib.so
++    stdcxx/2026-10-27/stdcxx.lib.so
++    vfs/2026-10-22/vfs.lib.so
++    vfs_pipe/2026-10-27/vfs_pipe.lib.so
++    vfs_xoroshiro/2026-10-22/vfs_xoroshiro.lib.so
++    vfs_jitterentropy/2026-10-22/vfs_jitterentropy.lib.so
++} {
++    copy_file $libs/$file [run_dir]/genode/[file tail $file]
++    lappend modules [file tail $file]
++}
++
++set config {
++config
+++ parent-provides
++  + service ROM
++  + service IRQ
++  + service IO_MEM
++  + service IO_PORT
++  + service PD
++  + service RM
++  + service CPU
++  + service LOG
+++ default | caps: 100 | ram: 1M
+++ start timer
++  + provides | + service Timer
++  + route | + any-service | + parent
++}
++# Start with the quota of the libc socket_fs test in libports/run/netty.inc.
++# The initial seL4 boot exhausted that capability quota while establishing
++# page mappings. Reserve an additional cap per 4 KiB of executable inputs.
++set caps 200
++foreach binary [concat {mojo_ipcz ld.lib.so} $modules] {
++    set path [run_dir]/genode/$binary
++    if {$binary eq "mojo_ipcz"} { set path bin/$binary }
++    incr caps [expr {([file size $path] + 4095) / 4096}]
++}
++puts "Mojo processes receive $caps capabilities each"
++foreach {role broker} {broker yes peer no} {
++    append config "
+++ start mojo_$role | caps: $caps | ram: 32M
++  + binary mojo_ipcz
++  + config | broker: $broker
++    + vfs
++      + dir dev
++        + dir pipe | + pipe
++        + device log | + log
++        + device entropy | + jitterentropy
++        + device random | + xoroshiro | seed_path: /dev/entropy
++        + device urandom | + xoroshiro | seed_path: /dev/entropy
++      + dir tmp | + ram
++    + libc | stdout: /dev/log | stderr: /dev/log | pipe: /dev/pipe | rng: /dev/urandom
++"
++    if {$role eq "broker"} { append config "  + provides | + service Transport\n" }
++    append config {
++  + route
++    + service ROM | unscoped_label: mojo_ipcz | + parent
++    + service ROM | unscoped_label: ld.lib.so | + parent
++    + service PD  | + parent
++    + service CPU | + parent
++    + service LOG | + parent
++    + service Timer | + child timer
++}
++    if {$role eq "peer"} { append config "    + service Transport | + child mojo_broker\n" }
++    foreach binary $modules {
++        # The dynamic loader asks in the child's label scope.
++        append config "    + service ROM | label: $binary | + parent\n"
++    }
++}
++append config "-\n"
++install_config $config
++
++build_boot_image [build_artifacts]
++set started [clock milliseconds]
++run_genode_until {.*child "mojo_peer" exited with exit value 0.*\n} 60
++assert {[regexp {Mojo broker sent invitation with three message pipes} $output]}
++assert {[regexp {Mojo peer accepted invitation and extracted three pipes} $output]}
++assert {[regexp {Mojo peer verified sealed page and updated writable page} $output]}
++assert {[regexp {Mojo broker verified returned handles and peer mutation} $output]}
++assert {[regexp -all {Mojo observed remote pipe close} $output] == 2}
++assert {[regexp {Mojo session disconnect closed the third pipe} $output]}
++assert {[regexp {Mojo broker node shut down} $output]}
++assert {[regexp {Mojo peer node shut down, transport test passed} $output]}
++assert {![regexp {attempt to handle the same signal context twice} $output]}
++puts "Mojo boot and probe took [expr {[clock milliseconds] - $started}] ms"
+diff --git a/repos/gems/experiments/mojo_transport/src/test/mojo_ipcz/main.cc b/repos/gems/experiments/mojo_transport/src/test/mojo_ipcz/main.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..89800e2ee6f031bbda546b1465b98c97a7ce4c34
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/src/test/mojo_ipcz/main.cc
+@@ -0,0 +1,238 @@
++/* Run the same Chromium code in two independently configured Genode PDs. */
++#include <base/allocator_avl.h>
++#include <base/attached_ram_dataspace.h>
++#include <base/connection.h>
++#include <base/heap.h>
++#include <libc/component.h>
++#include <packet_stream_rx/client.h>
++#include <packet_stream_rx/rpc_object.h>
++#include <packet_stream_tx/client.h>
++#include <packet_stream_tx/rpc_object.h>
++#include <root/component.h>
++
++#include "probe.h"
++
++namespace Transport {
++
++struct Broker : Genode::Rpc_object<Ipcz_session>
++{
++	Genode::Env &env;
++	Genode::Attached_ram_dataspace tx_ds { env.ram(), env.rm(), PAGE };
++	Genode::Attached_ram_dataspace rx_ds { env.ram(), env.rm(), PAGE };
++	Genode::Allocator_avl allocator;
++	Packet_stream_tx::Rpc_object<Tx> requests { tx_ds.cap(), env.rm(), env.ep().rpc_ep() };
++	Packet_stream_rx::Rpc_object<Rx> replies  { rx_ds.cap(), env.rm(), allocator,
++	                                           env.ep().rpc_ep() };
++	Genode::Signal_handler<Broker> initialize { env.ep(), *this, &Broker::start };
++	Genode::Signal_handler<Broker> progress { env.ep(), *this, &Broker::pump };
++	Link link { env, *this, true, progress, *replies.source(), *requests.sink() };
++	Genode::Constructible<Ipcz_probe> probe { };
++	bool requested = false, connected = false, finished = false, failed = false;
++
++	Broker(Genode::Env &env, Genode::Allocator &heap) : env(env), allocator(&heap)
++	{
++		requests.sigh_packet_avail(progress);
++		requests.sigh_ready_to_ack(progress);
++		replies.sigh_ready_to_submit(progress);
++		replies.sigh_ack_avail(progress);
++	}
++
++	Genode::Capability<Tx> tx() override { return requests.cap(); }
++	Genode::Capability<Rx> rx() override { return replies.cap(); }
++
++	void ready() override
++	{
++		if (requested) return;
++		requested = true;
++		Genode::Signal_transmitter(initialize).submit();
++	}
++
++	/* Creating the node can block in libc for randomness. The peer's
++	   initial packet may signal progress during that wait. Keep those
++	   signals separate and pump once when all setup has completed. */
++	void start()
++	{
++		Libc::with_libc([&] {
++			try {
++				probe.construct(link);
++				connected = true;
++				link.schedule();
++			} catch (Failed const &) {
++				failed = true;
++				env.parent().exit(1);
++			}
++		});
++	}
++
++	Region_info describe(Dataspace_capability cap) override
++	{
++		auto *region = link.lookup(cap);
++		return region ? region->info : Region_info { };
++	}
++
++	bool offer(uint64_t seq, unsigned i, Dataspace_capability cap) override
++	{
++		auto const received = link.channel.received;
++		if (!connected || failed || finished || seq < received || seq - received >= WINDOW ||
++		    !link.lookup(cap)) return false;
++		return link.incoming[seq % WINDOW].stage(seq, i, cap);
++	}
++
++	Dataspace_capability take(uint64_t seq, unsigned i) override
++	{
++		if (!connected || failed || finished ||
++		    seq < link.channel.acked || seq >= link.channel.sent) return { };
++		return link.outgoing[seq % WINDOW].take(seq, i);
++	}
++
++	void pump()
++	{
++		if (!connected || failed || finished) return;
++		Libc::with_libc([&] {
++			try {
++				probe->pump();
++			} catch (Failed const &) {
++				failed = true;
++				env.parent().exit(1);
++			}
++		});
++	}
++
++	bool finish() override
++	{
++		if (failed || finished || !probe.constructed() || !probe->done) return false;
++		try { link.channel.retire(); }
++		catch (Failed const &) { failed = true; return false; }
++		for (unsigned i = 0; i < WINDOW; ++i)
++			if (link.incoming[i].staged || link.outgoing[i].staged) return false;
++		finished = link.idle();
++		return finished;
++	}
++
++	~Broker()
++	{
++		Libc::with_libc([&] {
++			if (!probe.constructed()) return;
++			bool const open = probe->observer_status() == MOJO_RESULT_SHOULD_WAIT;
++			link.disconnect();
++			if (open && probe->observer_status() == MOJO_RESULT_FAILED_PRECONDITION)
++				Genode::log("Mojo session disconnect closed the third pipe");
++			else finished = false;
++			probe.destruct();
++		});
++		if (finished && !link.driver)
++			Genode::log("Mojo broker node shut down, allocated=", link.allocated,
++			            " packets=", link.channel.acked, " replies=", link.channel.received);
++		else
++			Genode::error("Mojo broker teardown incomplete");
++	}
++};
++
++struct Root : Genode::Root_component<Broker, Genode::Single_client>
++{
++	Genode::Env &env;
++
++	Root(Genode::Env &env, Genode::Allocator &heap)
++	: Root_component(env.ep(), heap), env(env)
++	{
++		env.parent().announce(env.ep().manage(*this));
++	}
++
++	Create_result _create_session(char const *) override
++	{
++		return *new (md_alloc()) Broker(env, *md_alloc());
++	}
++};
++
++struct Peer : Genode::Connection<Ipcz_session>, Genode::Rpc_client<Ipcz_session>
++{
++	Genode::Capability<Tx> tx() override { return call<Rpc_tx>(); }
++	Genode::Capability<Rx> rx() override { return call<Rpc_rx>(); }
++
++	bool offer(uint64_t seq, unsigned i, Dataspace_capability cap) override
++	{
++		return call<Rpc_offer>(seq, i, cap);
++	}
++
++	Dataspace_capability take(uint64_t seq, unsigned i) override
++	{
++		return call<Rpc_take>(seq, i);
++	}
++
++	void ready() override { call<Rpc_ready>(); }
++	bool finish() override { return call<Rpc_finish>(); }
++
++	Region_info describe(Dataspace_capability cap) override
++	{
++		return call<Rpc_describe>(cap);
++	}
++
++	Genode::Allocator_avl allocator;
++	Packet_stream_tx::Client<Tx> requests { tx(), _env.rm(), allocator };
++	Packet_stream_rx::Client<Rx> replies  { rx(), _env.rm() };
++	Link link;
++	Genode::Constructible<Ipcz_probe> probe { };
++
++	Peer(Genode::Env &env, Genode::Allocator &heap, Genode::Signal_context_capability progress)
++	:
++		Connection(env, Label(), Genode::Ram_quota { Session::RAM_QUOTA }, Args()),
++		Rpc_client(Connection::cap()), allocator(&heap),
++		link(env, *this, false, progress, *requests.source(), *replies.sink())
++	{
++		requests.sigh_ack_avail(progress);
++		requests.sigh_ready_to_submit(progress);
++		replies.sigh_packet_avail(progress);
++		replies.sigh_ready_to_ack(progress);
++		probe.construct(link);
++		ready();
++	}
++};
++
++struct Client
++{
++	Genode::Env &env;
++	Genode::Signal_handler<Client> progress { env.ep(), *this, &Client::pump };
++	Genode::Constructible<Peer> peer { };
++
++	Client(Genode::Env &env, Genode::Allocator &heap) : env(env)
++	{
++		peer.construct(env, heap, progress);
++	}
++
++	void pump()
++	{
++		if (!peer.constructed()) return;
++		Libc::with_libc([&] {
++			try {
++				peer->probe->pump();
++				if (!peer->probe->done || !peer->link.idle()) return;
++				require(peer->finish(), "broker has pending packets");
++				peer->probe.destruct();
++				require(!peer->link.driver, "channel still alive on peer");
++				peer.destruct();
++				Genode::log("Mojo peer node shut down, transport test passed");
++				env.parent().exit(0);
++			} catch (Failed const &) {
++				env.parent().exit(1);
++			}
++		});
++	}
++};
++
++}
++
++void Libc::Component::construct(Libc::Env &env)
++{
++	static Genode::Sliced_heap heap(env.ram(), env.rm());
++	bool broker = false;
++	env.with_config([&] (Genode::Node const &config) {
++		broker = config.attribute_value("broker", false);
++	});
++	Libc::with_libc([&] {
++		if (broker) {
++			static Transport::Root root(env, heap);
++		} else {
++			static Transport::Client client(env, heap);
++		}
++	});
++}
+diff --git a/repos/gems/experiments/mojo_transport/src/test/mojo_ipcz/probe.h b/repos/gems/experiments/mojo_transport/src/test/mojo_ipcz/probe.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..d516f3d308a6f9346f70ed1647df8ea156067d12
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/src/test/mojo_ipcz/probe.h
+@@ -0,0 +1,152 @@
++/* The application uses Chromium's public Mojo types for both directions. */
++#ifndef _MOJO_IPCZ_PROBE_H_
++#define _MOJO_IPCZ_PROBE_H_
++
++#include "mojo/core/core_ipcz.h"
++#include "mojo/core/ipcz_api.h"
++#include "mojo/public/cpp/platform/platform_channel_endpoint.h"
++#include "mojo/public/cpp/system/buffer.h"
++#include "mojo/public/cpp/system/invitation.h"
++#include "mojo/public/cpp/system/message_pipe.h"
++#include "transport/ipcz.h"
++
++namespace Transport {
++
++struct Ipcz_probe
++{
++	using Access = mojo::SharedBufferHandle::AccessMode;
++	using Buffer = mojo::ScopedSharedBufferHandle;
++	using Mapping = mojo::ScopedSharedBufferMapping;
++
++	Link &link;
++	mojo::ScopedMessagePipeHandle data { }, control { }, observer { };
++	Mapping writable { }, sealed { };
++	bool received = false, done = false;
++
++	static unsigned char &last_byte(Mapping &map)
++	{
++		require(bool(map), "buffer mapping failed");
++		return static_cast<unsigned char *>(map.get())[PAGE - 1];
++	}
++
++	void write(char const *text, Buffer first, Buffer second)
++	{
++		require(first.is_valid() && second.is_valid(), "missing shared buffer handle");
++		MojoHandle const handles[] { first.release().value(), second.release().value() };
++		auto status = mojo::WriteMessageRaw(data.get(), text, strlen(text), handles,
++		                                    2, MOJO_WRITE_MESSAGE_FLAG_NONE);
++		require(status == MOJO_RESULT_OK, "Mojo write failed");
++	}
++
++	Ipcz_probe(Link &link) : link(link)
++	{
++		active_link = &link;
++		require(mojo::core::InitializeIpczNodeForProcess({
++		            .is_broker = link.broker, .use_local_shared_memory_allocation = true }),
++		        "could not initialize Chromium ipcz node");
++		MojoEmbedderSetSystemThunks(mojo::core::GetMojoIpczImpl());
++		mojo::PlatformChannelEndpoint endpoint { mojo::PlatformHandle {
++			base::ScopedGenodeHandle { new base::GenodeHandle { link, { } } } } };
++		if (link.broker) {
++			mojo::OutgoingInvitation invitation;
++			data = invitation.AttachMessagePipe(uint64_t{0});
++			control = invitation.AttachMessagePipe(uint64_t{1});
++			observer = invitation.AttachMessagePipe(uint64_t{2});
++			mojo::OutgoingInvitation::Send(std::move(invitation), base::kNullProcessHandle,
++			                               std::move(endpoint));
++			Genode::log("Mojo broker sent invitation with three message pipes");
++			auto first = mojo::SharedBufferHandle::Create(PAGE);
++			auto second = mojo::SharedBufferHandle::Create(PAGE);
++			require(first && second, "Mojo shared buffer creation failed");
++			writable = first->Map(PAGE);
++			sealed = second->Map(PAGE);
++			last_byte(writable) = 'A';
++			last_byte(sealed) = 'B';
++			write("broker request", first->Clone(Access::READ_WRITE),
++			      second->Clone(Access::READ_ONLY));
++		} else {
++			auto invitation = mojo::IncomingInvitation::Accept(std::move(endpoint));
++			require(invitation.is_valid(), "Mojo invitation failed");
++			data = invitation.ExtractMessagePipe(uint64_t{0});
++			control = invitation.ExtractMessagePipe(uint64_t{1});
++			observer = invitation.ExtractMessagePipe(uint64_t{2});
++			Genode::log("Mojo peer accepted invitation and extracted three pipes");
++		}
++		require(data && control && observer && link.driver, "missing pipe or Genode channel");
++	}
++
++	MojoResult observer_status()
++	{
++		std::vector<uint8_t> payload;
++		std::vector<mojo::ScopedHandle> handles;
++		return mojo::ReadMessageRaw(observer.get(), &payload, &handles,
++		                            MOJO_READ_MESSAGE_FLAG_NONE);
++	}
++
++	void message(std::vector<uint8_t> const &payload, std::vector<mojo::ScopedHandle> &handles)
++	{
++		auto const text = link.broker ? "peer reply" : "broker request";
++		require(payload.size() == strlen(text) && !memcmp(payload.data(), text, payload.size()),
++		        "unexpected Mojo payload");
++		require(handles.size() == 2, "expected both Mojo shared buffers");
++		auto first = Buffer::From(std::move(handles[0]));
++		auto second = Buffer::From(std::move(handles[1]));
++		auto a = first->Map(PAGE);
++		auto b = second->Map(PAGE);
++		require(last_byte(b) == 'B' && !second->Clone(Access::READ_WRITE),
++		        "read-only Mojo buffer failed its mode check");
++		if (link.broker) {
++			require(last_byte(a) == 'C' && last_byte(writable) == 'C',
++			        "peer mutation not visible in both mappings");
++			Genode::log("Mojo broker verified returned handles and peer mutation");
++		} else {
++			require(last_byte(a) == 'A', "wrong Mojo buffer content");
++			last_byte(a) = 'C';
++			write("peer reply", std::move(first), std::move(second));
++			Genode::log("Mojo peer verified sealed page and updated writable page");
++			data.reset();
++		}
++		received = true;
++	}
++
++	void pump()
++	{
++		link.pump();
++		while (!done) {
++			std::vector<uint8_t> payload;
++			std::vector<mojo::ScopedHandle> handles;
++			auto pipe = (link.broker || !received) ? data.get() : control.get();
++			auto result = mojo::ReadMessageRaw(pipe, &payload, &handles,
++			                                   MOJO_READ_MESSAGE_FLAG_NONE);
++			if (result == MOJO_RESULT_SHOULD_WAIT) break;
++			if (!received) {
++				require(result == MOJO_RESULT_OK, "Mojo read failed");
++				message(payload, handles);
++				continue;
++			}
++			require(result == MOJO_RESULT_FAILED_PRECONDITION,
++			        "missing Mojo peer disconnect");
++			Genode::log("Mojo observed remote pipe close (FAILED_PRECONDITION)");
++			data.reset();
++			control.reset();
++			done = true;
++		}
++	}
++
++	~Ipcz_probe()
++	{
++		writable.reset();
++		sealed.reset();
++		data.reset();
++		control.reset();
++		/* Keep a pipe open through node shutdown. Its remote end must
++		   observe a lost session, independent of any close parcel. */
++		mojo::core::DestroyIpczNodeForProcess();
++		observer.reset();
++		active_link = nullptr;
++	}
++};
++
++}
++
++#endif
+diff --git a/repos/gems/experiments/mojo_transport/src/test/mojo_ipcz/target.mk b/repos/gems/experiments/mojo_transport/src/test/mojo_ipcz/target.mk
+new file mode 100644
+index 0000000000000000000000000000000000000000..7a2ca7ab13f875b08ba5c932ddbfae1a15df8362
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/src/test/mojo_ipcz/target.mk
+@@ -0,0 +1,12 @@
++TARGET = mojo_ipcz
++REQUIRES = x86_64
++LIBS = base libc libm stdcxx
++
++# main.cc must see the same Chromium configuration as the ipcz driver.
++PRIVATE := $(abspath $(BUILD_BASE_DIR)/../mojo/out)
++SRC_O := mojo_entry.o
++mojo_entry.o: $(PRIVATE)/obj/genode/main.o
++	$(VERBOSE)ln -sf $< $@
++
++EXT_OBJECTS += -Wl,--no-whole-archive $(PRIVATE)/libmojo.a -Wl,-Map,$(PRIVATE)/mojo_ipcz.map
++$(TARGET): $(PRIVATE)/libmojo.a $(PRG_DIR)/target.mk
+diff --git a/repos/gems/experiments/mojo_transport/src/test/mojo_transport/broker/main.cc b/repos/gems/experiments/mojo_transport/src/test/mojo_transport/broker/main.cc
+index 8919397d64be33ffe493c64554d10f681469cfe4..61b665f3ff66a114397813138b7e077474ba35a0 100644
+--- a/repos/gems/experiments/mojo_transport/src/test/mojo_transport/broker/main.cc
++++ b/repos/gems/experiments/mojo_transport/src/test/mojo_transport/broker/main.cc
+@@ -10,34 +10,6 @@
+ 
+ namespace Transport {
+ 
+-/* At most one bundle per outstanding packet in each direction. Take the
+-   references one at a time, in order, before acknowledging that packet. */
+-struct Bundle
+-{
+-	uint64_t serial = 0;
+-	unsigned staged = 0, taken = 0;
+-	Dataspace_capability caps[MAX_HANDLES] { };
+-
+-	bool stage(uint64_t seq, unsigned index, Dataspace_capability cap)
+-	{
+-		if (!cap.valid() || index != staged || staged == MAX_HANDLES || taken)
+-			return false;
+-		if (staged && serial != seq) return false;
+-		serial = seq;
+-		caps[staged++] = cap;
+-		return true;
+-	}
+-
+-	Dataspace_capability take(uint64_t seq, unsigned index)
+-	{
+-		if (seq != serial || index != taken || taken == staged) return { };
+-		auto const cap = caps[taken];
+-		caps[taken++] = { };
+-		if (taken == staged) taken = staged = 0;
+-		return cap;
+-	}
+-};
+-
+ struct Broker : Genode::Rpc_object<Session>
+ {
+ 	Genode::Env &env;

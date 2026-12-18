@@ -1,0 +1,79 @@
+diff --git a/tool/check-sculpt-image b/tool/check-sculpt-image
+index 069e0d6314265b5b992a3b9da58f4c1bdc3b58e7..0a22ff07167cb1a45e507a19590d7a7a4efa9656 100755
+--- a/tool/check-sculpt-image
++++ b/tool/check-sculpt-image
+@@ -9,14 +9,18 @@ length=$(awk '/Partition size:/ {print $3}' <<<"$part")
+ tmp=$(mktemp -d build/readback.XXXXXXXX)
+ trap 'rm -rf -- "$tmp"' EXIT
+ dd if="$image" of="$tmp/volume" bs=1M iflag=skip_bytes,count_bytes \
+-    skip=$((512*start)) count=$((512*length)) status=none
++    skip=$((512*start)) count=$((512*length)) conv=sparse status=none
+ debugfs -R "rdump /depot $tmp" "$tmp/volume"
+ core=depot/cproc/bin/x86_64/qt6_webengine/2026-10-27-a/libQt6WebEngineCore.lib.so
+ if [[ ${2:-} == native || -d "$tmp/depot/lab/raw/native_alpha" ||
++      ${2:-} == web-browser || -d "$tmp/depot/lab/raw/web_browser" ||
+       ${2:-} == workspace || ${2:-} == blink || -d "$tmp/depot/lab/raw/blink_window" ]]; then
+     app=depot/lab/bin/x86_64/native_html/local/native_html
+     packages=(native_alpha native_beta native_html duo_layouter)
+-    if [[ ${2:-} == blink || -d "$tmp/depot/lab/raw/blink_window" ]]; then
++    if [[ ${2:-} == web-browser || -d "$tmp/depot/lab/raw/web_browser" ]]; then
++        app=depot/lab/bin/x86_64/web_browser/local/web_browser
++        packages=(web_browser)
++    elif [[ ${2:-} == blink || -d "$tmp/depot/lab/raw/blink_window" ]]; then
+         app=depot/lab/bin/x86_64/blink_window/local/blink_window
+         packages=(blink_alpha blink_beta blink_window duo_layouter)
+         if [[ ${2:-} == workspace || -d "$tmp/depot/lab/raw/folio" ]]; then
+@@ -35,24 +39,39 @@ import re, subprocess, sys
+ root = Path(sys.argv[1])
+ app = root / sys.argv[2]
+ qt = re.compile(r'(^|[/_.-])(lib)?(qt|qgenode|qweb|qml|qquick|falkon)', re.I)
++# Genode's VFS plug-in is named for its first consumer. The browser uses
++# its dataspace-backed files without a Qt runtime. Accept only the exact
++# source-built module below and verify it again against the local depot.
++shm = root / "depot/cproc/bin/x86_64/vfs_qtwebengine_shm/2026-10-22/vfs_qtwebengine_shm.lib.so"
++allow = set()
++if app.name == "web_browser":
++    if not shm.is_file():
++        raise SystemExit("Missing browser shared-memory VFS module")
++    allow = {shm, shm.parent, shm.parent.parent}
+ checked = 0
+ for f in sorted((root / "depot").rglob("*")):
+-    if qt.search(str(f.relative_to(root))):
++    if f not in allow and qt.search(str(f.relative_to(root))):
+         raise SystemExit(f"Qt archive or plugin in native deployment: {f}")
+     if not f.is_file():
+         continue
+     with f.open("rb") as stream:
+         if stream.read(4) != b"\x7fELF":
++            if f == shm:
++                raise SystemExit("Invalid shared-memory VFS module")
+             continue
+     checked += 1
+     dynamic = subprocess.check_output(["readelf","-d",f], text=True)
+     deps = re.findall(r"\(NEEDED\).*?\[(.*?)\]", dynamic)
+     if any(qt.search(name) for name in deps):
+         raise SystemExit(f"Qt dependency in {f}: {deps}")
+-    if f == app or f.name == "js_service":
++    if f == shm:
++        if deps:
++            raise SystemExit(f"Unexpected VFS dependencies: {deps}")
++        print(f.name, "Genode shared-memory VFS, no NEEDED entries")
++    if f == app or f.name in {"js_service", "blink_window"}:
+         print(f.name, "NEEDED", *deps)
+         required = {"ld.lib.so","libc.lib.so","libm.lib.so","stdcxx.lib.so"}
+-        allowed = required | ({"expat.lib.so","nss3.lib.so"} if f.name == "blink_window" else set())
++        allowed = required | ({"expat.lib.so","nss3.lib.so"} if f.name in {"blink_window", "web_browser"} else set())
+         if not required <= set(deps) <= allowed:
+             raise SystemExit(f"Unexpected {f.name} dependencies: {deps}")
+ with app.open("rb") as stream:
+@@ -76,7 +95,9 @@ elif [[ -d "$tmp/depot/lab" ]]; then
+ else
+     app=depot/cproc/bin/x86_64/falkon_qt6/2026-10-27/falkon
+ fi
+-if [[ $app != */native_html && $app != */blink_window ]]; then test -s "$tmp/$core"; fi
++if [[ $app != */native_html && $app != */blink_window && $app != */web_browser ]]; then
++    test -s "$tmp/$core"
++fi
+ test -s "$tmp/$app"
+ # Enumerate files on the actual ext2 volume. Require matching build output for each.
+ (cd "$tmp"; find depot/*/bin/x86_64 -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) >"$image.sha256"

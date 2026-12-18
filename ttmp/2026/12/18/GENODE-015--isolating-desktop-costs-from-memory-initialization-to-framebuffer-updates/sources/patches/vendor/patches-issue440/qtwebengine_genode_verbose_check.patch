@@ -1,0 +1,22 @@
+qtwebengine_genode_verbose_check.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/chromium/base/check.h |    2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/3rdparty/chromium/base/check.h b/src/3rdparty/chromium/base/check.h
+index 1c87e70614..1e75c16824 100644
+--- a/src/3rdparty/chromium/base/check.h
++++ b/src/3rdparty/chromium/base/check.h
+@@ -223,7 +223,7 @@ class BASE_EXPORT NotReachedNoreturnError : public CheckError {
+ // EAT_CHECK_STREAM_PARAMETERS().
+ #define CHECK(condition, ...)                                 \
+   BASE_IF(BASE_IS_EMPTY(__VA_ARGS__),                         \
+-          UNLIKELY(!(condition)) ? logging::CheckFailure()    \
++          UNLIKELY(!(condition)) ? (fprintf(stderr, "Error: CHECK(%s) failed\n", #condition), logging::CheckFailure())    \
+                                  : EAT_CHECK_STREAM_PARAMS(), \
+           LOGGING_CHECK_FUNCTION_IMPL(                        \
+               logging::CheckError::Check(#condition __VA_OPT__(,) __VA_ARGS__), condition))

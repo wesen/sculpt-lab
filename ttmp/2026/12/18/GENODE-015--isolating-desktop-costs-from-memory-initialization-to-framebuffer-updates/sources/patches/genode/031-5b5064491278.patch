@@ -1,0 +1,243 @@
+diff --git a/repos/gems/experiments/blink/build b/repos/gems/experiments/blink/build
+index dfb6120a9fd51189d4857fd108ae8f4e5a8b6c1f..7f3d4f2c92dc899aba7326ca525b91a316fb7a74 100755
+--- a/repos/gems/experiments/blink/build
++++ b/repos/gems/experiments/blink/build
+@@ -15,7 +15,7 @@ mkdir -p depot/lab/src/blink_window
+ test -e depot/lab/api || ln -s "$PWD/depot/cproc/api" depot/lab/api
+ test -e depot/lab/src/blink_window/local || ln -s "$x" depot/lab/src/blink_window/local
+ out=$PWD/depot/lab/bin/x86_64/blink_window/local
+-if [[ -f $out.build/Makefile && $out.build/etc/build.conf -nt $x/used_apis ]]; then
++if [[ -f $out.hash && -f $out.build/Makefile && $out.build/etc/build.conf -nt $x/used_apis ]]; then
+     make -j2 -C "$out.build" BLINK_ROOT="$PWD" CROSS_DEV_PREFIX="$cross"
+     mkdir -p "$out"
+     cp -L "$out.build/bin/blink_window" "$out/"
+diff --git a/repos/gems/experiments/workspace/build b/repos/gems/experiments/workspace/build
+new file mode 100755
+index 0000000000000000000000000000000000000000..db21cfedcf12bc52c4fad524c7db7d0a1fbc056e
+--- /dev/null
++++ b/repos/gems/experiments/workspace/build
+@@ -0,0 +1,12 @@
++#!/bin/bash
++set -euo pipefail
++cd "$(dirname "$0")/../../../.."
++here=$PWD/repos/gems/experiments/workspace
++(
++    cd "$here"
++    pnpm install --frozen-lockfile
++    pnpm run build
++)
++"$here/../blink/build"
++"$here/../js_services/build"
++"$here/stage"
+diff --git a/repos/gems/experiments/workspace/stage b/repos/gems/experiments/workspace/stage
+new file mode 100755
+index 0000000000000000000000000000000000000000..1c6f71f774f0e0bbed30870b67511c23772788da
+--- /dev/null
++++ b/repos/gems/experiments/workspace/stage
+@@ -0,0 +1,30 @@
++#!/bin/bash
++# The panel reuses blink_window's executable and renderer packs. The only
++# service application with a GUI is the panel. Its peers run standalone V8.
++set -euo pipefail
++cd "$(dirname "$0")/../../../.."
++here=$PWD/repos/gems/experiments/workspace
++renderer=$here/../blink
++bin=depot/lab/bin/x86_64/blink_window/local/blink_window
++raw=depot/lab/raw/folio/local
++pkg=depot/lab/pkg/folio/local
++test -s "$bin"
++test -s depot/lab/raw/blink_window/local/icudtl.dat
++test -s "$here/dist/index.html"
++mkdir -p "$raw" "$pkg"
++cp "$here/dist/index.html" "$raw"
++cp "$renderer/pkg/archives" "$pkg"
++echo lab/raw/folio/local >>"$pkg/archives"
++printf panel >"$raw/role"
++for weight in Regular Bold Black; do
++    cp "/usr/share/fonts/truetype/lato/Lato-$weight.ttf" "$raw/"
++done
++cp /usr/share/doc/fonts-lato/copyright "$raw/Lato-COPYRIGHT.txt"
++sed '/^    + rom Vera.ttf/a\    + rom Lato-Regular.ttf\n    + rom Lato-Bold.ttf\n    + rom Lato-Black.ttf' \
++    "$renderer/raw/blink.config" >"$raw/folio.config"
++sed -e 's/config: blink.config/config: folio.config/' \
++    -e 's/+ rom blink.config/+ rom folio.config/' \
++    -e '/^+ requires$/a\  + rom state\n  + rom notice\n  + rom metrics\n  + rom result\n  + report request\n  + report evaluate' \
++    -e '/^  + rom Vera.ttf/a\  + rom Lato-Regular.ttf\n  + rom Lato-Bold.ttf\n  + rom Lato-Black.ttf\n  + rom Lato-COPYRIGHT.txt' \
++    "$renderer/pkg/runtime" >"$pkg/runtime"
++sha256sum "$bin" "$raw/index.html"
+diff --git a/repos/gems/sculpt/deploy/workspace b/repos/gems/sculpt/deploy/workspace
+new file mode 100644
+index 0000000000000000000000000000000000000000..83ba46646af48eb7fa65a477c62f7c1971f0d028
+--- /dev/null
++++ b/repos/gems/sculpt/deploy/workspace
+@@ -0,0 +1,10 @@
++deploy | info: Folio on Genode
++
+++ option board   | required: yes
+++ option sculpt  | required: yes
+++ option managed | required: yes
+++ option recall_fs
+++ option system_clock
+++ option js_services
+++ option folio
++-
+diff --git a/repos/gems/sculpt/gui/default b/repos/gems/sculpt/gui/default
+index c8dd3ffe556c09e5aec3f5c96db4ea88b2f70341..cec7abe6812119a02dfbc426c57180e4ec489814 100644
+--- a/repos/gems/sculpt/gui/default
++++ b/repos/gems/sculpt/gui/default
+@@ -20,6 +20,7 @@ config | focus: rom
+ + policy | label: wm -> wm -> decorator  | domain: decorator
+ + policy | label: lock_screen            | domain: lock
+ + policy | label: slides                 | domain: slides
+++ policy | label: focus                  | domain: desktop
+ + policy | label: backdrop               | domain: background
+ + policy | label: leitzentrale           | domain: leitzentrale
+ + policy | label_prefix: wm              | domain: desktop
+diff --git a/repos/gems/sculpt/option/folio b/repos/gems/sculpt/option/folio
+new file mode 100644
+index 0000000000000000000000000000000000000000..853ef081a5a060f2dc7c6def1d2daecedb300ae7
+--- /dev/null
++++ b/repos/gems/sculpt/option/folio
+@@ -0,0 +1,14 @@
++option
++
+++ child panel | pkg: lab/pkg/folio/local
++  + connect
++    + gui             | + child gui | label: focus
++    + rtc             | + child system_clock
++    + rm              | + parent
++    + report request  | + child js_bus
++    + report evaluate | + child js_bus
++    + rom state       | + child js_bus
++    + rom notice      | + child js_bus
++    + rom metrics     | + child js_bus
++    + rom result      | + child js_bus
++-
+diff --git a/repos/gems/sculpt/workspace-pc.sculpt b/repos/gems/sculpt/workspace-pc.sculpt
+new file mode 100644
+index 0000000000000000000000000000000000000000..a8b1cfd404f133dacc7fd767f3c43ae6889ffe49
+--- /dev/null
++++ b/repos/gems/sculpt/workspace-pc.sculpt
+@@ -0,0 +1,9 @@
++platform: pc
++system: pc
++gpu: intel
++import: pkg/sculpt_drivers-pc
++deploy: workspace
++depot_on_disk: yes
++depot: genodelabs cproc
++presets: empty workspace
++build: app/pc_discover app/sculpt_manager
+diff --git a/tool/build-sculpt-source b/tool/build-sculpt-source
+index a60f4a12c7362d69bd719ef4400b4b0353f228aa..0069f16685fcbe218356bced521d6f8cca52654d 100755
+--- a/tool/build-sculpt-source
++++ b/tool/build-sculpt-source
+@@ -6,9 +6,12 @@ manifest=${1:-build}
+ profile=${2:-falkon}
+ case "$profile" in
+     falkon) prefix=source ;;
+-    html|duo|native|blink)
++    html|duo|native|blink|workspace)
+         prefix=source-$profile
+-        if [[ $profile == blink ]]; then
++        if [[ $profile == workspace ]]; then
++            ./repos/gems/experiments/workspace/build
++            packages=(folio js_store js_console js_monitor js_notices)
++        elif [[ $profile == blink ]]; then
+             ./repos/gems/experiments/blink/build
+             packages=(blink_alpha blink_beta)
+         elif [[ $profile == native ]]; then
+@@ -23,7 +26,7 @@ case "$profile" in
+             ./tool/depot/dependencies lab/pkg/x86_64/"$pkg"/local >/dev/null
+         done
+         ;;
+-    *) echo "Expected falkon, html, duo, native or blink" >&2; exit 1 ;;
++    *) echo "Expected falkon, html, duo, native, blink or workspace" >&2; exit 1 ;;
+ esac
+ for user in cproc genodelabs; do
+     test ! -L "depot/$user/bin"
+@@ -37,19 +40,7 @@ while IFS=/ read -r user kind arch name version; do
+     find "$base" -type f -exec sha256sum {} +
+ done <build/resolved >build/target.sha256
+ ./tool/pack-sculpt-boot
+-boot=$PWD/build/boot/disk
+-cross=$PWD/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-
+ for kernel in sel4 hw; do
+-    dir=build/x86_64
+-    if [[ $kernel == hw ]]; then dir=build/hw; fi
+-    RUN_OPT="--image-disk_size 1024 --image-grub2-dir $boot --image-bender $boot/boot/bender" \
+-        make -C "$dir" run/sculpt_image KERNEL="$kernel" BOARD=pc \
+-            SCULPT="$profile" DEPOT=tar LOG=core CROSS_DEV_PREFIX="$cross"
+-    image="../$prefix-$kernel.img"
+-    cp "$dir/var/run/sculpt_image.img" "$image"
+-    sgdisk --change-name='3:GENODE*' "$image"
+-    sgdisk -v "$image"
+-    ./tool/check-sculpt-image "$image" "$profile"
+-    sha256sum "$image"
++    ./tool/pack-sculpt-image "$profile" "$kernel" "../$prefix-$kernel.img"
+ done
+ sha256sum --quiet -c build/target.sha256
+diff --git a/tool/check-sculpt-image b/tool/check-sculpt-image
+index a3407b00b9b2eaa6b1e094873c0e8f175d58abdf..069e0d6314265b5b992a3b9da58f4c1bdc3b58e7 100755
+--- a/tool/check-sculpt-image
++++ b/tool/check-sculpt-image
+@@ -13,12 +13,16 @@ dd if="$image" of="$tmp/volume" bs=1M iflag=skip_bytes,count_bytes \
+ debugfs -R "rdump /depot $tmp" "$tmp/volume"
+ core=depot/cproc/bin/x86_64/qt6_webengine/2026-10-27-a/libQt6WebEngineCore.lib.so
+ if [[ ${2:-} == native || -d "$tmp/depot/lab/raw/native_alpha" ||
+-      ${2:-} == blink || -d "$tmp/depot/lab/raw/blink_window" ]]; then
++      ${2:-} == workspace || ${2:-} == blink || -d "$tmp/depot/lab/raw/blink_window" ]]; then
+     app=depot/lab/bin/x86_64/native_html/local/native_html
+     packages=(native_alpha native_beta native_html duo_layouter)
+     if [[ ${2:-} == blink || -d "$tmp/depot/lab/raw/blink_window" ]]; then
+         app=depot/lab/bin/x86_64/blink_window/local/blink_window
+         packages=(blink_alpha blink_beta blink_window duo_layouter)
++        if [[ ${2:-} == workspace || -d "$tmp/depot/lab/raw/folio" ]]; then
++            packages=(blink_window folio js_service js_store js_console js_monitor js_notices)
++            test -s "$tmp/depot/lab/bin/x86_64/js_service/local/js_service"
++        fi
+     fi
+     for name in "${packages[@]}"; do
+         for file in depot/lab/raw/"$name"/local/*; do cmp "$file" "$tmp/$file"; done
+@@ -45,12 +49,12 @@ for f in sorted((root / "depot").rglob("*")):
+     deps = re.findall(r"\(NEEDED\).*?\[(.*?)\]", dynamic)
+     if any(qt.search(name) for name in deps):
+         raise SystemExit(f"Qt dependency in {f}: {deps}")
+-    if f == app:
+-        print(app.name, "NEEDED", *deps)
++    if f == app or f.name == "js_service":
++        print(f.name, "NEEDED", *deps)
+         required = {"ld.lib.so","libc.lib.so","libm.lib.so","stdcxx.lib.so"}
+-        allowed = required | ({"expat.lib.so","nss3.lib.so"} if app.name == "blink_window" else set())
++        allowed = required | ({"expat.lib.so","nss3.lib.so"} if f.name == "blink_window" else set())
+         if not required <= set(deps) <= allowed:
+-            raise SystemExit(f"Unexpected {app.name} dependencies: {deps}")
++            raise SystemExit(f"Unexpected {f.name} dependencies: {deps}")
+ with app.open("rb") as stream:
+     if stream.read(4) != b"\x7fELF":
+         raise SystemExit(f"{app.name} is not an ELF file")
+diff --git a/tool/pack-sculpt-image b/tool/pack-sculpt-image
+new file mode 100755
+index 0000000000000000000000000000000000000000..8faa372025079b6ab7eb3429cebcd0b09f5ee7e3
+--- /dev/null
++++ b/tool/pack-sculpt-image
+@@ -0,0 +1,19 @@
++#!/bin/bash
++# Assemble and read back a staged profile using the common boot template.
++set -euo pipefail
++cd "$(dirname "$0")/.."
++profile=$1
++kernel=$2
++image=$3
++boot=$PWD/build/boot/disk
++cross=$PWD/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-
++dir=build/x86_64
++if [[ $kernel == hw ]]; then dir=build/hw; fi
++RUN_OPT="--image-disk_size 1024 --image-grub2-dir $boot --image-bender $boot/boot/bender" \
++    make -C "$dir" run/sculpt_image KERNEL="$kernel" BOARD=pc \
++        SCULPT="$profile" DEPOT=tar LOG=core CROSS_DEV_PREFIX="$cross"
++cp --sparse=always "$dir/var/run/sculpt_image.img" "$image"
++sgdisk --change-name='3:GENODE*' "$image"
++sgdisk -v "$image"
++./tool/check-sculpt-image "$image" "$profile"
++sha256sum "$image"

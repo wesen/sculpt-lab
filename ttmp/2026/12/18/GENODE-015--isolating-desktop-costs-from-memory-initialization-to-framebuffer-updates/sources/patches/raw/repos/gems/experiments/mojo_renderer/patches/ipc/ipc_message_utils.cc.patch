@@ -1,0 +1,30 @@
+--- a/ipc/ipc_message_utils.cc
++++ b/ipc/ipc_message_utils.cc
+@@ -55,0 +56,5 @@
++#if BUILDFLAG(IS_GENODE)
++#include "ipc/ipc_mojo_handle_attachment.h"
++#include "mojo/public/cpp/system/platform_handle.h"
++#endif
++
+@@ -966,0 +972,5 @@
++#elif BUILDFLAG(IS_GENODE)
++  auto buffer = mojo::WrapPlatformSharedMemoryRegion(
++      std::move(const_cast<param_type&>(p)));
++  m->WriteAttachment(new internal::MojoHandleAttachment(
++      mojo::ScopedHandle(std::move(buffer))));
+@@ -1019,0 +1030,12 @@
++#elif BUILDFLAG(IS_GENODE)
++  scoped_refptr<base::Pickle::Attachment> attachment;
++  if (!m->ReadAttachment(iter, &attachment) ||
++      static_cast<MessageAttachment*>(attachment.get())->GetType() !=
++          MessageAttachment::Type::MOJO_HANDLE)
++    return false;
++  auto handle =
++      static_cast<internal::MojoHandleAttachment*>(attachment.get())->TakeHandle();
++  *r = mojo::UnwrapPlatformSharedMemoryRegion(
++      mojo::ScopedSharedBufferHandle::From(std::move(handle)));
++  return r->IsValid() && r->GetMode() == mode && r->GetSize() == size &&
++         r->GetGUID() == guid;
+@@ -1078,0 +1101,2 @@
++#elif BUILDFLAG(IS_GENODE)
++  l->append("Genode RAM region ");

@@ -1,0 +1,26 @@
+diff --git a/repos/gems/experiments/blink/build b/repos/gems/experiments/blink/build
+index 7f3d4f2c92dc899aba7326ca525b91a316fb7a74..bbf13b999ceba9a37d7e1a7db6546aaa57c6ae0d 100755
+--- a/repos/gems/experiments/blink/build
++++ b/repos/gems/experiments/blink/build
+@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../../../.."
+ x=$PWD/repos/gems/experiments/blink
+ export PATH="$PWD/build/venv/bin:$PWD/build/utils/usr/bin:$PATH"
+ python3 "$x/configure.py"
+-ninja -C build/blink/out -j6 third_party/blink/genode:document icudtl.dat \
++ninja -C build/blink/out -j5 third_party/blink/genode:document icudtl.dat \
+     gen/third_party/blink/public/resources/blink_resources.pak \
+     gen/third_party/blink/public/strings/blink_strings_en-US.pak
+ 
+diff --git a/repos/gems/experiments/web_browser/build b/repos/gems/experiments/web_browser/build
+index e1b4ac09c42b7433b63cf043e61e7ed2dd9b3fc5..7bf07e9f1e615312bcc1a8bdf8182f4da3cc5e27 100755
+--- a/repos/gems/experiments/web_browser/build
++++ b/repos/gems/experiments/web_browser/build
+@@ -20,7 +20,7 @@ if grep -Eq -- '-DTOOLKIT_QT|QtWebEngineCore' "$rule"; then
+ fi
+ 
+ export PATH="$root/build/venv/bin:$root/build/utils/usr/bin:$PATH"
+-ninja -C "$gn" -j6 genode_browser:browser headless_lib_data.pak headless_lib_strings.pak icudtl.dat
++ninja -C "$gn" -j5 genode_browser:browser headless_lib_data.pak headless_lib_strings.pak icudtl.dat
+ 
+ # Keep the GN objects in place. The stock depot rule installs the stripped
+ # executable and removes the large intermediate link and debug files.

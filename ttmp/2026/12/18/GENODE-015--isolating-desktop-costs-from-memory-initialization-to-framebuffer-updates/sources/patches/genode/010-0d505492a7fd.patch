@@ -1,0 +1,30 @@
+diff --git a/repos/gems/src/app/sculpt_manager/main.cc b/repos/gems/src/app/sculpt_manager/main.cc
+index 4397533db4c308c64995554552a88f57d37d239a..c117aa4093411b20990d073f1cc5e600688b51ff 100644
+--- a/repos/gems/src/app/sculpt_manager/main.cc
++++ b/repos/gems/src/app/sculpt_manager/main.cc
+@@ -2677,6 +2677,25 @@ void Sculpt::Main::_handle_runtime_state(Node const &state)
+ 	if (_runtime_state.update_from_state_report(state).progressed)
+ 		regenerate_dialog = true;
+ 
++	/* Sample the original PD statistics, not the budget assigned by the parent. */
++	if (_runtime_state.present_in_runtime("html_alpha") ||
++	    _runtime_state.present_in_runtime("html_beta")) {
++		state.for_each_sub_node("child", [&] (Node const &child) {
++			Start_name const name = child.attribute_value("name", Start_name());
++			if (name != "html_alpha" && name != "html_beta" && name != "depot_rom")
++				return;
++			if (child.has_attribute("exited"))
++				log("duo ", name, " exited=", child.attribute_value("exited", 0L));
++			child.with_optional_sub_node("ram", [&] (Node const &ram) {
++				child.with_optional_sub_node("caps", [&] (Node const &caps) {
++					if (ram.has_attribute("used") && caps.has_attribute("used"))
++						log("duo ", name, " bytes=", size_t(ram.attribute_value("used", Number_of_bytes())),
++						    " caps=", caps.attribute_value("used", 0UL));
++				});
++			});
++		});
++	}
++
+ 	_deploy.manage_resource_requests(_vfs, _runtime_state, _cached_init_config);
+ 
+ 	/* check for completed storage operations */

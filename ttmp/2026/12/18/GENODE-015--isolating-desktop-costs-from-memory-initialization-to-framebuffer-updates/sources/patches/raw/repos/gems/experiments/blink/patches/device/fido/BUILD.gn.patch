@@ -1,0 +1,8 @@
+--- a/device/fido/BUILD.gn
++++ b/device/fido/BUILD.gn
+@@ -240,0 +241,5 @@
++  # fido_discovery_factory.h exposes the generated type in its public API.
++  if (!is_android && !is_chromeos && !is_qtwebengine) {
++    public_deps += [ "//components/sync/protocol" ]
++  }
++

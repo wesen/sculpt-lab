@@ -1,0 +1,1357 @@
+diff --git a/repos/gems/experiments/web_browser/build b/repos/gems/experiments/web_browser/build
+new file mode 100755
+index 0000000000000000000000000000000000000000..5364df3722055098ff74b58df26773e3a1488551
+--- /dev/null
++++ b/repos/gems/experiments/web_browser/build
+@@ -0,0 +1,46 @@
++#!/bin/bash
++# Final link and private package stage. The Chromium GN build is shared with
++# the Blink experiment and must already contain the genode_browser target.
++set -euo pipefail
++gn=$(realpath -e "${1:?pass the shared Chromium output directory}")
++cd "$(dirname "$0")/../../../.."
++root=$(pwd -P)
++here=$root/repos/gems/experiments/web_browser
++depot=$root/build/headless-lab/depot
++cross=$root/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-
++bin=$depot/lab/bin/x86_64/web_browser/local
++raw=$depot/lab/raw/web_browser/local
++pkg=$depot/lab/pkg/web_browser/local
++assets=("$gn"/{headless_lib_data.pak,headless_lib_strings.pak,icudtl.dat}
++        "$here"/raw/{web_browser.config,start.html,start.js} "$here"/../blink/raw/fonts.conf)
++for file in "$gn/obj/genode_browser/libbrowser.a" "${assets[@]}"; do
++    if [[ ! -s "$file" ]]; then
++        echo "Missing browser build input $file" >&2
++        exit 1
++    fi
++done
++mkdir -p "$depot/lab/src/web_browser"
++link_input() {
++    [[ "$1" -ef "$2" ]] || ln -sT "$1" "$2"
++}
++link_input "$root/depot/cproc/api" "$depot/lab/api"
++link_input "$here" "$depot/lab/src/web_browser/local"
++if [[ -f $bin.build/Makefile && $bin.build/etc/build.conf -nt $here/used_apis ]]; then
++    make -j1 -C "$bin.build" BROWSER_OUT="$gn" CROSS_DEV_PREFIX="$cross"
++    mkdir -p "$bin"
++    cp -L "$bin.build/bin/web_browser" "$bin/"
++else
++    make -j1 -f tool/depot/mk/build_bin_archive web_browser/local \
++        USER=lab SPEC=x86_64 DEPOT_DIR="$depot" KEEP_BUILD_DIR=1 \
++        BROWSER_OUT="$gn" CROSS_DEV_PREFIX="$cross"
++fi
++needed=$(readelf -d "$bin/web_browser" | grep NEEDED)
++printf '%s\n' "$needed"
++if grep -Eiq 'libqt|qt6_|qtwebengine' <<<"$needed"; then
++    echo "Unexpected Qt dependency in web_browser" >&2
++    exit 1
++fi
++mkdir -p "$raw" "$pkg"
++cp "${assets[@]}" "$raw/"
++cp "$here"/pkg/{runtime,archives} "$pkg/"
++echo "Staged lab/pkg/web_browser/local under $depot"
+diff --git a/repos/gems/experiments/web_browser/gn/BUILD.gn b/repos/gems/experiments/web_browser/gn/BUILD.gn
+index deb5164b2bba4fc6741ad004d8175a19c37f1b06..1524eae96b795c250c70cb3cd17b7385bdef9ad1 100644
+--- a/repos/gems/experiments/web_browser/gn/BUILD.gn
++++ b/repos/gems/experiments/web_browser/gn/BUILD.gn
+@@ -5,9 +5,13 @@ static_library("browser") {
+   sources = [
+     "browser.cc",
+     "browser_api.h",
++    "toolbar.cc",
++    "toolbar.h",
+   ]
+   deps = [
+     "//base",
++    "//components/url_formatter",
++    "//components/viz/common",
+     "//content/public/app",
+     "//content/public/browser",
+     "//content/public/common",
+@@ -16,6 +20,8 @@ static_library("browser") {
+     "//skia",
+     "//third_party/blink/public:blink_headers",
+     "//ui/compositor",
++    "//ui/events",
++    "//ui/events:dom_keycode_converter",
+     "//ui/events:events_base",
+     "//ui/events/blink",
+     "//ui/gfx",
+diff --git a/repos/gems/experiments/web_browser/gn/browser.cc b/repos/gems/experiments/web_browser/gn/browser.cc
+index e47a98d0502c138fe1b592ff7f3361643f73909d..befe7efadba73391c167e1e1f7bfdc607495221b 100644
+--- a/repos/gems/experiments/web_browser/gn/browser.cc
++++ b/repos/gems/experiments/web_browser/gn/browser.cc
+@@ -1,44 +1,439 @@
++// One independent public browser. No V8 object or JS binding from a local app
++// is installed in this Content embedder. The diagnostic renderer shares its
++// process with the browser and therefore cannot be used for personal data.
+ #include "genode_browser/browser_api.h"
+ 
++#include <algorithm>
++#include <cstdio>
++#include <memory>
++#include <string>
++
+ #include "base/command_line.h"
++#include "base/containers/flat_set.h"
+ #include "base/functional/bind.h"
+ #include "base/path_service.h"
++#include "base/scoped_observation.h"
++#include "base/strings/utf_string_conversion_utils.h"
++#include "base/task/bind_post_task.h"
++#include "base/timer/timer.h"
++#include "components/viz/common/frame_sinks/begin_frame_args.h"
+ #include "content/public/app/content_main.h"
++#include "content/public/browser/navigation_controller.h"
++#include "content/public/browser/navigation_handle.h"
++#include "content/public/browser/render_widget_host.h"
++#include "content/public/browser/render_widget_host_view.h"
++#include "content/public/browser/web_contents.h"
++#include "content/public/browser/web_contents_observer.h"
++#include "genode_browser/toolbar.h"
+ #include "headless/lib/browser/headless_browser_impl.h"
+ #include "headless/lib/browser/headless_web_contents_impl.h"
+ #include "headless/lib/headless_content_main_delegate.h"
++#include "net/base/net_errors.h"
++#include "skia/ext/font_utils.h"
++#include "third_party/blink/public/common/input/web_mouse_wheel_event.h"
++#include "third_party/skia/include/core/SkCanvas.h"
++#include "third_party/skia/include/core/SkFont.h"
++#include "third_party/skia/include/core/SkPaint.h"
++#include "third_party/skia/include/core/SkTypeface.h"
++#include "ui/compositor/compositor.h"
++#include "ui/compositor/compositor_observer.h"
++#include "ui/events/blink/blink_event_util.h"
++#include "ui/events/event.h"
++#include "ui/events/keycodes/dom/dom_code.h"
++#include "ui/events/keycodes/dom/keycode_converter.h"
++#include "ui/events/keycodes/keyboard_code_conversion.h"
++#include "url/origin.h"
+ 
++namespace genode_browser {
+ namespace {
+ 
+-void Open(const Browser_view *view, const char *initial_url,
+-          headless::HeadlessBrowser *browser)
+-{
+-    auto *context = browser->CreateBrowserContextBuilder()
+-        .SetIncognitoMode(true)
+-        .SetUserDataDir(base::FilePath("/tmp/browser"))
+-        .Build();
++using Action = Toolbar::Action;
++using Type = blink::WebInputEvent::Type;
++static_assert(kN32_SkColorType == kBGRA_8888_SkColorType,
++              "Genode's x86_64 framebuffer expects BGRA byte order");
++
++class Browser final : public content::WebContentsObserver,
++                      public ui::CompositorObserver {
++ public:
++  explicit Browser(const Browser_view& view)
++      : view_(view), size_(view.width, view.height - Toolbar::kHeight),
++        toolbar_(view) {}
++
++  void Start(headless::HeadlessBrowser* browser) {
++    browser_ = static_cast<headless::HeadlessBrowserImpl*>(browser)->GetWeakPtr();
++    auto* context = browser->CreateBrowserContextBuilder()
++                        .SetIncognitoMode(true)
++                        .SetBlockNewWebContents(true)
++                        .SetUserDataDir(base::FilePath("/tmp/browser"))
++                        .Build();
+     browser->SetDefaultBrowserContext(context);
+-    context->CreateWebContentsBuilder()
+-        .SetWindowSize(gfx::Size(view->width, view->height))
+-        .SetInitialURL(GURL(initial_url)).Build();
+-}
++    auto* tab = context->CreateWebContentsBuilder()
++                    .SetWindowSize(size_)
++                    .SetInitialURL(GURL(kStart))
++                    .Build();
++    if (!tab) {
++      // WillRunMainMessageLoop installs the quit closure after Start returns.
++      browser->BrowserMainThread()->PostTask(
++          FROM_HERE, base::BindOnce(&headless::HeadlessBrowserImpl::ShutdownWithExitCode,
++                                    browser_, 1));
++      return;
++    }
++    auto* page = headless::HeadlessWebContentsImpl::From(tab);
++    Observe(page->web_contents());
++    compositor_.Observe(browser_->PlatformGetCompositor(page));
++    Status();
++    Message("Opening the start page", "");
++    // Poll the Genode input buffer on the Chromium UI thread, once per
++    // nominal Viz interval. Compositor events mark the viewport dirty.
++    timer_.Start(FROM_HERE, viz::BeginFrameArgs::DefaultInterval(),
++                 this, &Browser::Pump);
++    std::fprintf(stderr, "web_browser started %dx%d single process, temporary profile\n",
++                 size_.width(), size_.height());
++  }
++
++ private:
++  void Status() {
++    auto& history = web_contents()->GetController();
++    toolbar_.State(web_contents()->GetLastCommittedURL(), history.CanGoBack(),
++                   history.CanGoForward(), progress_, error_);
++  }
++
++  void Message(const char* title, const char* detail) {
++    SkBitmap image;
++    image.allocN32Pixels(size_.width(), size_.height());
++    SkCanvas canvas(image);
++    canvas.clear(0xfffafbfa);
++    SkPaint ink;
++    ink.setColor(0xff142b39);
++    const auto face = skia::DefaultTypeface();
++    const int y = size_.height() / 2;
++    canvas.drawString(title, 54, y, SkFont(face, 24), ink);
++    ink.setColor(0xff536675);
++    canvas.drawString(detail, 54, y + 30, SkFont(face, 15), ink);
++    Present(image);
++  }
++
++  bool Present(const SkBitmap& image) {
++    if (image.drawsNothing() || image.width() != size_.width() ||
++        image.height() != size_.height())
++      return false;
++    SkBitmap converted;
++    if (image.colorType() != kN32_SkColorType) {
++      if (!converted.tryAllocN32Pixels(image.width(), image.height()) ||
++          !image.readPixels(converted.pixmap()))
++        return false;
++    }
++    const auto& pixels = converted.drawsNothing() ? image : converted;
++    view_.present(view_.context, pixels.getPixels(), pixels.width(), pixels.height(),
++                  pixels.rowBytes(), Toolbar::kHeight);
++    return true;
++  }
++
++  void OnCompositingEnded(ui::Compositor*) override { dirty_ = true; }
++
++  void OnCompositingShuttingDown(ui::Compositor*) override {
++    compositor_.Reset();
++  }
++
++  void DidStartLoading() override {
++    progress_ = 0;
++    Status();
++  }
++
++  void LoadProgressChanged(double progress) override {
++    progress_ = progress;
++    Status();
++  }
++
++  void DidFinishNavigation(content::NavigationHandle* handle) override {
++    if (!handle->IsInPrimaryMainFrame())
++      return;
++    const auto error = handle->GetNetErrorCode();
++    if (!handle->HasCommitted() && (error == net::OK || error == net::ERR_ABORTED))
++      return;
++    ++generation_;
++    first_frame_ = true;
++    page_keys_.clear();
++    pressed_ = false;
++    error_.clear();
++    if (handle->IsErrorPage() || error != net::OK) {
++      error_ = net::IsCertificateError(error) ? "Certificate error" : "Load failed";
++      Message(error_.c_str(), net::ErrorToString(error).c_str());
++    } else if (!handle->IsSameDocument()) {
++      Message("Loading", "");
++    }
++    std::fprintf(stderr, "web_browser navigation origin=%s committed=%d net=%d\n",
++                 url::Origin::Create(handle->GetURL()).Serialize().c_str(),
++                 handle->HasCommitted(), error);
++    dirty_ = true;
++    Status();
++  }
++
++  void DidStopLoading() override {
++    progress_ = 1.0;
++    dirty_ = true;
++    Status();
++  }
++
++  void PrimaryMainFrameRenderProcessGone(base::TerminationStatus) override {
++    error_ = "Renderer stopped";
++    Message(error_.c_str(), "Press Ctrl+R to reload.");
++    Status();
++  }
++
++  void WebContentsDestroyed() override {
++    timer_.Stop();
++    compositor_.Reset();
++    weak_.InvalidateWeakPtrs();
++    // A page can close this single tab. Never destroy its browser context
++    // from inside a WebContents destruction notification.
++    if (browser_)
++      browser_->BrowserMainThread()->PostTask(
++          FROM_HERE, base::BindOnce(&headless::HeadlessBrowserImpl::Shutdown, browser_));
++  }
++
++  void Pump() {
++    view_.drain_input(view_.context, this, [](void* receiver, Browser_event event) {
++      static_cast<Browser*>(receiver)->Input(event);
++    });
++    if (quit_) {
++      timer_.Stop();
++      if (browser_)
++        browser_->Shutdown();
++      return;
++    }
++    if (!dirty_ || copying_ || !web_contents() || !error_.empty())
++      return;
++    auto* widget = web_contents()->GetRenderWidgetHostView();
++    if (!widget || !widget->IsSurfaceAvailableForCopy())
++      return;
++    dirty_ = false;
++    copying_ = true;
++    // The callback may run on a different sequence. Return to the UI thread
++    // before touching the GUI session and discard pre-navigation snapshots.
++    widget->CopyFromSurface(
++        gfx::Rect(), size_, base::BindPostTask(
++            browser_->BrowserMainThread(),
++            base::BindOnce(&Browser::Frame, weak_.GetWeakPtr(), generation_)));
++  }
++
++  void Frame(uint64_t generation, const SkBitmap& image) {
++    copying_ = false;
++    if (generation != generation_ || !error_.empty())
++      return;
++    if (image.drawsNothing()) {
++      dirty_ = true;
++      return;
++    }
++    if (!Present(image)) {
++      error_ = "Surface error";
++      Message(error_.c_str(), "Chromium returned an incompatible frame.");
++      Status();
++    } else if (first_frame_) {
++      first_frame_ = false;
++      std::fprintf(stderr, "web_browser content frame %dx%d generation=%llu\n",
++                   image.width(), image.height(),
++                   static_cast<unsigned long long>(generation_));
++    }
++  }
++
++  void Navigate(Action action) {
++    auto& history = web_contents()->GetController();
++    switch (action) {
++      case Action::Back:
++        if (history.CanGoBack())
++          history.GoBack();
++        break;
++      case Action::Forward:
++        if (history.CanGoForward())
++          history.GoForward();
++        break;
++      case Action::Reload:
++        history.Reload(content::ReloadType::NORMAL, true);
++        break;
++      case Action::Home:
++      case Action::Navigate: {
++        GURL destination = action == Action::Home ? GURL(kStart) : toolbar_.Destination();
++        if (destination.is_valid()) {
++          toolbar_.Blur();
++          headless::HeadlessWebContentsImpl::From(browser_.get(), web_contents())
++              ->OpenURL(destination);
++        }
++        break;
++      }
++      case Action::Quit:
++        quit_ = true;
++        break;
++      case Action::None:
++        break;
++    }
++  }
++
++  void FocusPage(bool focus) {
++    if (focus)
++      web_contents()->Focus();
++    else if (auto* view = web_contents()->GetRenderWidgetHostView())
++      view->GetRenderWidgetHost()->Blur();
++  }
++
++  void Key(const Browser_event& e) {
++    // This BSD port disables EvdevCodeToDomCode, but its native table uses
++    // XKB codes. XKB reserves 0..7 before the Linux/Genode keycode range.
++    const int native = e.key + 8;
++    const auto code = ui::KeycodeConverter::NativeKeycodeToDomCode(native);
++    const bool down = e.type == Browser_event::Key_down;
++    ui::DomKey key;
++    ui::KeyboardCode vkey = ui::VKEY_UNKNOWN;
++    const bool known = ui::DomCodeToUsLayoutDomKey(code, flags_, &key, &vkey);
++    if (e.character >= 0x20 && e.character != 0x7f &&
++        base::IsValidCodepoint(e.character))
++      key = ui::DomKey::FromCharacter(e.character);
++    else if (!known)
++      return;
++    const int modifier = ui::ModifierDomKeyToEventFlag(key);
++    flags_ = down ? flags_ | modifier : flags_ & ~modifier;
++    // An address-bar Enter or browser shortcut can move focus before key-up.
++    // Send releases only for keys actually delivered to this page.
++    if (!down && !page_keys_.erase(e.key))
++      return;
++    const auto character = key.IsCharacter() ? key.ToCharacter() : 0;
++    const bool was_editing = toolbar_.editing();
++    Action action = down ? toolbar_.Key(vkey, character, flags_) : Action::None;
++    if (action != Action::None)
++      Navigate(action);
++    if (toolbar_.editing() != was_editing)
++      FocusPage(!toolbar_.editing());
++    if (action != Action::None || was_editing || toolbar_.editing() || !error_.empty())
++      return;
++    auto* widget = web_contents()->GetRenderWidgetHostView();
++    if (!widget)
++      return;
++    content::NativeWebKeyboardEvent event(
++        down ? Type::kRawKeyDown : Type::kKeyUp,
++        ui::EventFlagsToWebEventModifiers(flags_), base::TimeTicks::Now());
++    event.windows_key_code = vkey;
++    event.native_key_code = native;
++    event.dom_key = key;
++    event.dom_code = static_cast<int>(code);
++    const bool text = down && (character >= 0x20 || key == ui::DomKey::ENTER) &&
++                      key != ui::DomKey::DEL &&
++                      !(flags_ & (ui::EF_CONTROL_DOWN | ui::EF_ALT_DOWN | ui::EF_COMMAND_DOWN));
++    if (text) {
++      std::u16string utf16;
++      base::WriteUnicodeCharacter(character, &utf16);
++      static_assert(blink::WebKeyboardEvent::kTextLengthCap >= 2);
++      std::copy(utf16.begin(), utf16.end(), event.text);
++      std::copy(utf16.begin(), utf16.end(), event.unmodified_text);
++    }
++    auto* host = widget->GetRenderWidgetHost();
++    if (down)
++      page_keys_.insert(e.key);
++    host->ForwardKeyboardEvent(event);
++    if (text) {
++      event.SetType(Type::kChar);
++      host->ForwardKeyboardEvent(event);
++    }
++  }
++
++  void Input(const Browser_event& e) {
++    if (quit_ || !web_contents())
++      return;
++    if (e.type == Browser_event::Quit) {
++      quit_ = true;
++      return;
++    }
++    if (e.type == Browser_event::Blur || e.type == Browser_event::Focus) {
++      flags_ = 0;
++      page_keys_.clear();
++      pressed_ = false;
++      toolbar_.Blur();
++      FocusPage(e.type == Browser_event::Focus);
++      return;
++    }
++    if (e.type == Browser_event::Key_down || e.type == Browser_event::Key_up) {
++      Key(e);
++      return;
++    }
++    if (e.y < Toolbar::kHeight && !pressed_) {
++      if (e.type == Browser_event::Down) {
++        Navigate(toolbar_.Click(e.x));
++        FocusPage(!toolbar_.editing());
++      }
++      return;
++    }
++    if (e.type == Browser_event::Down) {
++      toolbar_.Blur();
++      FocusPage(true);
++    }
++    auto* widget = web_contents()->GetRenderWidgetHostView();
++    if (!widget || !error_.empty())
++      return;
++    auto* host = widget->GetRenderWidgetHost();
++    const gfx::PointF position(e.x, e.y - Toolbar::kHeight);
++    const auto now = base::TimeTicks::Now();
++    const int modifiers = ui::EventFlagsToWebEventModifiers(flags_);
++    if (e.type == Browser_event::Wheel) {
++      blink::WebMouseWheelEvent event(Type::kMouseWheel, modifiers, now);
++      event.SetPositionInWidget(position);
++      event.SetPositionInScreen(position);
++      event.wheel_ticks_x = e.dx;
++      event.wheel_ticks_y = e.dy;
++      event.delta_x = event.wheel_ticks_x * ui::MouseWheelEvent::kWheelDelta;
++      event.delta_y = event.wheel_ticks_y * ui::MouseWheelEvent::kWheelDelta;
++      event.event_action = blink::WebMouseWheelEvent::GetPlatformSpecificDefaultEventAction(event);
++      host->ForwardWheelEvent(event);
++      return;
++    }
++    using Button = blink::WebMouseEvent::Button;
++    bool move = e.type == Browser_event::Move;
++    if (e.type == Browser_event::Up && !pressed_)
++      return;
++    if (!move)
++      pressed_ = e.type == Browser_event::Down;
++    blink::WebMouseEvent event(
++        move ? Type::kMouseMove : pressed_ ? Type::kMouseDown : Type::kMouseUp,
++        position, position, move && !pressed_ ? Button::kNoButton : Button::kLeft,
++        move ? 0 : 1, modifiers | (pressed_ ? blink::WebInputEvent::kLeftButtonDown : 0), now);
++    host->ForwardMouseEvent(event);
++  }
++
++  const Browser_view& view_;
++  const gfx::Size size_;
++  Toolbar toolbar_;
++  base::WeakPtr<headless::HeadlessBrowserImpl> browser_;
++  base::ScopedObservation<ui::Compositor, ui::CompositorObserver> compositor_{this};
++  base::RepeatingTimer timer_;
++  bool dirty_ = true, copying_ = false, quit_ = false, pressed_ = false;
++  bool first_frame_ = true;
++  base::flat_set<unsigned> page_keys_;
++  uint64_t generation_ = 0;
++  int flags_ = 0;
++  double progress_ = 0;
++  std::string error_;
++  base::WeakPtrFactory<Browser> weak_{this};
++};
+ 
+ }  // namespace
++}  // namespace genode_browser
+ 
+-extern "C" int browser_main(const Browser_view *view, const char *initial_url)
+-{
+-    const char *argv[] = {"web_browser", "--single-process", "--no-sandbox",
+-        "--use-gl=disabled", "--disable-gpu", "--disable-gpu-compositing",
+-        "--no-system-proxy-config-service", "--lang=en-US"};
+-    const int argc = sizeof(argv) / sizeof(argv[0]);
+-    base::CommandLine::Init(argc, argv);
+-    base::PathService::Override(base::DIR_ASSETS, base::FilePath("/assets"));
+-    base::PathService::Override(base::DIR_EXE, base::FilePath("/assets"));
+-    auto browser = std::make_unique<headless::HeadlessBrowserImpl>(
+-        base::BindOnce(&Open, view, initial_url));
+-    headless::HeadlessContentMainDelegate delegate(std::move(browser));
+-    content::ContentMainParams params(&delegate);
+-    params.argc = argc;
+-    params.argv = argv;
+-    return content::ContentMain(std::move(params));
++extern "C" int browser_main(const Browser_view* view) {
++  const std::string size = "--window-size=" + std::to_string(view->width) + "," +
++                           std::to_string(view->height - genode_browser::Toolbar::kHeight);
++  const char* argv[] = {"web_browser", "--single-process", "--no-sandbox",
++                        "--use-gl=disabled", "--disable-gpu", "--disable-gpu-compositing",
++                        "--no-system-proxy-config-service", "--lang=en-US", size.c_str()};
++  constexpr int argc = std::size(argv);
++  base::CommandLine::Init(argc, argv);
++  const base::FilePath assets("/assets");
++  if (!base::PathService::Override(base::DIR_ASSETS, assets) ||
++      !base::PathService::Override(base::DIR_EXE, assets))
++    return 1;
++  genode_browser::Browser host(*view);
++  auto browser = std::make_unique<headless::HeadlessBrowserImpl>(
++      base::BindOnce(&genode_browser::Browser::Start, base::Unretained(&host)));
++  headless::HeadlessContentMainDelegate delegate(std::move(browser));
++  content::ContentMainParams params(&delegate);
++  params.argc = argc;
++  params.argv = argv;
++  return content::ContentMain(std::move(params));
+ }
+diff --git a/repos/gems/experiments/web_browser/gn/browser_api.h b/repos/gems/experiments/web_browser/gn/browser_api.h
+index 05cc7ea23a009f31f6fe7447bb25a12b6c7f2f8c..f728f6acf2db8ecd6a79fc8402ea64bdfa3471ab 100644
+--- a/repos/gems/experiments/web_browser/gn/browser_api.h
++++ b/repos/gems/experiments/web_browser/gn/browser_api.h
+@@ -19,10 +19,10 @@ struct Browser_event {
+ struct Browser_view {
+     void *context;
+     unsigned width, height;
+-    bool (*poll)(void *, Browser_event *);
++    void (*drain_input)(void *, void *receiver, void (*receive)(void *, Browser_event));
+     void (*present)(void *, const void *, unsigned width, unsigned height,
+                     size_t stride, unsigned top);
+ };
+ 
+-extern "C" int browser_main(const Browser_view *, const char *initial_url);
++extern "C" int browser_main(const Browser_view *);
+ #endif
+diff --git a/repos/gems/experiments/web_browser/gn/toolbar.cc b/repos/gems/experiments/web_browser/gn/toolbar.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..1c2a27f12f200b5e56f850ba6f075234bd25be36
+--- /dev/null
++++ b/repos/gems/experiments/web_browser/gn/toolbar.cc
+@@ -0,0 +1,273 @@
++#include "genode_browser/toolbar.h"
++
++#include <algorithm>
++
++#include "base/strings/escape.h"
++#include "base/strings/string_util.h"
++#include "base/strings/utf_string_conversion_utils.h"
++#include "base/strings/utf_string_conversions.h"
++#include "components/url_formatter/url_fixer.h"
++#include "skia/ext/font_utils.h"
++#include "third_party/skia/include/core/SkCanvas.h"
++#include "third_party/skia/include/core/SkFont.h"
++#include "third_party/skia/include/core/SkPaint.h"
++#include "third_party/skia/include/core/SkTypeface.h"
++#include "ui/events/event_constants.h"
++#include "url/url_constants.h"
++
++namespace genode_browser {
++namespace {
++constexpr int kMargin = 8;
++constexpr int kButton = 40;
++constexpr int kAddressLeft = kMargin + 4 * kButton;
++constexpr SkColor kInk = 0xff142b39;
++constexpr SkColor kMuted = 0xff536675;
++constexpr SkColor kAccent = 0xff00695d;
++constexpr SkColor kError = 0xffab3827;
++}  // namespace
++
++Toolbar::Toolbar(const Browser_view& view) : view_(view) {
++  pixels_.allocN32Pixels(view.width, kHeight);
++}
++
++int Toolbar::AddressEnd() const {
++  // Keep room for both lines of the diagnostic label at the packaged font size.
++  return view_.width - 158;
++}
++
++void Toolbar::State(const GURL& committed, bool can_back, bool can_forward,
++                    double progress, const std::string& error) {
++  can_back_ = can_back;
++  can_forward_ = can_forward;
++  progress_ = progress;
++  error_ = error;
++  // Never display URL credentials. Leave the canonical ASCII host (including
++  // punycode) and scheme at the start, independent of a document's title.
++  GURL::Replacements clean;
++  clean.ClearUsername();
++  clean.ClearPassword();
++  address_ = !committed.is_valid() || committed == GURL(kStart) || committed.IsAboutBlank()
++                 ? L""
++                 : base::UTF8ToWide(committed.ReplaceComponents(clean).spec());
++  Paint();
++}
++
++void Toolbar::SelectAddress() {
++  invalid_ = false;
++  editing_ = true;
++  edit_ = address_;
++  anchor_ = 0;
++  cursor_ = edit_.size();
++  Paint();
++}
++
++void Toolbar::Blur() {
++  if (!editing_)
++    return;
++  editing_ = false;
++  invalid_ = false;
++  Paint();
++}
++
++Toolbar::Action Toolbar::Click(int x) {
++  if (x >= kAddressLeft && x < AddressEnd()) {
++    SelectAddress();
++    return Action::None;
++  }
++  Blur();
++  if (x >= kMargin && x < kAddressLeft) {
++    constexpr Action controls[] = {
++        Action::Back, Action::Forward, Action::Reload, Action::Home};
++    return controls[(x - kMargin) / kButton];
++  }
++  return Action::None;
++}
++
++Toolbar::Action Toolbar::Key(ui::KeyboardCode key, uint32_t character, int flags) {
++  const bool ctrl = flags & ui::EF_CONTROL_DOWN;
++  const bool shift = flags & ui::EF_SHIFT_DOWN;
++  if (ctrl && key == ui::VKEY_Q)
++    return Action::Quit;
++  if (ctrl && key == ui::VKEY_L) {
++    SelectAddress();
++    return Action::None;
++  }
++  if ((ctrl && key == ui::VKEY_R) || key == ui::VKEY_F5)
++    return Action::Reload;
++  if (flags & ui::EF_ALT_DOWN) {
++    if (key == ui::VKEY_LEFT)
++      return Action::Back;
++    if (key == ui::VKEY_RIGHT)
++      return Action::Forward;
++    if (key == ui::VKEY_HOME)
++      return Action::Home;
++  }
++  if (!editing_)
++    return Action::None;
++  if (key == ui::VKEY_RETURN)
++    return Action::Navigate;
++  if (key == ui::VKEY_ESCAPE || key == ui::VKEY_TAB) {
++    Blur();
++    return Action::None;
++  }
++
++  const size_t start = std::min(cursor_, anchor_);
++  const size_t end = std::max(cursor_, anchor_);
++  if (ctrl && key == ui::VKEY_A) {
++    anchor_ = 0;
++    cursor_ = edit_.size();
++  } else if (key == ui::VKEY_HOME || key == ui::VKEY_END ||
++             key == ui::VKEY_LEFT || key == ui::VKEY_RIGHT) {
++    if (key == ui::VKEY_HOME)
++      cursor_ = 0;
++    if (key == ui::VKEY_END)
++      cursor_ = edit_.size();
++    if (key == ui::VKEY_LEFT)
++      cursor_ = !shift && start != end ? start : cursor_ - (cursor_ > 0);
++    if (key == ui::VKEY_RIGHT)
++      cursor_ = !shift && start != end ? end : std::min(cursor_ + 1, edit_.size());
++    if (!shift)
++      anchor_ = cursor_;
++  } else {
++    const bool backspace = key == ui::VKEY_BACK;
++    const bool del = key == ui::VKEY_DELETE;
++    const bool insert = !ctrl && character >= 0x20 && character != 0x7f &&
++                        base::IsValidCodepoint(character);
++    if (!insert && !backspace && !del)
++      return Action::None;
++    invalid_ = false;
++    if (start != end)
++      edit_.erase(start, end - start);
++    cursor_ = start;
++    if (insert && edit_.size() < url::kMaxURLChars)
++      edit_.insert(cursor_++, 1, static_cast<wchar_t>(character));
++    if (start == end && backspace && cursor_)
++      edit_.erase(--cursor_, 1);
++    if (start == end && del && cursor_ < edit_.size())
++      edit_.erase(cursor_, 1);
++    anchor_ = cursor_;
++  }
++  Paint();
++  return Action::None;
++}
++
++GURL Toolbar::Destination() {
++  std::string text;
++  base::TrimWhitespaceASCII(base::WideToUTF8(edit_), base::TRIM_ALL, &text);
++  if (text.empty())
++    return GURL(kStart);
++  // Chromium distinguishes bare host:port input from an explicit scheme.
++  // Only run this fixup on user-typed text, never on a page-provided URL.
++  url::Parsed parts;
++  url_formatter::SegmentURL(text, &parts);
++  GURL url;
++  if (parts.scheme.is_valid() || text.find("://") != std::string::npos) {
++    url = GURL(text);
++  } else {
++    const bool search = text.find_first_of(" \t") != std::string::npos ||
++                        (text.find('.') == std::string::npos && !parts.port.is_valid());
++    url = GURL(search ? "https://en.wikipedia.org/w/index.php?search=" +
++                            base::EscapeQueryParamValue(text, true)
++                      : "https://" + text);
++  }
++  if (url.is_valid() && url.SchemeIsHTTPOrHTTPS() &&
++      !url.has_username() && !url.has_password()) {
++    return url;
++  }
++  invalid_ = true;
++  Paint();
++  return GURL();
++}
++
++void Toolbar::Paint() {
++  SkCanvas c(pixels_);
++  c.clear(0xffedf2f3);
++  SkPaint p;
++  p.setAntiAlias(true);
++  p.setStrokeWidth(2);
++  p.setStrokeCap(SkPaint::kRound_Cap);
++  auto line = [&](float x, float y, float x2, float y2) {
++    c.drawLine(x, y, x2, y2, p);
++  };
++  auto center = [](int i) { return kMargin + kButton * i + kButton / 2; };
++  auto arrow = [&](int x, int sign, bool enabled) {
++    p.setColor(enabled ? kInk : 0xffa9b7c0);
++    line(x - 8, 30, x + 8, 30);
++    line(x, 22, x + sign * 8, 30);
++    line(x, 38, x + sign * 8, 30);
++  };
++  arrow(center(0), -1, can_back_);
++  arrow(center(1), 1, can_forward_);
++  const int reload = center(2), home = center(3);
++  p.setColor(kInk);
++  p.setStyle(SkPaint::kStroke_Style);
++  c.drawArc(SkRect::MakeXYWH(reload - 8, 22, 16, 16), 5, 310, false, p);
++  line(reload + 7, 18, reload + 7, 25);
++  line(reload, 25, reload + 7, 25);
++  line(home - 10, 30, home, 21);
++  line(home, 21, home + 10, 30);
++  line(home - 7, 28, home - 7, 38);
++  line(home + 7, 28, home + 7, 38);
++  line(home - 7, 38, home + 7, 38);
++
++  const int right = AddressEnd();
++  const SkRect field = SkRect::MakeLTRB(kAddressLeft, 11, right, 49);
++  p.setStyle(SkPaint::kFill_Style);
++  p.setColor(SK_ColorWHITE);
++  c.drawRoundRect(field, 11, 11, p);
++  p.setStyle(SkPaint::kStroke_Style);
++  p.setColor(editing_ ? kAccent : 0xffd4dfe3);
++  p.setStrokeWidth(editing_ ? 2 : 1);
++  c.drawRoundRect(field, 11, 11, p);
++  p.setStyle(SkPaint::kFill_Style);
++
++  const auto face = skia::DefaultTypeface();
++  SkFont font(face, 14);
++  auto measure = [&](const std::string& s) {
++    return font.measureText(s.data(), s.size(), SkTextEncoding::kUTF8);
++  };
++  c.save();
++  const float left = kAddressLeft + 13;
++  const float limit = right - 13;
++  c.clipRect(SkRect::MakeLTRB(left - 1, 12, limit + 1, 48));
++  const auto& value = editing_ ? edit_ : address_;
++  const std::string label = base::WideToUTF8(value);
++  float offset = left;
++  if (editing_) {
++    float caret = measure(base::WideToUTF8(edit_.substr(0, cursor_)));
++    float anchor = measure(base::WideToUTF8(edit_.substr(0, anchor_)));
++    if (cursor_ == anchor_)
++      offset -= std::max(0.0f, caret - (limit - left));
++    if (cursor_ != anchor_) {
++      p.setColor(0xffb6e6d9);
++      c.drawRect(SkRect::MakeLTRB(offset + std::min(caret, anchor), 18,
++                                offset + std::max(caret, anchor), 42), p);
++    } else {
++      p.setColor(kAccent);
++      line(offset + caret, 21, offset + caret, 39);
++    }
++  }
++  p.setColor(label.empty() ? kMuted : kInk);
++  if (!editing_ && label.empty())
++    c.drawString("Enter a URL or search Wikipedia", left, 35, font, p);
++  else
++    c.drawString(label.c_str(), offset, 35, font, p);
++  c.restore();
++
++  font.setSize(12);
++  p.setColor(kInk);
++  c.drawString("Single process", right + 16, 26, font, p);
++  p.setColor(!invalid_ && error_.empty() ? kMuted : kError);
++  c.drawString(invalid_ ? "Check address" : error_.empty() ? "Temporary profile" : error_.c_str(),
++               right + 16, 42, font, p);
++  p.setColor(0xffc3d1d7);
++  c.drawRect(SkRect::MakeXYWH(0, kHeight - 1, view_.width, 1), p);
++  if (progress_ < 1.0) {
++    p.setColor(kAccent);
++    c.drawRect(SkRect::MakeXYWH(0, kHeight - 3, progress_ * view_.width, 3), p);
++  }
++  view_.present(view_.context, pixels_.getPixels(), pixels_.width(),
++                pixels_.height(), pixels_.rowBytes(), 0);
++}
++
++}  // namespace genode_browser
+diff --git a/repos/gems/experiments/web_browser/gn/toolbar.h b/repos/gems/experiments/web_browser/gn/toolbar.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..a223c048352e3a4fad44fe0675dc1737f5c7303d
+--- /dev/null
++++ b/repos/gems/experiments/web_browser/gn/toolbar.h
+@@ -0,0 +1,45 @@
++// Browser controls are drawn in the browser process, outside the page viewport.
++#ifndef GENODE_BROWSER_TOOLBAR_H_
++#define GENODE_BROWSER_TOOLBAR_H_
++
++#include <string>
++
++#include "genode_browser/browser_api.h"
++#include "third_party/skia/include/core/SkBitmap.h"
++#include "ui/events/keycodes/keyboard_codes.h"
++#include "url/gurl.h"
++
++namespace genode_browser {
++
++inline constexpr char kStart[] = "file:///assets/start.html";
++
++class Toolbar {
++ public:
++  enum class Action { None, Back, Forward, Reload, Home, Navigate, Quit };
++  // The 40-pixel pointer targets have 10 pixels of vertical margin.
++  static constexpr int kHeight = 60;
++
++  explicit Toolbar(const Browser_view& view);
++  void State(const GURL& committed, bool can_back, bool can_forward,
++             double progress, const std::string& error);
++  bool editing() const { return editing_; }
++  void Blur();
++  Action Click(int x);
++  Action Key(ui::KeyboardCode key, uint32_t character, int flags);
++  GURL Destination();
++
++ private:
++  void Paint();
++  void SelectAddress();
++  int AddressEnd() const;
++  const Browser_view& view_;
++  SkBitmap pixels_;
++  std::wstring address_, edit_;
++  std::string error_;
++  size_t cursor_ = 0, anchor_ = 0;
++  bool editing_ = false, invalid_ = false, can_back_ = false, can_forward_ = false;
++  double progress_ = 1.0;
++};
++
++}  // namespace genode_browser
++#endif
+diff --git a/repos/gems/experiments/web_browser/pkg/archives b/repos/gems/experiments/web_browser/pkg/archives
+new file mode 100644
+index 0000000000000000000000000000000000000000..da5d3a540c6af43c51f56702292ef569922dd602
+--- /dev/null
++++ b/repos/gems/experiments/web_browser/pkg/archives
+@@ -0,0 +1,12 @@
++lab/raw/web_browser/local
++lab/src/web_browser/local
++genodelabs/raw/ttf-bitstream-vera-minimal/2019-02-25
++cproc/src/expat/2026-10-27
++cproc/src/nss3/2026-10-27
++cproc/src/libc/2026-10-27-a
++cproc/src/stdcxx/2026-10-27
++cproc/src/vfs/2026-10-22
++cproc/src/vfs_jitterentropy/2026-10-22
++cproc/src/vfs_lwip/2026-10-22
++cproc/src/vfs_pipe/2026-10-27
++cproc/src/vfs_qtwebengine_shm/2026-10-22
+diff --git a/repos/gems/experiments/web_browser/pkg/runtime b/repos/gems/experiments/web_browser/pkg/runtime
+new file mode 100644
+index 0000000000000000000000000000000000000000..9b3681716b65b1124220b8e471a317fcaf9ec386
+--- /dev/null
++++ b/repos/gems/experiments/web_browser/pkg/runtime
+@@ -0,0 +1,31 @@
++runtime | ram: 2G | caps: 10000 | binary: web_browser | config: web_browser.config
+++ requires
++  + gui
++  + nic
++  + rtc
++  + rm
+++ content
++  + rom web_browser
++  + rom web_browser.config
++  + rom start.html
++  + rom start.js
++  + rom icudtl.dat
++  + rom headless_lib_data.pak
++  + rom headless_lib_strings.pak
++  + rom fonts.conf
++  + rom Vera.ttf
++  + rom VeraMono.ttf
++  + rom expat.lib.so
++  + rom freebl3.lib.so
++  + rom nss3.lib.so
++  + rom nssckbi.lib.so
++  + rom softokn3.lib.so
++  + rom libc.lib.so
++  + rom libm.lib.so
++  + rom stdcxx.lib.so
++  + rom vfs.lib.so
++  + rom vfs_jitterentropy.lib.so
++  + rom vfs_lwip.lib.so
++  + rom vfs_pipe.lib.so
++  + rom vfs_qtwebengine_shm.lib.so
++-
+diff --git a/repos/gems/experiments/web_browser/prepare.py b/repos/gems/experiments/web_browser/prepare.py
+index e2c215a65069883527fdb1674d8124ffc5af0574..d3945d58791a7a652ded42882a34ab001d158bf7 100644
+--- a/repos/gems/experiments/web_browser/prepare.py
++++ b/repos/gems/experiments/web_browser/prepare.py
+@@ -86,15 +86,21 @@ def browser_links(source: Path, work: Path) -> dict[Path, Path]:
+     extra = work / "sources"
+     private_directory(extra)
+     links = {Path("genode_browser"): HERE / "gn"}
++    created = set()
+     for package in SOURCES:
+         files = fetch(package, downloads)
+         for name, data in files.items():
+             path = Path(package) / name
+-            if (source / path).exists():
+-                continue
+             dest = extra / path
++            original = source / path
++            # A probe may start from a common tree which already links our
++            # own verified files. Preserve the same directory layout on rerun.
++            if original.exists() and not (dest.exists() and original.samefile(dest)):
++                continue
+             for parent in reversed(path.parents):
+-                private_directory(extra / parent)
++                if parent not in created:
++                    private_directory(extra / parent)
++                    created.add(parent)
+             if dest.is_symlink():
+                 raise ValueError(f"Unexpected source symlink {dest}")
+             if not dest.exists():
+diff --git a/repos/gems/experiments/web_browser/raw/start.html b/repos/gems/experiments/web_browser/raw/start.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..7120791cd1020a2f140002a31577838c34569768
+--- /dev/null
++++ b/repos/gems/experiments/web_browser/raw/start.html
+@@ -0,0 +1,155 @@
++<!doctype html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; form-action https://en.wikipedia.org; base-uri 'none'">
++<script defer src="start.js"></script>
++<meta name="referrer" content="no-referrer">
++<title>Web — Start</title>
++<style>
++  * { box-sizing: border-box }
++  body {
++    margin: 0; background: #f8faf7; color: #142b39;
++    font: 15px/1.5 'Bitstream Vera Sans', sans-serif;
++  }
++  main {
++    margin: auto; padding: 30px 54px 24px; max-width: 1060px;
++    min-height: 100vh; display: flex; flex-direction: column;
++  }
++  header, form, a, footer { display: flex; align-items: center }
++  header { gap: 10px; font-size: 17px; font-weight: bold; color: #00695d }
++  header span { margin-left: auto; font-size: 13px; font-weight: normal; color: #48606b }
++  kbd { border: 1px solid #cbd6d4; border-bottom-width: 2px; border-radius: 5px; padding: 3px 6px; font: 12px monospace }
++  .hero { display: flex; align-items: center; flex: 1; min-height: 250px; gap: 10px }
++  .hero div { flex: 1 }
++  .globe { width: 35%; max-height: 275px; overflow: visible }
++  h1 { font-size: clamp(32px, 4.8vw, 50px); line-height: 1.14; letter-spacing: -.035em; margin: 0 }
++  h1 span { color: #c65732 }
++  p { margin: 10px 0 24px; color: #48606b }
++  form {
++    padding: 6px; border-radius: 13px; background: white; border: 1px solid #b4c7c1;
++    box-shadow: 0 4px 0 #e9eeea; gap: 10px; max-width: 510px;
++  }
++  form:focus-within, :focus-visible { outline: 3px solid #2b8c7d; outline-offset: 3px }
++  input { flex: 1; min-width: 0; border: none; font: inherit; color: inherit; background: transparent }
++  input:focus-visible { outline: none }
++  input::placeholder { color: #617478 }
++  form svg { margin-left: 10px; color: #48606b }
++  button {
++    background: #00695d; color: white; font: 600 14px/1.3 'Bitstream Vera Sans', sans-serif;
++    border-radius: 8px; padding: 13px 20px; border: none; cursor: pointer;
++  }
++  button:hover { background: #004f46 }
++  h2 { font-size: 15px; margin: 0 0 12px }
++  nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px }
++  a {
++    color: inherit; text-decoration: none; font-size: 15px; font-weight: bold;
++    background: white; gap: 13px; padding: 16px; border-radius: 13px; border: 1px solid #d7e0dc;
++  }
++  a:hover { border-color: #00695d; color: #00695d }
++  a svg { color: #00695d; width: 40px; padding: 8px; border-radius: 12px; background: #d9efe8 }
++  a:nth-child(2) svg { background: #fde9d7; color: #9b4823 }
++  a:nth-child(3) svg { background: #e7e7fa; color: #4e439b }
++  small { display: block; color: #5a7074; font-size: 12px; font-weight: normal }
++  a::after {
++    content: ""; margin-left: auto; width: 8px; height: 8px;
++    border: solid #617478; border-width: 2px 2px 0 0;
++    background: linear-gradient(135deg, transparent 42%, #617478 42% 58%, transparent 58%);
++  }
++  .tools {
++    margin-top: 34px; padding-top: 14px; border-top: 1px solid #d7e0dc;
++    color: #48606b; font-size: 13px;
++  }
++  footer {
++    float: left; gap: 9px;
++  }
++  footer svg { color: #9b4823 }
++  summary { margin-left: auto; width: fit-content; cursor: pointer; color: #00695d }
++  .check { clear: both; padding: 18px 0 0 }
++  .check output { font-weight: bold; color: #142b39 }
++  .check input { width: 200px; padding: 10px; border: 1px solid #b4c7c1; border-radius: 8px; background: white }
++  .check input:focus-visible { outline: 3px solid #2b8c7d }
++</style>
++</head>
++<body>
++<main>
++  <header>
++    <svg aria-hidden="true" width="29" height="29" viewBox="0 0 32 32" fill="none">
++      <circle cx="16" cy="16" r="15" fill="#00695d"/>
++      <path d="m24 7-5 12-12 5 5-12Z" fill="#e4faf1"/>
++      <circle cx="15.5" cy="15.5" r="2.5" fill="#00695d"/>
++    </svg>
++    Sculpt Web
++    <span><kbd>Ctrl</kbd> + <kbd>L</kbd> &nbsp; Address bar</span>
++  </header>
++  <section class="hero">
++    <div>
++      <h1>Explore the web<span>.</span></h1>
++      <p>Search Wikipedia here or enter a URL above.</p>
++      <form action="https://en.wikipedia.org/w/index.php" method="get" role="search">
++        <svg aria-hidden="true" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
++          <circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/>
++        </svg>
++        <input name="search" type="search" aria-label="Search Wikipedia" placeholder="Search Wikipedia" required autocomplete="off">
++        <button>Search</button>
++      </form>
++    </div>
++    <svg class="globe" aria-hidden="true" viewBox="0 0 320 270" fill="none" stroke="#00695d" stroke-width="1.4">
++      <g transform="rotate(-21 160 135)">
++        <ellipse cx="160" cy="135" rx="159" ry="39" stroke-dasharray="4 5" stroke="#76a8a0"/>
++        <circle cx="160" cy="135" r="106" fill="#d4eee3"/>
++        <g opacity=".78">
++          <ellipse cx="160" cy="135" rx="38" ry="106"/>
++          <ellipse cx="160" cy="135" rx="74" ry="106"/>
++          <path d="M160 29v212M54 135h212M61 98q99 22 198 0M61 172q99 22 198 0M81 64q79 28 158 0M81 206q79 28 158 0"/>
++        </g>
++        <path d="M1 135a159 39 0 0 0 318 0" stroke-width="2.5"/>
++        <circle cx="89" cy="170" r="8" fill="#cf5831" stroke="#f8faf7" stroke-width="3"/>
++        <circle cx="295" cy="156" r="4" fill="#00695d"/>
++      </g>
++      <path d="M264 20v30m-15-15h30M29 179v14m-7-7h14" stroke="#ce5831" stroke-width="3"/>
++      <circle cx="55" cy="42" r="4" fill="#00695d"/><circle cx="266" cy="223" r="5"/>
++    </svg>
++  </section>
++  <h2>Quick links</h2>
++  <nav aria-label="Quick links">
++    <a href="https://en.wikipedia.org/wiki/Microkernel">
++      <svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" fill="none">
++        <path d="M12 6q-4-3-10-2v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15"/>
++      </svg>
++      <span>Microkernel<small>en.wikipedia.org</small></span>
++    </a>
++    <a href="https://www.amazon.com/">
++      <svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" fill="none">
++        <path d="M4 8h16l1 13H3ZM8 12V7a4 4 0 0 1 8 0v5"/>
++      </svg>
++      <span>Amazon<small>amazon.com</small></span>
++    </a>
++    <a href="https://genode.org/">
++      <svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" fill="none">
++        <path d="m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5"/>
++      </svg>
++      <span>Genode<small>genode.org</small></span>
++    </a>
++  </nav>
++  <div class="tools">
++    <footer>
++      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" fill="none">
++        <circle cx="10" cy="10" r="8"/><path d="M10 5v6m0 2v2"/>
++      </svg>
++      Public browsing only. Do not sign in or enter personal information.
++    </footer>
++    <details>
++      <summary>Local browser test</summary>
++      <div class="check">
++        <h2>JavaScript in this document</h2>
++        <p><code>typeof globalThis.genode</code> returned <output id="binding">no result</output>.</p>
++        <label>Type a test word &nbsp;<input id="word" autocomplete="off" spellcheck="false"></label>
++        &nbsp; <output id="length" for="word"></output>
++      </div>
++    </details>
++  </div>
++</main>
++</body>
++</html>
+diff --git a/repos/gems/experiments/web_browser/raw/start.js b/repos/gems/experiments/web_browser/raw/start.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..048650ce2dd18a3a9b93dda35e84ce3dbd9961f4
+--- /dev/null
++++ b/repos/gems/experiments/web_browser/raw/start.js
+@@ -0,0 +1,10 @@
++// This runs as ordinary page JavaScript. It receives no Genode API.
++document.querySelector("#binding").value = typeof globalThis.genode
++const word = document.querySelector("#word")
++const result = document.querySelector("#length")
++function countCharacters() {
++  const count = Array.from(word.value).length
++  result.value = count + (count === 1 ? " character" : " characters")
++}
++word.addEventListener("input", countCharacters)
++countCharacters()
+diff --git a/repos/gems/experiments/web_browser/raw/web_browser.config b/repos/gems/experiments/web_browser/raw/web_browser.config
+new file mode 100644
+index 0000000000000000000000000000000000000000..61ef8f1888a7f322f05c6fc6678ba3f13459fb61
+--- /dev/null
++++ b/repos/gems/experiments/web_browser/raw/web_browser.config
+@@ -0,0 +1,36 @@
++config
+++ vfs
++  + dir dev
++  | + dir     pipe    | + pipe
++  | + device  log     | + log
++  | + device  random  | + jitterentropy
++  | + device  urandom | + jitterentropy
++  | + device  rtc     | + rtc
++  + dir shm
++  | + qtwebengine_shm
++  + dir socket
++  | + lwip | dhcp: yes
++  + dir tmp
++  | + ram
++  + dir assets
++  | + rom icudtl.dat
++  | + rom headless_lib_data.pak
++  | + rom headless_lib_strings.pak
++  | + rom start.html | binary: no
++  | + rom start.js | binary: no
++  + dir fonts
++  | + rom Vera.ttf
++  | + rom VeraMono.ttf
++  + dir etc
++    + dir fonts
++      + rom fonts.conf | binary: no
+++ libc
++  |    stdout: /dev/log
++  |    stderr: /dev/log
++  |    pipe:   /dev/pipe
++  |    rtc:    /dev/rtc
++  |    rng:    /dev/urandom
++  |    socket: /socket
++  |    pid:    1
++  + mmap | align_log2: 21
++-
+diff --git a/repos/gems/experiments/web_browser/src/app/web_browser/main.cc b/repos/gems/experiments/web_browser/src/app/web_browser/main.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..7c7cfc229b6b451c3ac1edc0db46d092be689b20
+--- /dev/null
++++ b/repos/gems/experiments/web_browser/src/app/web_browser/main.cc
+@@ -0,0 +1,116 @@
++/*
++ * One GUI session, one RAM-backed Chromium profile, one web viewport.
++ * Genode stays on its own side of Chromium's -fno-exceptions build boundary.
++ */
++#include <base/attached_dataspace.h>
++#include <gui_session/connection.h>
++#include <libc/component.h>
++#include <util/string.h>
++
++#include "browser_api.h"
++
++namespace {
++
++using Pixel = Genode::uint32_t;
++
++// Leave a 32-pixel horizontal and 64-pixel vertical margin on either side
++// of the 1024x768 test desktop for the Sculpt decorations and system panel.
++constexpr unsigned WIDTH = 960, HEIGHT = 640;
++constexpr Gui::Area AREA { WIDTH, HEIGHT };
++
++struct Window
++{
++    Libc::Env &env;
++    Gui::Connection gui { env };
++    Gui::Top_level_view view { gui };
++
++    Genode::Dataspace_capability buffer()
++    {
++        gui.buffer({ .area = AREA, .alpha = false });
++        return gui.framebuffer.dataspace();
++    }
++
++    Genode::Attached_dataspace fb { env.rm(), buffer() };
++    bool closed = false;
++    int x = -1, y = -1;
++
++    void changed()
++    {
++        closed = gui.window().convert<bool>(
++            [] (Gui::Rect rect) { return !rect.valid(); },
++            [] (Gui::Undefined) { return false; });
++    }
++
++    Genode::Signal_handler<Window> info { env.ep(), *this, &Window::changed };
++
++    static void drain_input(void *context, void *receiver,
++                            void (*receive)(void *, Browser_event))
++    {
++        Window &win = *static_cast<Window *>(context);
++        if (win.closed) {
++            receive(receiver, { Browser_event::Quit, 0, 0, 0, 0, 0, 0 });
++            return;
++        }
++        using E = Browser_event;
++        win.gui.input.for_each_event([&] (Input::Event const &e) {
++            auto send = [&] (E::Type type, unsigned key = 0, unsigned cp = 0,
++                             int dx = 0, int dy = 0) {
++                receive(receiver, { type, win.x, win.y, dx, dy, key, cp });
++            };
++            if (e.focus_leave()) send(E::Blur);
++            if (e.focus_enter()) send(E::Focus);
++            e.handle_absolute_motion([&] (int x, int y) {
++                win.x = x;
++                win.y = y;
++                send(E::Move);
++            });
++            e.handle_wheel([&] (int dx, int dy) { send(E::Wheel, 0, 0, dx, dy); });
++            e.handle_press([&] (Input::Keycode key, Genode::Codepoint cp) {
++                if (key == Input::BTN_LEFT) send(E::Down);
++                else if (key < Input::BTN_MOUSE || key == Input::KEY_UNKNOWN)
++                    send(E::Key_down, key, cp.valid() ? cp.value : 0);
++            });
++            e.handle_release([&] (Input::Keycode key) {
++                if (key == Input::BTN_LEFT) send(E::Up);
++                else if (key < Input::BTN_MOUSE) send(E::Key_up, key);
++            });
++        });
++    }
++
++    static void present(void *context, void const *pixels, unsigned width,
++                        unsigned height, size_t stride, unsigned top)
++    {
++        Window &win = *static_cast<Window *>(context);
++        constexpr size_t row = WIDTH * sizeof(Pixel);
++        if (win.closed || !pixels || width != WIDTH || top > HEIGHT ||
++            !height || height > HEIGHT - top || stride < row ||
++            stride > SIZE_MAX / height || win.fb.size() < row * HEIGHT)
++            return;
++        auto *src = static_cast<unsigned char const *>(pixels);
++        auto *dst = win.fb.local_addr<unsigned char>() + top * row;
++        for (unsigned i = 0; i < height; ++i)
++            Genode::memcpy(dst + i * row, src + i * stride, row);
++        win.gui.framebuffer.refresh({ { 0, int(top) }, { width, height } });
++    }
++
++    int run()
++    {
++        gui.enqueue<Gui::Session::Command::Title>(view.id(), Gui::Title("Web"));
++        view.geometry({ { 0, 0 }, AREA });
++        gui.info_sigh(info);
++        Browser_view const callbacks { this, WIDTH, HEIGHT, drain_input, present };
++        return browser_main(&callbacks);
++    }
++};
++
++} // namespace
++
++void Libc::Component::construct(Libc::Env &env)
++{
++    Libc::with_libc([&] {
++        static Window window { env };
++        int const result = window.run();
++        Genode::log("web_browser stopped, result=", result);
++        env.parent().exit(result);
++    });
++}
+diff --git a/repos/gems/experiments/web_browser/src/app/web_browser/target.mk b/repos/gems/experiments/web_browser/src/app/web_browser/target.mk
+new file mode 100644
+index 0000000000000000000000000000000000000000..0d5343ed78f75de8e9a2f582f889a6da23ed21cb
+--- /dev/null
++++ b/repos/gems/experiments/web_browser/src/app/web_browser/target.mk
+@@ -0,0 +1,11 @@
++TARGET = web_browser
++REQUIRES = x86_64
++LIBS = base libc libm stdcxx nss3 expat
++SRC_CC = main.cc
++INC_DIR += $(REP_DIR)/gn
++
++# Chromium and Headless share the GN target toolchain, including V8's ABI.
++# libbrowser.a is thin and must be linked in its original output directory.
++BROWSER_ARCHIVE := $(BROWSER_OUT)/obj/genode_browser/libbrowser.a
++EXT_OBJECTS += -Wl,--no-whole-archive $(BROWSER_ARCHIVE)
++$(TARGET): $(BROWSER_ARCHIVE)
+diff --git a/repos/gems/experiments/web_browser/used_apis b/repos/gems/experiments/web_browser/used_apis
+new file mode 100644
+index 0000000000000000000000000000000000000000..adc476fbe99b7c420bf17ad3373fb9d5c3a39714
+--- /dev/null
++++ b/repos/gems/experiments/web_browser/used_apis
+@@ -0,0 +1,12 @@
++base/2026-10-22
++os/2026-10-22
++so/2020-05-17
++stdcxx/2026-09-28
++libc/2026-10-27
++gui_session/2026-09-28
++input_session/2026-04-16
++framebuffer_session/2025-08-26
++timer_session/2026-08-24
++report_session/2024-08-28
++nss3/2025-05-26
++expat/2026-10-13

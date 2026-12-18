@@ -1,0 +1,34 @@
+qtwebengine_genode_amount_of_physical_memory.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+Fix the following error:
+
+[...:ERROR:sys_info_freebsd.cc(38)] Check failed: false.
+---
+ .../chromium/base/system/sys_info_freebsd.cc       |    5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/src/3rdparty/chromium/base/system/sys_info_freebsd.cc b/src/3rdparty/chromium/base/system/sys_info_freebsd.cc
+index 95461eb089..2620beeb7c 100644
+--- a/src/3rdparty/chromium/base/system/sys_info_freebsd.cc
++++ b/src/3rdparty/chromium/base/system/sys_info_freebsd.cc
+@@ -26,6 +26,10 @@ int SysInfo::NumberOfProcessors() {
+ }
+ 
+ uint64_t SysInfo::AmountOfPhysicalMemoryImpl() {
++#ifdef __GENODE__
++  /* The JetStream 2 benchmark needed more than 512M */
++  return 600 * 1024 * 1024;
++#else
+   int pages, page_size, r = 0;
+   size_t size = sizeof(pages);
+ 
+@@ -40,6 +44,7 @@ uint64_t SysInfo::AmountOfPhysicalMemoryImpl() {
+   }
+ 
+   return static_cast<uint64_t>(pages) * page_size;
++#endif
+ }
+ 
+ uint64_t SysInfo::AmountOfAvailablePhysicalMemoryImpl() {

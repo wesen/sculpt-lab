@@ -1,0 +1,728 @@
+diff --git a/repos/gems/experiments/js_services/build b/repos/gems/experiments/js_services/build
+new file mode 100755
+index 0000000000000000000000000000000000000000..b5f0506fd5fe8fdcf65f2e45d43fd8a8a11e1237
+--- /dev/null
++++ b/repos/gems/experiments/js_services/build
+@@ -0,0 +1,52 @@
++#!/bin/bash
++# Reuse the standalone V8 archive produced by native_html/build-v8.py.
++set -euo pipefail
++cd "$(dirname "$0")/../../../.."
++src=$PWD/repos/gems/experiments/js_services
++depot=${1:-$PWD/depot}
++test -s build/native-v8/out/obj/v8/libv8_monolith.a
++test -s build/native-v8/out/icudtl.dat
++mkdir -p "$depot/lab/src/js_service"
++if [[ ! -e $depot/lab/api ]]; then ln -s "$depot/cproc/api" "$depot/lab/api"; fi
++if [[ ! -e $depot/lab/src/js_service/local ]]; then
++    ln -s "$src" "$depot/lab/src/js_service/local"
++fi
++out=$depot/lab/bin/x86_64/js_service/local
++cross=$PWD/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-
++if [[ -f $out.build/Makefile && $out.build/etc/build.conf -nt $src/used_apis ]]; then
++    make -j2 -C "$out.build" SERVICE_ROOT="$PWD" CROSS_DEV_PREFIX="$cross"
++    mkdir -p "$out"
++    cp -L "$out.build/bin/js_service" "$out/"
++else
++    make -j2 -f tool/depot/mk/build_bin_archive js_service/local \
++        USER=lab SPEC=x86_64 DEPOT_DIR="$depot" KEEP_BUILD_DIR=1 \
++        SERVICE_ROOT="$PWD" CROSS_DEV_PREFIX="$cross"
++fi
++readelf -d "$out/js_service" | grep NEEDED
++mkdir -p "$depot/lab/raw/js_service/local"
++cp build/native-v8/out/icudtl.dat "$depot/lab/raw/js_service/local/"
++install_role() {
++    local role=$1 raw=$depot/lab/raw/js_$1/local pkg=$depot/lab/pkg/js_$1/local
++    shift
++    mkdir -p "$raw" "$pkg"
++    cp "$src/pkg/archives" "$pkg/"
++    echo "lab/raw/js_$role/local" >>"$pkg/archives"
++    {
++        head -n 2 "$src/pkg/runtime"
++        for channel in "$@"; do echo "  + $channel"; done
++        tail -n +3 "$src/pkg/runtime"
++    } >"$pkg/runtime"
++    if [[ $role == store ]]; then
++        sed '/^+ vfs$/a\  + dir data | + fs | label: recall -> / | writeable: yes' \
++            "$src/raw/service.config" >"$raw/service.config"
++    else
++        cp "$src/raw/service.config" "$raw/"
++    fi
++    printf %s "$role" >"$raw/role"
++    cp "$src/raw/$role.js" "$raw/service.js"
++}
++install_role store 'file_system | label: recall | writeable: yes' 'rom request' 'report state'
++install_role notices 'rom state' 'report notice'
++install_role monitor 'rom runtime_state' 'report metrics'
++install_role console 'rom state' 'rom evaluate' 'report result'
++install_role probe 'rom state' 'rom notice' 'rom metrics' 'rom result' 'report request' 'report evaluate'
+diff --git a/repos/gems/experiments/js_services/pkg/archives b/repos/gems/experiments/js_services/pkg/archives
+new file mode 100644
+index 0000000000000000000000000000000000000000..f9ea3e5e6e1ac60835943f6eb643e98489d5eebd
+--- /dev/null
++++ b/repos/gems/experiments/js_services/pkg/archives
+@@ -0,0 +1,8 @@
++lab/raw/js_service/local
++lab/src/js_service/local
++cproc/src/libc/2026-10-27-a
++cproc/src/stdcxx/2026-10-27
++cproc/src/vfs/2026-10-22
++cproc/src/vfs_jitterentropy/2026-10-22
++cproc/src/vfs_pipe/2026-10-27
++cproc/src/vfs_xoroshiro/2026-10-22
+diff --git a/repos/gems/experiments/js_services/pkg/runtime b/repos/gems/experiments/js_services/pkg/runtime
+new file mode 100644
+index 0000000000000000000000000000000000000000..14e1f3518634104dbaa98a4195361cdfb4c2e8d6
+--- /dev/null
++++ b/repos/gems/experiments/js_services/pkg/runtime
+@@ -0,0 +1,18 @@
++runtime | ram: 64M | caps: 1024 | binary: js_service | config: service.config
+++ requires
++  + rtc
++  + rm
+++ content
++  + rom js_service
++  + rom service.config
++  + rom role
++  + rom service.js
++  + rom icudtl.dat
++  + rom libc.lib.so
++  + rom libm.lib.so
++  + rom stdcxx.lib.so
++  + rom vfs.lib.so
++  + rom vfs_jitterentropy.lib.so
++  + rom vfs_pipe.lib.so
++  + rom vfs_xoroshiro.lib.so
++-
+diff --git a/repos/gems/experiments/js_services/raw/console.js b/repos/gems/experiments/js_services/raw/console.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..004e110c5247f90d96c5787febbf978b6fa5403a
+--- /dev/null
++++ b/repos/gems/experiments/js_services/raw/console.js
+@@ -0,0 +1,37 @@
++/* Explicit, local console evaluation only. No native JS callbacks are injected. */
++(() => {
++  "use strict"
++  let collection, pending, result
++  const parse = JSON.parse, stringify = JSON.stringify, evaluate = eval
++  return (topic, bytes) => {
++    if (topic === "state") collection = parse(bytes)
++    if (topic === "evaluate") pending = parse(bytes)
++    if (!pending || !collection || pending.atRevision > collection.revision) return
++    const {generation, seq, source} = pending
++    pending = null
++    if (generation === result?.generation && seq === result?.seq)
++      return ["result", stringify(result), ""]
++    result = {generation, seq}
++    try {
++      globalThis.collection = parse(stringify(collection))
++      globalThis.items = globalThis.collection.items
++      globalThis.edit = (url, note) => {
++        if (!collection.items.some(item => item.url === url) || typeof note !== "string")
++          throw Error("Use edit(items[0].url, 'note')")
++        result.request = {action: "edit", url, note}
++        return "Edit requested"
++      }
++      const value = evaluate(source)
++      result.text = typeof value === "string" ? value : stringify(value) ?? String(value)
++    } catch (error) {
++      delete result.request
++      result.text = String(error)
++    }
++    let response = stringify(result)
++    if (unescape(encodeURIComponent(response)).length >= 4096) {
++      result = {generation, seq, text: "Output exceeds the Report buffer"}
++      response = stringify(result)
++    }
++    return ["result", response, "evaluated seq=" + seq]
++  }
++})()
+diff --git a/repos/gems/experiments/js_services/raw/monitor.js b/repos/gems/experiments/js_services/raw/monitor.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..f53bd28ea616f5ecd4f6bf0c98fea9f90371074e
+--- /dev/null
++++ b/repos/gems/experiments/js_services/raw/monitor.js
+@@ -0,0 +1,8 @@
++(() => {
++  "use strict"
++  return (topic, bytes) => {
++    const children = JSON.parse(bytes).map(([name, version, ram, ramAssigned, caps, capsAssigned, status]) =>
++      ({name, version, ram, ramAssigned, caps, capsAssigned, status}))
++    return ["metrics", JSON.stringify({children}), ""]
++  }
++})()
+diff --git a/repos/gems/experiments/js_services/raw/notices.js b/repos/gems/experiments/js_services/raw/notices.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..e045ce55d0ec755d0d5a1d9e700d06d22b861633
+--- /dev/null
++++ b/repos/gems/experiments/js_services/raw/notices.js
+@@ -0,0 +1,14 @@
++(() => {
++  "use strict"
++  let previous
++  return (topic, bytes) => {
++    const current = JSON.parse(bytes)
++    const {revision, items} = current
++    if (revision === previous?.revision) return
++    const text = !previous ? (items.length ? "Collection restored" : "Ready to save") :
++      items.length > previous.items.length ? "Saved to collection" :
++      items.length < previous.items.length ? "Item removed" : "Note updated"
++    previous = current
++    return ["notice", JSON.stringify({revision, text}), "notice revision=" + revision + " " + text]
++  }
++})()
+diff --git a/repos/gems/experiments/js_services/raw/probe.js b/repos/gems/experiments/js_services/raw/probe.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..7d152dfc4727d5b4207551cbae32c65c8434045c
+--- /dev/null
++++ b/repos/gems/experiments/js_services/raw/probe.js
+@@ -0,0 +1,89 @@
++/* Synthetic editor for the service-only Sculpt deployment. No network or Gui. */
++(() => {
++  "use strict"
++  const generation = "guest-fixture"
++  const title = "V8 & Sculpt <field guide> π"
++  const url = "https://example.org/reference?a=7&b=9"
++  const note = "Desk “one”\n<note> & 'two' λ"
++  const submit = value => ["request", JSON.stringify({generation, ...value}), "submit " + value.action]
++  const inspect = (seq, source) => ["evaluate",
++    JSON.stringify({generation, seq, source, atRevision: 1}), "evaluate " + seq]
++  const log = message => ["", "", message]
++  let stage = "startup", state, notice, sampled = ""
++  function check(value, label) {
++    if (!value) throw Error("probe failed " + label)
++  }
++  function verify() {
++    const item = state.items[0]
++    check(state.revision === 2 && state.items.length === 1 && item.url === url &&
++          item.title === title && item.note === note && state.ack.seq === 2, "saved record")
++  }
++  return (topic, bytes) => {
++    const message = JSON.parse(bytes)
++    if (topic === "metrics") {
++      const members = message.children.filter(x => x.name !== "js_bus")
++      const status = members.map(x => x.name + " v" + x.version + " " + x.status).join(" ")
++      if (sampled === status) return
++      sampled = status
++      return log("resources " + members.map(x => x.name + ":" + x.version + ":" + x.status +
++        ":" + x.ram + "/" + x.ramAssigned + ":" + x.caps + "/" + x.capsAssigned).join(" "))
++    }
++    if (topic === "notice") notice = message
++    if (topic === "state") {
++      state = message
++      if (stage === "startup") {
++        if (state.revision === 0) {
++          check(state.items.length === 0, "initial")
++          stage = "save"
++          return submit({seq: 1, action: "save", title, url})
++        }
++        verify()
++        stage = "restored"
++        return log("PASS restored revision=2 title and note exact")
++      }
++      if (stage === "save" && state.ack?.seq === 1) {
++        check(state.items[0].title === title && state.revision === 1, "title")
++        stage = "replay"
++        return submit({seq: 1, action: "save", title, url})
++      }
++      if (stage === "replay") {
++        check(state.items.length === 1 && state.revision === 1, "replay")
++        stage = "inspect"
++        return inspect(1, "globalThis.remember = items[0].title")
++      }
++      if (stage === "edit" && state.ack?.seq === 2) {
++        verify()
++        stage = "committed"
++      }
++      if (stage === "done" || stage === "restored") {
++        verify()
++        return log("PASS retained revision=2 across publisher replacement")
++      }
++    }
++    if (topic === "result" && message.generation === generation) {
++      if (stage === "inspect" && message.seq === 1) {
++        check(message.text === title, "console read")
++        stage = "stateful"
++        return inspect(2, "remember + ':' + (typeof fetch) + ':' + (typeof require)")
++      }
++      if (stage === "stateful" && message.seq === 2) {
++        check(message.text === title + ":undefined:undefined", "console realm")
++        stage = "proposal"
++        return inspect(3, "edit(items[0].url," + JSON.stringify(note) + ")")
++      }
++      if (stage === "proposal" && message.seq === 3) {
++        check(message.request?.note === note && message.request.url === url, "proposal")
++        stage = "edit"
++        return submit({...message.request, seq: 2})
++      }
++    }
++    if (stage === "committed" && notice?.revision === 2) {
++      stage = "done"
++      return log("PASS save replay console isolation edit exact Unicode notification revision=2")
++    }
++    if (topic === "notice" && (stage === "done" || stage === "restored")) {
++      check(notice.revision === 2, "observer restart")
++      return log("PASS observer initial revision=2 " + notice.text)
++    }
++  }
++})()
+diff --git a/repos/gems/experiments/js_services/raw/service.config b/repos/gems/experiments/js_services/raw/service.config
+new file mode 100644
+index 0000000000000000000000000000000000000000..9c7a103501def96aeafe38b2c604135490ce2f7d
+--- /dev/null
++++ b/repos/gems/experiments/js_services/raw/service.config
+@@ -0,0 +1,22 @@
++config
+++ vfs
++  + dir dev
++    + dir     pipe    | + pipe
++    + device  log     | + log
++    + device  entropy | + jitterentropy
++    + device  random  | + xoroshiro     | seed_path: /dev/entropy
++    + device  urandom | + xoroshiro     | seed_path: /dev/entropy
++    + device  rtc     | + rtc
++  + dir tmp | + ram
++  + rom role
++  + rom service.js
++  + rom icudtl.dat
+++ libc
++  |    stdout: /dev/log
++  |    stderr: /dev/log
++  |    pipe:   /dev/pipe
++  |    rtc:    /dev/rtc
++  |    rng:    /dev/urandom
++  |    pid:    1
++  + mmap | align_log2: 21
++-
+diff --git a/repos/gems/experiments/js_services/raw/store.js b/repos/gems/experiments/js_services/raw/store.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..fbf4337f3c63eca7d182caaab4e3b898be13d30a
+--- /dev/null
++++ b/repos/gems/experiments/js_services/raw/store.js
+@@ -0,0 +1,45 @@
++/* The only writer is panel -> request. Exactly one outstanding edit. */
++(() => {
++  "use strict"
++  let state
++  function validItem(item) {
++    return item && typeof item.url === "string" && /^https?:\/\/[^\s]+$/i.test(item.url) &&
++      typeof item.title === "string" && typeof item.note === "string"
++  }
++  function output(event) {
++    return ["state", JSON.stringify(state), event + " revision=" + state.revision +
++      " items=" + state.items.length]
++  }
++  return (topic, bytes) => {
++    if (topic === "restore") {
++      state = JSON.parse(bytes) ?? {revision: 0, ack: null, items: []}
++      if (!Number.isSafeInteger(state.revision) || !Array.isArray(state.items) ||
++          !state.items.every(validItem)) throw Error("Invalid collection file")
++      return output("restore")
++    }
++    const command = JSON.parse(bytes)
++    const {generation, seq, action, url, title, note = ""} = command
++    if (typeof generation !== "string" || !generation || !Number.isSafeInteger(seq) || seq < 1)
++      return
++    if (generation === state.ack?.generation && seq <= state.ack.seq) return output("replay")
++    const items = state.items.slice()
++    const index = items.findIndex(item => item.url === url)
++    let error = ""
++    if (action === "save" && validItem({title, url, note})) {
++      if (index === -1) items.push({url, title, note})
++    } else if (action === "edit" && index !== -1 && typeof note === "string") {
++      items[index] = {...items[index], note}
++    } else if (action === "remove" && index !== -1) {
++      items.splice(index, 1)
++    } else error = "Check the action and item"
++    const changed = JSON.stringify(items) !== JSON.stringify(state.items)
++    const candidate = {revision: state.revision + Number(changed), ack: {generation, seq}, items}
++    // Reserve enough space for the next acknowledgement even when full.
++    const full = JSON.stringify({...candidate, ack: {
++      generation, seq: Number.MAX_SAFE_INTEGER, error: "Collection full"
++    }})
++    if (unescape(encodeURIComponent(full)).length >= 4096) error = "Collection full"
++    state = error ? {...state, ack: {generation, seq, error}} : candidate
++    return output(error || action)
++  }
++})()
+diff --git a/repos/gems/experiments/js_services/src/app/js_service/main.cc b/repos/gems/experiments/js_services/src/app/js_service/main.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..acb7053e87a2286796211ac180f9a8615d21b46d
+--- /dev/null
++++ b/repos/gems/experiments/js_services/src/app/js_service/main.cc
+@@ -0,0 +1,253 @@
++/* One entrypoint and one isolate per service. Only the store can open /data. */
++#include <libc/component.h>
++#include <base/attached_rom_dataspace.h>
++#include <os/reporter.h>
++#include <v8.h>
++#include <libplatform/libplatform.h>
++#include <cerrno>
++#include <cstdio>
++#include <cstring>
++#include <memory>
++#include <string>
++
++namespace Services {
++
++struct Failure { char const *reason; };
++
++/* Match the default Report session buffer, including the string terminator. */
++constexpr size_t report_bytes = 4096;
++constexpr char const *current = "/data/collection.json";
++
++static std::string read_file(char const *path, bool optional = false)
++{
++    std::unique_ptr<FILE, decltype(&fclose)> file(fopen(path, "rb"), fclose);
++    if (!file) {
++        if (optional && errno == ENOENT) return {};
++        throw Failure {path};
++    }
++    std::string data;
++    char bytes[report_bytes];
++    while (size_t n = fread(bytes, 1, sizeof(bytes), file.get())) {
++        data.append(bytes, n);
++        if (optional && data.size() >= report_bytes)
++            throw Failure {"collection exceeds the Report buffer"};
++    }
++    if (data.empty() || ferror(file.get())) throw Failure {path};
++    return data;
++}
++
++static void replace(std::string const &record)
++{
++    char const *tmp = "/data/collection.tmp";
++    FILE *file = fopen(tmp, "wb");
++    if (!file) throw Failure {"open collection.tmp"};
++    size_t const n = fwrite(record.data(), 1, record.size(), file);
++    if (fclose(file) || n != record.size()) throw Failure {"write collection.tmp"};
++    if (rename(tmp, current)) throw Failure {"replace collection.json"};
++    if (read_file(current, true) != record) throw Failure {"read back collection.json"};
++    Genode::log("committed bytes=", record.size());
++}
++
++struct Engine {
++    std::unique_ptr<v8::Platform> platform;
++    std::unique_ptr<v8::ArrayBuffer::Allocator> allocator;
++    v8::Isolate *isolate = nullptr;
++    v8::Global<v8::Context> context;
++    v8::Global<v8::Function> receive;
++
++    v8::Local<v8::String> string(std::string const &s) {
++        return v8::String::NewFromUtf8(isolate, s.data(), v8::NewStringType::kNormal,
++                                       int(s.size())).ToLocalChecked();
++    }
++    template <typename Fn>
++    void run(Fn fn) {
++        v8::Isolate::Scope entered(isolate);
++        v8::HandleScope handles(isolate);
++        if (context.IsEmpty()) context.Reset(isolate, v8::Context::New(isolate));
++        auto ctx = context.Get(isolate);
++        v8::Context::Scope scope(ctx);
++        v8::TryCatch caught(isolate);
++        if (fn(ctx)) return;
++        if (caught.HasCaught() && caught.Message()->GetLineNumber(ctx).IsJust())
++            Genode::error("service.js line ", caught.Message()->GetLineNumber(ctx).FromJust());
++        throw Failure {"service script"};
++    }
++    Engine() {
++        v8::V8::SetFlagsFromString("--single-threaded");
++        platform = v8::platform::NewSingleThreadedDefaultPlatform();
++        if (!v8::V8::InitializeICU("/icudtl.dat")) throw Failure {"ICU data"};
++        v8::V8::InitializePlatform(platform.get());
++        v8::V8::Initialize();
++        allocator.reset(v8::ArrayBuffer::Allocator::NewDefaultAllocator());
++        v8::Isolate::CreateParams params;
++        params.array_buffer_allocator = allocator.get();
++        isolate = v8::Isolate::New(params);
++        auto program = read_file("/service.js");
++        run([&](auto ctx) {
++            v8::Local<v8::Script> script;
++            v8::Local<v8::Value> value;
++            if (!v8::Script::Compile(ctx, string(program)).ToLocal(&script) ||
++                !script->Run(ctx).ToLocal(&value) || !value->IsFunction()) return false;
++            receive.Reset(isolate, value.As<v8::Function>());
++            return true;
++        });
++    }
++    /* The trusted service script returns null or [channel, JSON, diagnostic].
++       The console has no native callbacks, including no native print function. */
++    void invoke(char const *name, std::string const &data, auto const &publish) {
++        run([&](v8::Local<v8::Context> ctx) {
++            v8::Local<v8::Value> args[] = { string(name), string(data) };
++            v8::Local<v8::Value> reply;
++            if (!receive.Get(isolate)->Call(ctx, ctx->Global(), 2, args).ToLocal(&reply))
++                return false;
++            if (reply->IsNullOrUndefined()) return true;
++            if (!reply->IsArray()) return false;
++            std::string fields[3];
++            for (unsigned i = 0; i < 3; ++i) {
++                v8::Local<v8::Value> value;
++                if (!reply.As<v8::Array>()->Get(ctx, i).ToLocal(&value) || !value->IsString())
++                    return false;
++                if (value.As<v8::String>()->Utf8Length(isolate) >= int(report_bytes))
++                    throw Failure {"service reply exceeds Report buffer"};
++                v8::String::Utf8Value text(isolate, value);
++                if (!*text) return false;
++                fields[i].assign(*text, text.length());
++            }
++            publish(fields[0], fields[1], fields[2]);
++            return true;
++        });
++    }
++};
++
++/* Translate the parent's HID resource report into rows. Only names from this
++   deployment are exported. Numbers come from the PD's stats and allocation. */
++static std::string resources(Genode::Node const &report)
++{
++    using namespace Genode;
++    std::string rows = "[";
++    report.for_each_sub_node("child", [&](Node const &child) {
++        std::string name = child.attribute_value("name", String<64>()).string();
++        if (name != "panel" && name != "browser" && name != "chromium" &&
++            name != "js_store" && name != "js_console" && name != "js_notices" &&
++            name != "js_monitor" && name != "js_bus") return;
++        if (rows.size() > 1) rows += ',';
++        auto status = child.has_attribute("exited") ? "exited" :
++                      child.has_attribute("state") ? "incomplete" :
++                      child.has_attribute("skipped_heartbeats") ? "unresponsive" : "running";
++        rows += "[\"" + name + "\"," + std::to_string(child.attribute_value("version", 0UL));
++        for (char const *type : {"ram", "caps"}) {
++            child.with_sub_node(type, [&](Node const &budget) {
++                for (char const *attr : {"used", "assigned"}) {
++                    auto n = budget.attribute_value(attr, Number_of_bytes());
++                    rows += "," + (budget.has_attribute(attr) ? std::to_string(size_t(n)) : "null");
++                }
++            }, [&] { rows += ",null,null"; });
++        }
++        rows += std::string(",\"") + status + "\"]";
++    });
++    return rows + "]";
++}
++
++struct Main {
++    Libc::Env &env;
++    std::string const role = read_file("/role");
++    Engine engine;
++    std::string committed;
++
++    struct Input {
++        Main &main;
++        char const *name;
++        Genode::Attached_rom_dataspace rom;
++        Genode::Signal_handler<Input> handler {main.env.ep(), *this, &Input::update};
++
++        void update() {
++            Libc::with_libc([&] {
++                try {
++                    rom.update();
++                    if (!rom.valid()) return;
++                    if (!strcmp(name, "runtime_state")) {
++                        auto node = rom.node();
++                        if (node.has_type("state")) main.receive(name, resources(node));
++                        return;
++                    }
++                    auto p = rom.local_addr<char const>();
++                    auto end = static_cast<char const *>(memchr(p, 0, rom.size()));
++                    if (!end || size_t(end-p) >= report_bytes)
++                        throw Failure {"invalid Report extent"};
++                    if (end != p) main.receive(name, std::string(p, size_t(end-p)));
++                } catch (Failure const &f) { main.fail(f); }
++            });
++        }
++        Input(Main &owner, char const *label)
++        : main(owner), name(label), rom(main.env, label) {
++            rom.sigh(handler);
++            handler.local_submit();
++        }
++    };
++    Genode::Constructible<Input> input, state, notice, metrics;
++    Genode::Constructible<Genode::Reporter> output, evaluate;
++
++    void fail(Failure const &f) {
++        Genode::error(f.reason);
++        env.parent().exit(1);
++    }
++
++    void receive(char const *name, std::string const &bytes) {
++        engine.invoke(name, bytes, [&](std::string const &channel, std::string const &value,
++                                       std::string const &diagnostic) {
++            if (!channel.empty()) {
++                auto &publisher = channel == "evaluate" ? evaluate : output;
++                if (!publisher.constructed() || channel != publisher->name().string())
++                    throw Failure {"unexpected output channel"};
++                if (role == "store" && !strcmp(name, "request") && value != committed) {
++                    replace(value);
++                    committed = value;
++                }
++                Genode::Const_byte_range_ptr record(value.c_str(), value.size()+1);
++                if (publisher->generate(record) == Genode::Buffer_error::EXCEEDED)
++                    throw Failure {"Report buffer exceeded"};
++            }
++            if (!diagnostic.empty()) Genode::log(diagnostic.c_str());
++        });
++    }
++
++    Main(Libc::Env &e) : env(e) {
++        Genode::log("standalone V8 ", v8::V8::GetVersion(), " role=", role.c_str());
++        auto enable = [&](auto &pub, char const *name) {
++            pub.construct(env, name, name, report_bytes);
++            pub->enabled(true);
++        };
++        if (role == "store") {
++            enable(output, "state");
++            committed = read_file(current, true);
++            receive("restore", committed.empty() ? "null" : committed);
++            input.construct(*this, "request");
++        } else if (role == "notices") {
++            enable(output, "notice");
++            state.construct(*this, "state");
++        } else if (role == "console") {
++            enable(output, "result");
++            state.construct(*this, "state");
++            input.construct(*this, "evaluate");
++        } else if (role == "monitor") {
++            enable(output, "metrics");
++            input.construct(*this, "runtime_state");
++        } else if (role == "probe") {
++            enable(output, "request");
++            enable(evaluate, "evaluate");
++            state.construct(*this, "state");
++            notice.construct(*this, "notice");
++            metrics.construct(*this, "metrics");
++            input.construct(*this, "result");
++        } else throw Failure {"unknown role"};
++    }
++};
++}
++
++void Libc::Component::construct(Libc::Env &env)
++{
++    Libc::with_libc([&] {
++        try { static Services::Main app(env); }
++        catch (Services::Failure const &f) { Genode::error(f.reason); env.parent().exit(1); }
++    });
++}
+diff --git a/repos/gems/experiments/js_services/src/app/js_service/target.mk b/repos/gems/experiments/js_services/src/app/js_service/target.mk
+new file mode 100644
+index 0000000000000000000000000000000000000000..757e934982b2bb08f47bc2b9cc765c8f64da04ed
+--- /dev/null
++++ b/repos/gems/experiments/js_services/src/app/js_service/target.mk
+@@ -0,0 +1,12 @@
++TARGET = js_service
++REQUIRES = x86_64
++LIBS = base libc libm stdcxx
++SRC_CC = main.cc
++V8 := $(SERVICE_ROOT)/build/native-v8
++MONOLITH := $(V8)/out/obj/v8/libv8_monolith.a
++INC_DIR += $(V8)/chromium/v8/include
++CC_CXX_WARN_STRICT =
++CC_OPT += -DNDEBUG -DV8_INTL_SUPPORT -DV8_LITE_MODE -DV8_JITLESS
++EXT_OBJECTS += -Wl,--no-whole-archive $(MONOLITH)
++
++$(TARGET): $(MONOLITH)
+diff --git a/repos/gems/experiments/js_services/used_apis b/repos/gems/experiments/js_services/used_apis
+new file mode 100644
+index 0000000000000000000000000000000000000000..449cacf89ab2e59889de7febcb5e84e29f29e24b
+--- /dev/null
++++ b/repos/gems/experiments/js_services/used_apis
+@@ -0,0 +1,6 @@
++base/2026-10-22
++os/2026-10-22
++so/2020-05-17
++stdcxx/2026-09-28
++libc/2026-10-27
++report_session/2024-08-28
+diff --git a/repos/gems/sculpt/deploy/services b/repos/gems/sculpt/deploy/services
+new file mode 100644
+index 0000000000000000000000000000000000000000..a854712d6ef753e52457918ab195f877a6abd324
+--- /dev/null
++++ b/repos/gems/sculpt/deploy/services
+@@ -0,0 +1,19 @@
++deploy | info: standalone JavaScript services
+++ option board   | required: yes
+++ option sculpt  | required: yes
+++ option managed | required: yes
+++ option recall_fs
+++ option system_clock
+++ option js_services
++
+++ child panel | pkg: lab/pkg/js_probe/local
++  + connect
++    + rtc             | + child system_clock
++    + rm              | + parent
++    + report request  | + child js_bus
++    + report evaluate | + child js_bus
++    + rom state       | + child js_bus
++    + rom notice      | + child js_bus
++    + rom metrics     | + child js_bus
++    + rom result      | + child js_bus
++-
+diff --git a/repos/gems/sculpt/option/js_services b/repos/gems/sculpt/option/js_services
+new file mode 100644
+index 0000000000000000000000000000000000000000..decb1c7815f32e5c24e30728caa977ad83023f65
+--- /dev/null
++++ b/repos/gems/sculpt/option/js_services
+@@ -0,0 +1,46 @@
++option
++
+++ child js_bus | binary: report_rom | ram: 4M | caps: 100
++  + provides
++    + report
++    + rom
++  + config
++    + policy | label: js_store -> request    | report: panel -> request
++    + policy | label: js_notices -> state    | report: js_store -> state
++    + policy | label: js_console -> state    | report: js_store -> state
++    + policy | label: js_console -> evaluate | report: panel -> evaluate
++    + policy | label: panel -> state         | report: js_store -> state
++    + policy | label: panel -> notice        | report: js_notices -> notice
++    + policy | label: panel -> metrics       | report: js_monitor -> metrics
++    + policy | label: panel -> result        | report: js_console -> result
++
+++ child js_store | pkg: lab/pkg/js_store/local
++  + connect
++    + rtc          | + child system_clock
++    + rm           | + parent
++    + fs recall    | + child recall_fs
++    + rom request  | + child js_bus
++    + report state | + child js_bus
++
+++ child js_notices | pkg: lab/pkg/js_notices/local
++  + connect
++    + rtc           | + child system_clock
++    + rm            | + parent
++    + rom state     | + child js_bus
++    + report notice | + child js_bus
++
+++ child js_monitor | pkg: lab/pkg/js_monitor/local
++  + connect
++    + rtc               | + child system_clock
++    + rm                | + parent
++    + rom runtime_state | + parent | label: state
++    + report metrics    | + child js_bus
++
+++ child js_console | pkg: lab/pkg/js_console/local
++  + connect
++    + rtc           | + child system_clock
++    + rm            | + parent
++    + rom state     | + child js_bus
++    + rom evaluate  | + child js_bus
++    + report result | + child js_bus
++-
+diff --git a/repos/gems/sculpt/services-pc.sculpt b/repos/gems/sculpt/services-pc.sculpt
+new file mode 100644
+index 0000000000000000000000000000000000000000..46bb5b8a009711ef78ac3d5ed0420d0d74ba0728
+--- /dev/null
++++ b/repos/gems/sculpt/services-pc.sculpt
+@@ -0,0 +1,9 @@
++platform: pc
++system: pc
++gpu: intel
++import: pkg/sculpt_drivers-pc
++deploy: services
++depot_on_disk: yes
++depot: genodelabs cproc
++presets: empty services
++build: app/pc_discover app/sculpt_manager

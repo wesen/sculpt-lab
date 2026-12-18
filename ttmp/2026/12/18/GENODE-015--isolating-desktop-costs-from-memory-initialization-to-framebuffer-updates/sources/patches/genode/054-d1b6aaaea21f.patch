@@ -1,0 +1,1172 @@
+diff --git a/repos/gems/experiments/split_browser/build b/repos/gems/experiments/split_browser/build
+new file mode 100755
+index 0000000000000000000000000000000000000000..da7371f5e8d8b33cee50907657eba3518e778f6f
+--- /dev/null
++++ b/repos/gems/experiments/split_browser/build
+@@ -0,0 +1,24 @@
++#!/bin/bash
++# Run after the GENODE-009 mojo_renderer check populated its private tree.
++set -euo pipefail
++cd "$(dirname "$0")/../../../.."
++root=$(pwd -P)
++out="$root/build/split-browser/x86_64"
++cross="$root/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-"
++export PATH="$root/build/utils/usr/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
++python3 repos/gems/experiments/split_browser/build.py
++if [[ ! -e "$out/Makefile" ]]; then
++    tool/create_builddir x86_64 BUILD_DIR="$out"
++fi
++cat > "$out/etc/build.conf" <<'END_CONFIG'
++GENODE_DIR := $(abspath ../../..)
++BASE_DIR := $(GENODE_DIR)/repos/base
++CONTRIB_DIR := $(GENODE_DIR)/contrib
++BOARD := pc
++KERNEL := sel4
++REPOSITORIES := $(GENODE_DIR)/repos/gems/experiments/split_browser \
++                $(GENODE_DIR)/repos/base-sel4 $(BASE_DIR) $(GENODE_DIR)/repos/os \
++                $(GENODE_DIR)/build/mojo-renderer/x86_64/abi
++END_CONFIG
++make -C "$out" -j1 CROSS_DEV_PREFIX="$cross" app/web_browser
++readelf -d "$out/app/web_browser/web_browser" | grep NEEDED
+diff --git a/repos/gems/experiments/split_browser/build.py b/repos/gems/experiments/split_browser/build.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..bc01c5f29426400dd8905993efd66365e4a9b005
+--- /dev/null
++++ b/repos/gems/experiments/split_browser/build.py
+@@ -0,0 +1,85 @@
++"""Compile the private GUI sources against the passing Content experiment."""
++from pathlib import Path
++import runpy
++import shlex
++import subprocess
++
++HERE = Path(__file__).resolve().parent
++RENDER = runpy.run_path(str(HERE.parent / "mojo_renderer/compile.py"))
++ROOT = RENDER["ROOT"]
++FROZEN = RENDER["WORK"]
++WORK = ROOT / "build/split-browser"
++APP = HERE.parent / "web_browser"
++UI = WORK / "genode_browser"
++DRIVER = WORK / "driver"
++write_changed = RENDER["write_changed"]
++
++
++def materialize():
++    UI.mkdir(parents=True, exist_ok=True)
++    for change in sorted(HERE.rglob("*.patch")):
++        tree, *parts = change.relative_to(HERE).with_suffix("").parts
++        name = Path(*parts)
++        if tree == "patches":
++            source, output = APP / name, UI / name.name
++        elif tree == "driver":
++            origin = FROZEN / "overlay" if parts[0] == "platform" else HERE.parent / "mojo_renderer"
++            source, output = origin / name, DRIVER / name
++        else:
++            raise ValueError(change)
++        result = subprocess.run(
++            ["patch", "-s", "--batch", "--fuzz=0", "-o", "-", source, change],
++            cwd=WORK, text=True, capture_output=True)
++        if result.returncode:
++            raise RuntimeError(f"{name} differs from the tested browser source: {result.stderr}")
++        write_changed(output, result.stdout)
++
++
++def build():
++    graph = []
++    objects = []
++
++    def unit(source, flags, entry=False):
++        stem = "entry" if entry else source.stem
++        obj = stem + ".o"
++        imports = ["-I" + str(p) for p in (WORK, UI, DRIVER / "include")] + RENDER["includes"]()
++        command = shlex.join([flags[0], *imports, *flags[1:]])
++        rule = "compile_" + stem
++        graph.extend([f"rule {rule}",
++                      f"  command = {command} -MMD -MF $out.d -c $in -o $out",
++                      "  description = CXX $out",
++                      "  depfile = $out.d", "  deps = gcc",
++                      f"build {obj}: {rule} {source}"])
++        if not entry:
++            objects.append(WORK / obj)
++
++    native = RENDER["flags"]("mojo/core/impl_for_embedder")
++    native += ["-fexceptions", "-fvisibility=default"]
++    native += ["-I" + str(ROOT / "repos" / p) for p in (
++        "base/include/spec/x86_64", "base/include/spec/x86", "base/include/spec/64bit",
++        "base/include", "os/include", "libports/include")]
++    unit(DRIVER / "main.cc", native + ["-frtti"], entry=True)
++    unit(DRIVER / "channel_genode.cc", native)
++    unit(DRIVER / "platform/base/memory/platform_shared_memory_genode.cc", native)
++    unit(UI / "main.cc", native + ["-frtti"])
++    for name in ("toolbar.cc", "browser.cc"):
++        unit(UI / name, RENDER["headless_flags"]())
++    write_changed(WORK / "build.ninja", "\n".join(graph) + "\n")
++    subprocess.run(["ninja", "-C", WORK, "-j1", "-k0"], check=True)
++
++    # Replace the local fixture and native files that own live grants.
++    # The remaining Chromium objects stay in their original build trees.
++    original = FROZEN / "renderer.rsp"
++    paths = [Path(p) for p in shlex.split(original.read_text())]
++    for obj in ("content_main.o", "channel_genode.o", "platform_shared_memory_genode.o"):
++        paths.remove(FROZEN / "obj/genode" / obj)
++    output = WORK / "browser.rsp"
++    write_changed(output, "".join(shlex.quote(str(p)) + "\n" for p in objects + paths))
++    if any(p.stat().st_mtime_ns > output.stat().st_mtime_ns for p in objects + [original]):
++        output.touch()
++    print("Private objects", len(objects), "inherited link inputs", len(paths))
++
++
++if __name__ == "__main__":
++    materialize()
++    build()
+diff --git a/repos/gems/experiments/split_browser/driver/channel_genode.cc.patch b/repos/gems/experiments/split_browser/driver/channel_genode.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..3a7697ec76231fd9affebf6fa97ccf8f6dfac07f
+--- /dev/null
++++ b/repos/gems/experiments/split_browser/driver/channel_genode.cc.patch
+@@ -0,0 +1,12 @@
++--- a/channel_genode.cc
+++++ b/channel_genode.cc
++@@ -199,0 +200,3 @@
+++    // Keep each outgoing handle alive until channel.send() acquires its
+++    // staging reference. A received handle adopts that reference directly.
+++    std::vector<base::ScopedGenodeHandle> keep_alive;
++@@ -222,0 +226 @@
+++        keep_alive.push_back(std::move(handle));
++@@ -230 +234,2 @@
++-      return link_.outgoing[seq % ::Transport::WINDOW].stage(seq, i, cap);
+++      return link_.outgoing[seq % ::Transport::WINDOW].stage(seq, i, cap) &&
+++             link_.reference(cap, true);
+diff --git a/repos/gems/experiments/split_browser/driver/include/transport/ipcz.h.patch b/repos/gems/experiments/split_browser/driver/include/transport/ipcz.h.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..63b15e138045fd6113ae53bce9ae9b21afb7ac45
+--- /dev/null
++++ b/repos/gems/experiments/split_browser/driver/include/transport/ipcz.h.patch
+@@ -0,0 +1,13 @@
++--- a/include/transport/ipcz.h
+++++ b/include/transport/ipcz.h
++@@ -25,0 +26,2 @@
+++	/* The RPC can only adjust the remote side of a grant. */
+++	virtual bool reference(Dataspace_capability, bool acquire) = 0;
++@@ -31,0 +34 @@
+++	GENODE_RPC(Rpc_reference, bool, reference, Dataspace_capability, bool);
++@@ -35 +38 @@
++-	                             Rpc_ready, Rpc_launch_args);
+++	                             Rpc_ready, Rpc_launch_args, Rpc_reference);
++@@ -57,0 +61,2 @@
+++	Dataspace_capability allocate(Region_info);
+++	bool reference(Dataspace_capability, bool acquire);
+diff --git a/repos/gems/experiments/split_browser/driver/main.cc.patch b/repos/gems/experiments/split_browser/driver/main.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..e7cba4abe92915af54d1f7a930ddba8b3e002423
+--- /dev/null
++++ b/repos/gems/experiments/split_browser/driver/main.cc.patch
+@@ -0,0 +1,147 @@
++--- a/main.cc
+++++ b/main.cc
++@@ -14,0 +15 @@
+++#include <timer_session/connection.h>
++@@ -24,0 +26,27 @@
+++
+++/* Sample at the Genode init heartbeat cadence. The two independent
+++   high-water marks are observations, never limits or quota changes. */
+++struct Pd_sample
+++{
+++	Genode::Env &env;
+++	Timer::Connection timer { env };
+++	Genode::Signal_handler<Pd_sample> tick { env.ep(), *this, &Pd_sample::sample };
+++	Genode::size_t ram = 0, caps = 0;
+++
+++	void sample()
+++	{
+++		auto const stat = env.pd().stats();
+++		if (stat.ram.used.value <= ram && stat.caps.used.value <= caps) return;
+++		ram  = Genode::max(ram, Genode::size_t(stat.ram.used.value));
+++		caps = Genode::max(caps, Genode::size_t(stat.caps.used.value));
+++		Genode::log("Web PD sampled peaks ram=", ram, " caps=", caps,
+++		            " limits=", stat.ram.limit.value, "/", stat.caps.limit.value);
+++	}
+++
+++	Pd_sample(Genode::Env &env) : env(env)
+++	{
+++		timer.sigh(tick);
+++		timer.trigger_periodic(1000 * 1000);
+++		sample();
+++	}
+++};
++@@ -137,3 +165,3 @@
++-	/* The broker holds the backing RAM for this one-document session.
++-	   Bound aggregate retention to the configured maximum Mojo message.
++-	   Capability equality identifies a grant in this PD. */
+++	/* Each grant has a local and a remote reference count. A local count
+++	   also protects a staged capability until the peer actually takes it.
+++	   The peer never chooses which side of the ledger an RPC modifies. */
++@@ -144,0 +173 @@
+++		size_t local, remote;
++@@ -149 +178,2 @@
++-	size_t allocated = 0;
+++	size_t allocated = 0, peak = 0;
+++	uint64_t granted = 0;
++@@ -167,0 +198,5 @@
+++		return allocate_region(info, true);
+++	}
+++
+++	Dataspace_capability allocate_region(Region_info info, bool remote)
+++	{
++@@ -170 +205 @@
++-		if (!info.size || info.size > limit - allocated || !(info.high || info.low) ||
+++		if (!info.size || info.size > limit || !(info.high || info.low) ||
++@@ -174 +209,5 @@
++-		if (bytes > limit - allocated) return { };
+++		if (bytes > limit - allocated) {
+++			Genode::error("Web grants live=", allocated, " requested=", bytes,
+++			              " limit=", limit);
+++			return { };
+++		}
++@@ -177 +216,2 @@
++-			try { regions = new (heap) Region { a.cap, info, regions }; }
+++			try { regions = new (heap) Region {
+++				a.cap, info, regions, remote ? 0u : 1u, remote ? 1u : 0u }; }
++@@ -179,0 +220,6 @@
+++			peak = Genode::max(peak, allocated);
+++			uint64_t const before = granted;
+++			granted += bytes;
+++			if (!before || granted / limit != before / limit)
+++				Genode::log("Web grants cumulative=", granted, " live=", allocated,
+++				            " peak=", peak, " limit=", limit);
++@@ -183,0 +230,31 @@
+++	}
+++
+++	bool reference(Dataspace_capability cap, bool acquire) override
+++	{
+++		return adjust_reference(cap, true, acquire);
+++	}
+++
+++	bool adjust_reference(Dataspace_capability cap, bool remote, bool acquire)
+++	{
+++		if (!cap.valid()) return false;
+++		Genode::Mutex::Guard guard(regions_mutex);
+++		Region **p = &regions;
+++		while (*p && (*p)->cap != cap) p = &(*p)->next;
+++		if (!*p) return false;
+++		Region &r = **p;
+++		size_t &refs = remote ? r.remote : r.local;
+++		if (!refs) return false;
+++		if (acquire) {
+++			if (refs == SIZE_MAX) return false;
+++			++refs;
+++		} else {
+++			--refs;
+++			if (!r.local && !r.remote) {
+++				size_t const bytes = Genode::align_addr(r.info.size, Genode::AT_PAGE);
+++				*p = r.next;
+++				allocated -= bytes;
+++				env.ram().free(r.cap, bytes);
+++				Genode::destroy(heap, &r);
+++			}
+++		}
+++		return true;
++@@ -200,3 +277,8 @@
++-		if (!launch.valid() || seq < received || seq - received >= WINDOW ||
++-		    !describe(cap).size) return false;
++-		return link.incoming[seq % WINDOW].stage(seq, i, cap);
+++		if (!launch.valid() || seq < received || seq - received >= WINDOW) return false;
+++		Genode::Mutex::Guard guard(regions_mutex);
+++		auto *r = lookup(cap);
+++		if (!r || !r->remote || r->local == SIZE_MAX ||
+++		    !link.incoming[seq % WINDOW].stage(seq, i, cap)) return false;
+++		/* The browser owns this reference from here through receipt. */
+++		++r->local;
+++		return true;
++@@ -208 +290,8 @@
++-		return link.outgoing[seq % WINDOW].take(seq, i);
+++		auto cap = link.outgoing[seq % WINDOW].take(seq, i);
+++		Genode::Mutex::Guard guard(regions_mutex);
+++		auto *r = lookup(cap);
+++		if (!r || !r->local || r->remote == SIZE_MAX) return { };
+++		/* Hand the staged reference to the receiving renderer. */
+++		--r->local;
+++		++r->remote;
+++		return cap;
++@@ -213,0 +303,12 @@
+++
+++Dataspace_capability Link::allocate(Region_info info)
+++{
+++	return broker ? Transport::broker->allocate_region(info, false)
+++	              : session.allocate(info);
+++}
+++
+++bool Link::reference(Dataspace_capability cap, bool acquire)
+++{
+++	return broker ? Transport::broker->adjust_reference(cap, false, acquire)
+++	              : session.reference(cap, acquire);
+++}
++@@ -268,0 +370,5 @@
+++	}
+++
+++	bool reference(Dataspace_capability cap, bool acquire) override
+++	{
+++		return call<Rpc_reference>(cap, acquire);
++@@ -349,0 +456 @@
+++		static Transport::Pd_sample sample(env);
+diff --git a/repos/gems/experiments/split_browser/driver/platform/base/memory/platform_shared_memory_genode.cc.patch b/repos/gems/experiments/split_browser/driver/platform/base/memory/platform_shared_memory_genode.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..253d51b940acad8493a3f0b53954b43e54fc041a
+--- /dev/null
++++ b/repos/gems/experiments/split_browser/driver/platform/base/memory/platform_shared_memory_genode.cc.patch
+@@ -0,0 +1,63 @@
++--- a/platform/base/memory/platform_shared_memory_genode.cc
+++++ b/platform/base/memory/platform_shared_memory_genode.cc
++@@ -12,0 +13,3 @@
+++  if (handle && handle->dataspace.valid() &&
+++      !handle->link.reference(handle->dataspace, false))
+++    Genode::error("Web grants release for unknown capability");
++@@ -17 +20,2 @@
++-  if (!handle || !handle->dataspace.valid())
+++  if (!handle || !handle->dataspace.valid() ||
+++      !handle->link.reference(handle->dataspace, true))
++@@ -33,2 +37 @@
++-// The broker owns RAM for the lifetime of this one connection. A remote
++-// reference never names a dataspace by a sender-supplied integer.
+++// The returned handle owns the grant's initial reference.
++@@ -41 +44 @@
++-  auto cap = link->session.allocate({
+++  auto cap = link->allocate({
++@@ -112,0 +116,15 @@
+++namespace {
+++
+++// Chromium can close a region handle while a mapping remains usable.
+++// A mapping therefore keeps its own reference until Unmap detaches it.
+++struct ActiveMapping {
+++  Genode::addr_t address;
+++  ScopedGenodeHandle grant;
+++  ActiveMapping* next;
+++};
+++
+++Genode::Mutex mapping_mutex;
+++ActiveMapping* mappings = nullptr;
+++
+++}  // namespace
+++
++@@ -122,0 +141,3 @@
+++  auto owner = CloneGenodeHandle(handle);
+++  if (!owner.is_valid())
+++    return absl::nullopt;
++@@ -128 +149,5 @@
++-        // The caller releases this mapping via Unmap().
+++        {
+++          Genode::Mutex::Guard guard(mapping_mutex);
+++          mappings = new ActiveMapping{reinterpret_cast<Genode::addr_t>(attachment.ptr),
+++                                       std::move(owner), mappings};
+++        }
++@@ -137 +162,17 @@
++-  Transport::active_link->env.rm().detach(p & ~(Transport::PAGE - 1));
+++  const auto address = p & ~(Transport::PAGE - 1);
+++  ActiveMapping* mapping_to_release;
+++  {
+++    Genode::Mutex::Guard guard(mapping_mutex);
+++    ActiveMapping** current = &mappings;
+++    while (*current && (*current)->address != address)
+++      current = &(*current)->next;
+++    if (!*current) {
+++      Genode::error("Web grants unknown mapping");
+++      return;
+++    }
+++    mapping_to_release = *current;
+++    *current = mapping_to_release->next;
+++  }
+++  Transport::active_link->env.rm().detach(address);
+++  // A remote release may block on a broker RPC. Drop the lock first.
+++  delete mapping_to_release;
+diff --git a/repos/gems/experiments/split_browser/generate.py b/repos/gems/experiments/split_browser/generate.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..0f688c32b2e03fd6f533d6aa75d155157b5e4fa9
+--- /dev/null
++++ b/repos/gems/experiments/split_browser/generate.py
+@@ -0,0 +1,162 @@
++"""Generate a private Genode-only Chromium browser graph, without building it."""
++import argparse
++from pathlib import Path
++import subprocess
++import sys
++import tempfile
++
++
++HERE = Path(__file__).resolve().parent
++ROOT = HERE.parents[3]
++EXPERIMENTS = HERE.parent
++TRANSPORT = EXPERIMENTS / "mojo_transport"
++RENDERER = EXPERIMENTS / "mojo_renderer"
++BROWSER = EXPERIMENTS / "web_browser"
++BLINK = ROOT / "build/blink"
++SOURCE = BLINK / "tree"
++WORK = ROOT / "build/split-browser/gn"
++TREE = WORK / "tree"
++OUT = WORK / "out"
++
++
++def replace_one(text, before, after):
++    if text.count(before) != 1:
++        raise ValueError(f"Expected one occurrence of {before!r}")
++    return text.replace(before, after)
++
++
++def apply_patch(text, patch):
++    # The second patch to the same translation unit consumes the first result.
++    with tempfile.NamedTemporaryFile(dir=WORK, mode="w") as source:
++        source.write(text)
++        source.flush()
++        result = subprocess.run(["patch", "-s", "--batch", "--fuzz=0", "-o", "-",
++                                 source.name, patch], text=True, capture_output=True)
++    if result.returncode:
++        raise RuntimeError(f"{patch}: {result.stderr or result.stdout[-320:]}")
++    return result.stdout
++
++
++def overlays():
++    edits = {}
++    for project in (TRANSPORT, RENDERER):
++        folder = project / "patches"
++        for patch in sorted(folder.rglob("*.patch")):
++            name = patch.relative_to(folder).with_suffix("")
++            if name not in edits:
++                origin = TRANSPORT if name.parts[0] in ("include", "platform") else SOURCE
++                edits[name] = (origin / name).read_text()
++            edits[name] = apply_patch(edits[name], patch)
++
++    for patch in sorted((HERE / "driver").rglob("*.patch")):
++        name = patch.relative_to(HERE / "driver").with_suffix("")
++        if name not in edits:
++            edits[name] = (RENDERER / name).read_text()
++        edits[name] = apply_patch(edits[name], patch)
++
++    # Keep public headers in Chromium's include tree. Native headers are only
++    # on the source sets that use seL4 and Genode C++ interfaces directly.
++    web = Path("genode_browser")
++    for old, new in (
++        ("include/base/genode_handle.h", "base/genode_handle.h"),
++        ("include/transport/ipcz.h", web / "include/transport/ipcz.h"),
++        ("include/transport/session.h", web / "include/transport/session.h"),
++        ("channel_genode.cc", web / "channel_genode.cc"),
++        ("main.cc", web / "entry.cc"),
++        ("platform/base/memory/platform_shared_memory_genode.cc",
++         web / "platform_shared_memory_genode.cc"),
++    ):
++        edits[Path(new)] = edits.pop(Path(old))
++
++    for patch in sorted((HERE / "patches").rglob("*.patch")):
++        name = patch.relative_to(HERE / "patches").with_suffix("")
++        target = "window.cc" if name.name == "main.cc" else name.name
++        edits[web / target] = apply_patch((BROWSER / name).read_text(), patch)
++
++    # Chrome's POSIX helpers are still used for local files within a PD.
++    # Replace only its two concrete shared-region and mapper implementations.
++    base = Path("base/BUILD.gn")
++    guard = 'if (is_posix && !is_android && !is_apple) {\n    sources += [\n      "memory/platform_shared_memory_mapper_posix.cc"'
++    edits[base] = replace_one((SOURCE / base).read_text(), guard, guard.replace(
++        "!is_apple)", '!is_apple && current_toolchain != "//genode:target")'))
++
++    build = (BROWSER / "gn/BUILD.gn").read_text()
++    build = replace_one(build, "  deps = [\n", """\
++  data_deps = [ ":entry" ]
++  deps = [
++    ":transport",
++    ":window",
++    "//mojo/core/embedder",
++""")
++    edits[web / "BUILD.gn"] = build + "\n" + (HERE / "gn/native.gn").read_text()
++
++    entry = edits[web / "entry.cc"]
++    entry = replace_one(entry, '#include "native_launch.h"',
++                        '#include "native_launch.h"\n#if defined(GENODE_SPARSE_POOL)\n'
++                        '#include "pool.h"\n#endif')
++    edits[web / "entry.cc"] = replace_one(entry, "\tbool browser = false;",
++        "#if defined(GENODE_SPARSE_POOL)\n\tinit_chromium_pool(env);\n#endif\n"
++        "\tbool browser = false;")
++
++    links = {
++        Path("native_launch.h"): RENDERER / "include/native_launch.h",
++        web / "include/transport/channel.h": TRANSPORT / "include/transport/channel.h",
++    }
++    for name in ("base", "os", "libports"):
++        links[web / "sdk" / name] = ROOT / "repos" / name / "include"
++    for name in ("pool.cc", "pool.h"):
++        links[web / name] = EXPERIMENTS / "blink/pool" / name
++    return edits, links
++
++
++def materialize():
++    edits, links = overlays()
++    private = set(edits) | set(links)
++    parents = {p for file in private for p in file.parents}
++    for rel in sorted(parents):
++        directory = TREE / rel
++        if directory.is_symlink():
++            raise RuntimeError(f"Private directory expected at {directory}")
++        directory.mkdir(parents=True, exist_ok=True)
++        if not (SOURCE / rel).is_dir():
++            continue
++        for item in (SOURCE / rel).iterdir():
++            child = rel / item.name
++            if child not in parents and child not in private:
++                links[child] = item
++    for name, target in links.items():
++        path = TREE / name
++        if not path.is_symlink():
++            path.symlink_to(target)
++        elif path.readlink() != target:
++            raise RuntimeError(f"Unexpected link at {path}")
++    for name, text in edits.items():
++        path = TREE / name
++        if path.is_symlink():
++            raise RuntimeError(f"Refusing to write through {path}")
++        if not path.is_file() or path.read_text() != text:
++            path.write_text(text)
++    print(f"Private overlay {TREE} with {len(edits)} edited sources and {len(links)} links")
++
++
++def main():
++    cli = argparse.ArgumentParser(description=__doc__)
++    cli.add_argument("--prepare-only", action="store_true")
++    cli.add_argument("--sparse-pool", action="store_true",
++                     help="Requires the sparse PartitionAlloc change in build/blink/tree")
++    opts = cli.parse_args()
++    WORK.mkdir(parents=True, exist_ok=True)
++    materialize()
++    if opts.prepare_only:
++        return
++    args = (BLINK / "out/args.gn").read_text()
++    args = replace_one(args, "genode_browser = true",
++                       f"genode_sparse_pool = {str(opts.sparse_pool).lower()}")
++    subprocess.run([ROOT / "build/native-v8/gn/gn", "gen", OUT, "--threads=1", f"--root={TREE}",
++                    f"--dotfile={BROWSER}/gn/browser.gn",
++                    f"--script-executable={sys.executable}", f"--args={args}"],
++                   cwd=ROOT, check=True)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/repos/gems/experiments/split_browser/gn/native.gn b/repos/gems/experiments/split_browser/gn/native.gn
+new file mode 100644
+index 0000000000000000000000000000000000000000..b599751411576c04580c5e9f00cf261e0ea1f411
+--- /dev/null
++++ b/repos/gems/experiments/split_browser/gn/native.gn
+@@ -0,0 +1,54 @@
++# Additional Genode source sets beside //genode_browser:browser. The bridge
++# and entrypoint need Genode RTTI. Keep the Chromium channel free of RTTI.
++config("genode_sdk") {
++  include_dirs = [
++    "sdk/base/spec/x86_64",
++    "sdk/base/spec/x86",
++    "sdk/base/spec/64bit",
++    "sdk/base",
++    "sdk/os",
++    "sdk/libports",
++    "include",
++  ]
++  cflags_cc = [ "-fvisibility=default" ]
++}
++
++declare_args() {
++  genode_sparse_pool = false
++}
++
++foreach(native_part, [ "transport", "window", "entry" ]) {
++  source_set(native_part) {
++    deps = [
++      "//base",
++      "//mojo/core/embedder",
++      "//mojo/public/cpp/platform",
++    ]
++    configs -= [ "//build/config/compiler:no_exceptions" ]
++    configs += [
++      "//build/config/compiler:exceptions",
++      ":genode_sdk",
++    ]
++    if (native_part == "transport") {
++      sources = [
++        "channel_genode.cc",
++        "platform_shared_memory_genode.cc",
++      ]
++      defines = [ "MOJO_SYSTEM_IMPL_IMPLEMENTATION" ]
++    } else {
++      configs -= [ "//build/config/compiler:no_rtti" ]
++      configs += [ "//build/config/compiler:rtti" ]
++      if (native_part == "window") {
++        sources = [ "window.cc" ]
++        if (genode_sparse_pool) {
++          sources += [ "pool.cc" ]
++        }
++      } else {
++        sources = [ "entry.cc" ]
++        if (genode_sparse_pool) {
++          defines = [ "GENODE_SPARSE_POOL" ]
++        }
++      }
++    }
++  }
++}
+diff --git a/repos/gems/experiments/split_browser/pack.py b/repos/gems/experiments/split_browser/pack.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..2826a114b3f7ed1564e963c01cb7819c06719ba5
+--- /dev/null
++++ b/repos/gems/experiments/split_browser/pack.py
+@@ -0,0 +1,220 @@
++"""Place the two-PD application in a private sparse copy of a wb02 Sculpt disk."""
++import argparse
++import hashlib
++from pathlib import Path
++import re
++import subprocess
++
++
++HERE = Path(__file__).resolve().parent
++ROOT = HERE.parents[3]
++WORK = ROOT / "build/split-browser"
++APP = HERE.parent / "web_browser"
++BINARY = WORK / "x86_64/app/web_browser/web_browser"
++INIT = Path("depot/genodelabs/bin/x86_64/init/2026-10-26")
++PKG = Path("depot/lab/pkg/web_browser/local")
++RAW = Path("depot/lab/raw/web_browser/local")
++BIN = Path("depot/lab/bin/x86_64/web_browser/local/web_browser")
++WB02 = "9cef447a268682366023efad18c204e397694964cb686f783175b2fe62997e02"
++COMMON = ("PD", "CPU", "RM", "LOG", "Timer", "Rtc")
++PRIVATE = ("Gui", "Nic")
++
++
++def digest(file):
++    with file.open("rb") as data:
++        return hashlib.file_digest(data, "sha256").hexdigest()
++
++
++def readback(volume, name, source):
++    with subprocess.Popen(["debugfs", "-R", f"cat /{name}", volume],
++                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as cmd:
++        observed = hashlib.file_digest(cmd.stdout, "sha256").hexdigest()
++    if cmd.returncode or not source.stat().st_size or digest(source) != observed:
++        raise RuntimeError(f"Disk readback differs for {name}")
++    print("Verified", observed, name, flush=True)
++
++
++def resources():
++    # Resolve the additional browser modules from its existing package.
++    inputs = {INIT / "init": ROOT / INIT / "init"}
++    archives = ["genodelabs/src/init/2026-10-26"]
++    for name in (APP / "pkg/archives").read_text().splitlines():
++        if "vfs_qtwebengine_shm" in name:
++            continue
++        archives.append(name)
++        if name.startswith("cproc/src/"):
++            base = Path("depot") / name.replace("/src/", "/bin/x86_64/")
++            files = list((ROOT / base).glob("*.lib.so"))
++            if not files:
++                raise RuntimeError(f"Missing {base} modules")
++            for file in files:
++                inputs[base / file.name] = file
++    fonts = Path("depot/genodelabs/raw/ttf-bitstream-vera-minimal/2019-02-25")
++    for name in ("Vera.ttf", "VeraMono.ttf"):
++        inputs[fonts / name] = ROOT / fonts / name
++    assets = ROOT / "build/headless-lab/early/browser-depot/lab/raw/web_browser/local"
++    for name in ("icudtl.dat", "headless_lib_data.pak", "headless_lib_strings.pak", "fonts.conf"):
++        inputs[RAW / name] = assets / name
++    return inputs, archives
++
++
++def child(browser, files, ram_mib, caps, desktop):
++    role = "browser" if browser else "renderer"
++    nic = "      + dir socket | + lwip | dhcp: yes\n" if browser else ""
++    socket = " | socket: /socket" if browser else ""
++    mode = " | desktop: yes" if desktop and browser else ""
++    cfg = f"""\
+++ start content_{role} | ram: {ram_mib}M | caps: {caps}
++  + binary web_browser
++  + config | browser: {"yes" if browser else "no"}{mode}
++    + vfs
++      + dir dev
++        + dir pipe | + pipe
++        + device log | + log
++        + device random | + jitterentropy
++        + device urandom | + jitterentropy
++        + device rtc | + rtc
++{nic}      + dir tmp | + ram
++      + dir assets
++        + rom icudtl.dat
++        + rom headless_lib_data.pak
++        + rom headless_lib_strings.pak
++      + dir fonts
++        + rom Vera.ttf
++        + rom VeraMono.ttf
++      + dir etc
++        + dir fonts
++          + rom fonts.conf | binary: no
++    + libc | stdout: /dev/log | stderr: /dev/log | pipe: /dev/pipe
++           | rng: /dev/urandom | rtc: /dev/rtc | pid: {1 if browser else 2}{socket}
++      + mmap | align_log2: 21
++"""
++    if browser:
++        cfg += "  + provides | + service Transport\n"
++    cfg += "  + route\n"
++    for service in COMMON + (PRIVATE if browser else ()):
++        cfg += f"    + service {service} | + parent\n"
++    if browser and desktop:
++        # Preserve the browser -> offer label expected by js_bus.
++        cfg += "    + service Report | label: offer | + parent | label: offer\n"
++    if not browser:
++        cfg += "    + service Transport | + child content_browser\n"
++    for name in files:
++        mode = "unscoped_label" if name in ("web_browser", "ld.lib.so") else "label"
++        cfg += f"    + service ROM | {mode}: {name} | + parent | label: {name}\n"
++    return cfg
++
++
++def check_routes(config, desktop):
++    for name in ("content_browser", "content_renderer"):
++        def entries(query):
++            selector = f"config | + start {name} | {query}"
++            return set(subprocess.check_output(
++                [ROOT / "tool/hid", "get", selector, config], text=True).splitlines())
++
++        services = entries("+ route | + service | : name")
++        modules = entries("+ route | + service ROM | + parent | : label")
++        directories = entries("+ config | + vfs | + dir | : name")
++        browser = name == "content_browser"
++        expected = set(COMMON) | {"ROM"} | ({"Nic", "Gui"} if browser else {"Transport"})
++        if desktop and browser:
++            expected.add("Report")
++            if (entries("+ route | + service Report | : label") != {"offer"} or
++                    entries("+ route | + service Report | + parent | : label") != {"offer"} or
++                    entries("+ config | : desktop") != {"yes"}):
++                raise RuntimeError("Missing desktop offer route or window setting")
++        if (services != expected or ("socket" in directories) != browser or
++                ("vfs_lwip.lib.so" in modules) != browser or
++                (not browser and entries("+ route | + service Transport | + child | : name")
++                 != {"content_browser"})):
++            raise RuntimeError(f"Unexpected service routes for {name}")
++        print(name, "services", sorted(services), "VFS", sorted(directories), flush=True)
++
++
++def package(desktop=False):
++    inputs, archives = resources()
++    name = "desk_browser" if desktop else "web_browser"
++    dest = WORK / "desktop" if desktop else WORK
++    dest.mkdir(parents=True, exist_ok=True)
++    if desktop:
++        archives.append("lab/raw/desk_browser/local")
++    files = {p.name for p in inputs if p.name != "init"}
++    files.add("web_browser")
++    # ld.lib.so is supplied by the boot system, outside the disk depot.
++    files.add("ld.lib.so")
++    allowed = files - {"vfs_lwip.lib.so"}
++    config = "config\n+ parent-provides\n"
++    for service in ("ROM",) + COMMON + PRIVATE + (("Report",) if desktop else ()):
++        config += f"  + service {service}\n"
++    # Split web_browser/pkg/runtime's budget evenly across two PDs.
++    # The whole desktop has 5,872 MiB for init. Preserve Folio's 2 GiB.
++    # The supervisor receives the init package's own baseline in addition.
++    ram_mib, caps = 2048 // 2, 10000 // 2
++    total = 2 * caps + 100
++    for browser in (True, False):
++        names = sorted(files if browser else allowed)
++        config += child(browser, names, ram_mib, caps, desktop)
++    proposal = "  + report offer\n" if desktop else ""
++    runtime = (f"runtime | ram: {2 * ram_mib + 4}M | caps: {total} | binary: init | "
++               f"config: {name}.config\n+ requires\n{proposal}  + gui\n  + nic\n  + rtc\n  + rm\n"
++               f"+ content\n  + rom init\n  + rom {name}.config\n")
++    runtime += "".join(f"  + rom {name}\n" for name in sorted(files))
++    for filename, data in (("runtime", runtime + "-\n"), (name + ".config", config + "-\n"),
++                           ("archives", "\n".join(archives) + "\n")):
++        (dest / filename).write_text(data)
++    for schema, document in ((INIT / "init.hsd", name + ".config"),
++                             (Path("repos/gems/src/app/depot_deploy/pkg_runtime.hsd"), "runtime")):
++        subprocess.run([ROOT / "tool/hid", "check", "--hsd-dir", ROOT / schema.parent,
++                        "--schema", ROOT / schema, dest / document], check=True)
++    check_routes(dest / (name + ".config"), desktop)
++    print(config, runtime, flush=True)
++    raw = Path("depot/lab/raw") / name / "local"
++    pkg = Path("depot/lab/pkg") / name / "local"
++    return inputs, {BIN: BINARY, raw / (name + ".config"): dest / (name + ".config"),
++                    pkg / "runtime": dest / "runtime", pkg / "archives": dest / "archives"}
++
++
++def main():
++    args = argparse.ArgumentParser(description=__doc__)
++    args.add_argument("--desktop", action="store_true",
++                      help="Generate checked desk_browser files in build/split-browser/desktop")
++    args.add_argument("wb02", type=Path, nargs="?")
++    args.add_argument("name", nargs="?", help="New image basename under build/split-browser")
++    opts = args.parse_args()
++    if opts.desktop:
++        if opts.wb02 or opts.name:
++            args.error("--desktop produces the package inputs only")
++        _, files = package(desktop=True)
++        for destination, source in files.items():
++            print(destination, "<-", source)
++        return
++    if not opts.wb02 or not opts.name:
++        args.error("Expected wb02 disk and new image basename")
++    if not re.fullmatch(r"[a-zA-Z0-9_-]+", opts.name):
++        args.error("Expected an image basename")
++    image = WORK / (opts.name + ".img")
++    if image.exists() or image.is_symlink():
++        raise FileExistsError(image)
++    if digest(opts.wb02) != WB02:
++        raise RuntimeError("Expected the verified GENODE-009 wb02 image")
++    deps = subprocess.check_output(["readelf", "-d", BINARY], text=True)
++    needed = set(re.findall(r"\(NEEDED\).*?\[(.*?)\]", deps))
++    if needed != {f"{lib}.lib.so" for lib in ("ld", "libc", "libm", "stdcxx", "expat", "nss3")}:
++        raise RuntimeError(f"Unexpected program dependencies: {needed}")
++    part = subprocess.check_output(["sgdisk", "-i", "3", opts.wb02], text=True)
++    offset = 512 * int(re.search(r"First sector:\s+(\d+)", part)[1])
++    inputs, replacements = package()
++    subprocess.run(["cp", "--reflink=auto", "--sparse=always", "--no-clobber",
++                    opts.wb02, image], check=True)
++    volume = str(image) + "?offset=" + str(offset)
++    commands = "".join(f"rm /{name}\nwrite {source} /{name}\n"
++                       for name, source in replacements.items())
++    subprocess.run(["debugfs", "-w", "-f", "-", volume], input=commands, text=True, check=True)
++    for name, source in (inputs | replacements).items():
++        readback(volume, name, source)
++    subprocess.run(["sgdisk", "-v", image], check=True)
++    print("Split browser disk", digest(image), image)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/repos/gems/experiments/split_browser/patches/gn/browser.cc.patch b/repos/gems/experiments/split_browser/patches/gn/browser.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..592fa8a8c24cb0b952693f00de0ac2331a794916
+--- /dev/null
++++ b/repos/gems/experiments/split_browser/patches/gn/browser.cc.patch
+@@ -0,0 +1,97 @@
++--- a/gn/browser.cc
+++++ b/gn/browser.cc
++@@ -1,3 +1,10 @@
++-// One independent public browser. No V8 object or JS binding from a local app
++-// is installed in this Content embedder. The diagnostic renderer shares its
++-// process with the browser and therefore cannot be used for personal data.
+++// One public tab and a separate Genode renderer. Chromium's POSIX sandbox
+++// is disabled. The two protection domains have different service routes.
+++#include "native_launch.h"
+++#include <unistd.h>
+++#include "content/public/browser/navigation_entry.h"
+++#include "content/public/browser/network_service_util.h"
+++#include "content/public/browser/render_frame_host.h"
+++#include "content/public/browser/render_process_host.h"
+++#include "mojo/core/embedder/embedder.h"
+++#include "net/http/http_response_headers.h"
++@@ -89 +96 @@
++-    std::fprintf(stderr, "web_browser started %dx%d single process, temporary profile\n",
+++    std::fprintf(stderr, "web_browser started %dx%d split renderer, temporary profile\n",
++@@ -169,0 +177,6 @@
+++      const auto pid =
+++          web_contents()->GetPrimaryMainFrame()->GetProcess()->GetProcess().Pid();
+++      CHECK(pid == genode_renderer::kRendererPid && pid != getpid());
+++      const auto* response = handle->GetResponseHeaders();
+++      std::fprintf(stderr, "Web split browser pid=%d renderer pid=%d status=%d\n",
+++                   getpid(), pid, response ? response->response_code() : 0);
++@@ -175,0 +189,6 @@
+++  }
+++
+++  void TitleWasSet(content::NavigationEntry* entry) override {
+++    if (entry && !entry->GetTitle().empty())
+++      std::fprintf(stderr, "Web split document title received, units=%zu\n",
+++                   entry->GetTitle().size());
++@@ -444,8 +463,21 @@
++-extern "C" int browser_main(const Browser_view* view) {
++-  const std::string size = "--window-size=" + std::to_string(view->width) + "," +
++-                           std::to_string(view->height - genode_browser::Toolbar::kHeight);
++-  const char* argv[] = {"web_browser", "--single-process", "--no-sandbox",
++-                        "--use-gl=disabled", "--disable-gpu", "--disable-gpu-compositing",
++-                        "--no-system-proxy-config-service", "--lang=en-US", size.c_str()};
++-  constexpr int argc = std::size(argv);
++-  base::CommandLine::Init(argc, argv);
+++int genode_renderer::Run(bool browser, std::vector<std::string> args) {
+++  const Browser_view* window = nullptr;
+++  if (browser) {
+++    content::ForceInProcessNetworkService();
+++    const auto& view = browser_view();
+++    const std::string size = "--window-size=" + std::to_string(view.width) + "," +
+++                             std::to_string(view.height - genode_browser::Toolbar::kHeight);
+++    args = {"web_browser", "--no-sandbox", "--no-zygote", "--use-gl=disabled",
+++            "--disable-gpu", "--disable-gpu-compositing", "--in-process-gpu",
+++            "--no-system-proxy-config-service", "--lang=en-US",
+++            "--renderer-process-limit=1", "--disable-site-isolation-trials", size};
+++    window = &view;
+++  }
+++  std::vector<const char*> argv;
+++  for (const auto& arg : args)
+++    argv.push_back(arg.c_str());
+++  argv.push_back(nullptr);
+++  base::CommandLine::Init(args.size(), argv.data());
+++  const auto& command = *base::CommandLine::ForCurrentProcess();
+++  CHECK(!command.HasSwitch("single-process"));
+++  CHECK(command.GetSwitchValueASCII("type") == (browser ? "" : "renderer"));
++@@ -453,10 +485,16 @@
++-  // This absolute directory is supplied by the read-only ROM mount.
++-  // Chromium's default override also tries to create an absent directory.
++-  for (const int key : {base::DIR_ASSETS, base::DIR_EXE})
++-    if (!base::PathService::OverrideAndCreateIfNeeded(
++-            key, assets, /*is_absolute=*/true, /*create=*/false))
++-      return 1;
++-  genode_browser::Browser host(*view);
++-  auto browser = std::make_unique<headless::HeadlessBrowserImpl>(
++-      base::BindOnce(&genode_browser::Browser::Start, base::Unretained(&host)));
++-  headless::HeadlessContentMainDelegate delegate(std::move(browser));
+++  for (const int key : {
+++#if defined(TOOLKIT_QT)
+++           base::DIR_QT_LIBRARY_DATA,
+++#endif
+++           base::DIR_ASSETS, base::DIR_EXE})
+++    CHECK(base::PathService::OverrideAndCreateIfNeeded(
+++        key, assets, /*is_absolute=*/true, /*create=*/false));
+++  std::unique_ptr<genode_browser::Browser> host;
+++  if (window)
+++    host = std::make_unique<genode_browser::Browser>(*window);
+++  auto headless = std::make_unique<headless::HeadlessBrowserImpl>(base::BindOnce(
+++      [](genode_browser::Browser* owner, headless::HeadlessBrowser* started) {
+++        CHECK(owner && mojo::core::IsMojoIpczEnabled());
+++        owner->Start(started);
+++      }, base::Unretained(host.get())));
+++  headless::HeadlessContentMainDelegate delegate(std::move(headless));
++@@ -464,2 +502,4 @@
++-  params.argc = argc;
++-  params.argv = argv;
+++  params.argc = args.size();
+++  params.argv = argv.data();
+++  std::fprintf(stderr, "Web split ContentMain role=%s pid=%d argc=%d\n",
+++               browser ? "browser" : "renderer", getpid(), params.argc);
+diff --git a/repos/gems/experiments/split_browser/patches/gn/browser_api.h.patch b/repos/gems/experiments/split_browser/patches/gn/browser_api.h.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..640f3d3ce12252f3d9cc6516147c236c5fb29323
+--- /dev/null
++++ b/repos/gems/experiments/split_browser/patches/gn/browser_api.h.patch
+@@ -0,0 +1,8 @@
++--- a/gn/browser_api.h
+++++ b/gn/browser_api.h
++@@ -2 +2 @@
++-// All pointers are borrowed until browser_main returns. Callbacks run on the
+++// All pointers are borrowed until ContentMain returns. Callbacks run on the
++@@ -30 +30 @@
++-extern "C" int browser_main(const Browser_view *);
+++const Browser_view& browser_view();
+diff --git a/repos/gems/experiments/split_browser/patches/gn/toolbar.cc.patch b/repos/gems/experiments/split_browser/patches/gn/toolbar.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..9d71b1b6ff6ab51f061859a6ed8de3ae8dc1ce6d
+--- /dev/null
++++ b/repos/gems/experiments/split_browser/patches/gn/toolbar.cc.patch
+@@ -0,0 +1,11 @@
++--- a/gn/toolbar.cc
+++++ b/gn/toolbar.cc
++@@ -54 +54 @@
++-  address_ = !committed.is_valid() || committed == GURL(kStart) || committed.IsAboutBlank()
+++  address_ = !committed.is_valid() || committed.IsAboutBlank()
++@@ -283 +283 @@
++-  c.drawString("Single process", status_left, 26, font, p);
+++  c.drawString("Separate renderer", status_left, 26, font, p);
++@@ -285 +285 @@
++-  const char* status = offer_status_.empty() ? "Temporary profile" : offer_status_.c_str();
+++  const char* status = offer_status_.empty() ? "Public testing only" : offer_status_.c_str();
+diff --git a/repos/gems/experiments/split_browser/patches/gn/toolbar.h.patch b/repos/gems/experiments/split_browser/patches/gn/toolbar.h.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..9c2617232c1225340e53d8977e5aa35b4d66333f
+--- /dev/null
++++ b/repos/gems/experiments/split_browser/patches/gn/toolbar.h.patch
+@@ -0,0 +1,5 @@
++--- a/gn/toolbar.h
+++++ b/gn/toolbar.h
++@@ -14 +14 @@
++-inline constexpr char kStart[] = "file:///assets/start.html";
+++inline constexpr char kStart[] = "https://genode.org/";
+diff --git a/repos/gems/experiments/split_browser/patches/src/app/web_browser/main.cc.patch b/repos/gems/experiments/split_browser/patches/src/app/web_browser/main.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..c66db2f3ff9dc8ee310f96993357fb7abcd7a24b
+--- /dev/null
++++ b/repos/gems/experiments/split_browser/patches/src/app/web_browser/main.cc.patch
+@@ -0,0 +1,45 @@
++--- a/src/app/web_browser/main.cc
+++++ b/src/app/web_browser/main.cc
++@@ -7 +7,3 @@
++-#include <libc/component.h>
+++#include <atomic>
+++#include <base/attached_rom_dataspace.h>
+++#include <transport/ipcz.h>
++@@ -20 +22 @@
++-    Libc::Env &env;
+++    Genode::Env &env;
++@@ -35 +37 @@
++-    bool closed = false;
+++    std::atomic<bool> closed { false };
++@@ -111 +113 @@
++-    int run()
+++    Browser_view const &open()
++@@ -117 +119 @@
++-        gui.enqueue<Gui::Session::Command::Title>(view.id(), Gui::Title("Web"));
+++        gui.enqueue<Gui::Session::Command::Title>(view.id(), Gui::Title("Web - separate renderer"));
++@@ -120 +122 @@
++-        Browser_view const callbacks { this, area.w, area.h, drain_input,
+++        static Browser_view const callbacks { this, area.w, area.h, drain_input,
++@@ -122 +124 @@
++-        return browser_main(&callbacks);
+++        return callbacks;
++@@ -128 +130 @@
++-void Libc::Component::construct(Libc::Env &env)
+++Browser_view const &browser_view()
++@@ -130,10 +132,6 @@
++-    Libc::with_libc([&] {
++-        bool desktop = false;
++-        env.with_config([&] (Genode::Node const &config) {
++-            desktop = config.attribute_value("desktop", false);
++-        });
++-        static Window window { env, desktop };
++-        int const result = window.run();
++-        Genode::log("web_browser stopped, result=", result);
++-        env.parent().exit(result);
++-    });
+++    // The browser's worker owns the GUI. Its entrypoint still dispatches
+++    // Gui status and transport signals while ContentMain is running.
+++    auto &env = Transport::active_link->env;
+++    Genode::Attached_rom_dataspace config { env, "config" };
+++    static Window window { env, config.node().attribute_value("desktop", false) };
+++    return window.open();
+diff --git a/repos/gems/experiments/split_browser/proof.py b/repos/gems/experiments/split_browser/proof.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..2658697b37b5d4fa9b06f978f415a6f5879b59fe
+--- /dev/null
++++ b/repos/gems/experiments/split_browser/proof.py
+@@ -0,0 +1,116 @@
++"""Check one Sculpt split-browser run or the generated native GN graph."""
++import argparse
++from pathlib import Path
++import re
++
++
++def require(condition, message):
++    if not condition:
++        raise SystemExit(message)
++
++
++def graph():
++    root = Path(__file__).resolve().parents[4] / "build/split-browser/gn/out"
++    genode = root / "obj/genode_browser"
++    flags = (root / "toolchain.ninja").read_text()
++    require("-D__GENODE__" in flags and "-DTOOLKIT_QT" not in flags,
++            "Expected the Genode Chromium toolchain without TOOLKIT_QT")
++    rules = {name: (genode / f"{name}.ninja").read_text()
++             for name in ("browser", "transport", "entry", "window")}
++    archive = next(line for line in rules["browser"].splitlines()
++                   if line.startswith("build obj/genode_browser/libbrowser.a: alink "))
++    objects = archive.split(" |", 1)[0].split()
++    for member in ("browser/browser.o", "browser/toolbar.o", "window/window.o",
++                   "transport/channel_genode.o", "transport/platform_shared_memory_genode.o"):
++        path = "obj/genode_browser/" + member
++        require(path in objects, f"Missing archive member {path}")
++        print("Archive", path)
++    entry = "obj/genode_browser/entry/entry.o"
++    require(f"build {entry}: cxx " in rules["entry"] and entry not in objects,
++            "Genode entrypoint must be a direct object")
++    print("Direct", entry)
++    for name, rule in rules.items():
++        require("-DTOOLKIT_QT" not in rule, f"Unexpected Qt configuration in {name}")
++        if name != "browser":
++            require("-fexceptions" in rule, f"Native exceptions missing for {name}")
++    base = (root / "obj/base/base.ninja").read_text()
++    for stem in ("mapper", "region"):
++        require(f"platform_shared_memory_{stem}_posix.cc" not in base,
++                f"Unexpected POSIX {stem} implementation")
++    print("PASS GN source selection. Compilation and guest execution need separate checks.")
++
++
++def guest(path, desktop):
++    data = path.read_bytes().decode(errors="replace")
++    lines = re.sub(r"\x1b\[[0-9;]*[mK]", "", data).replace("\r", "").split("\n")
++    browser = "[init -> runtime -> browser -> content_browser] "
++    renderer = "[init -> runtime -> browser -> content_renderer] "
++
++    def once(marker):
++        require(sum(marker in row for row in lines) == 1, f"Expected exactly one {marker}")
++
++    cursor = 0
++
++    def after(marker):
++        nonlocal cursor
++        for i in range(cursor, len(lines)):
++            if marker in lines[i]:
++                cursor = i + 1
++                print(cursor, lines[i])
++                return
++        raise SystemExit(f"Missing {marker} after line {cursor}")
++
++    for marker in (browser + "Content native endpoint pid=1",
++                   renderer + "Content native endpoint pid=2",
++                   browser + "Content dispatching renderer argc=",
++                   renderer + "Genode ChildThreadImpl accepted Content invitation pipes=3"):
++        once(marker)
++    for marker in (renderer + "lwIP Nic", renderer + "web_browser offered",
++                   "Web grants unknown", "Web grants release", "Web grants live=",
++                   "Content rejected POSIX attachment", "FATAL:"):
++        require(not any(marker in line for line in lines), f"Unexpected diagnostic {marker}")
++    after(browser + "Web split ContentMain role=browser pid=1")
++    after(browser + "Content dispatching renderer")
++    after(renderer + "Web split ContentMain role=renderer pid=2")
++    after(renderer + "Genode ChildThreadImpl accepted Content invitation pipes=3")
++    sites = ["genode.org"] if desktop else ["genode.org"] * 3 + ["en.wikipedia.org"]
++    size = "1024x932" if desktop else "960x580"
++    for generation, site in enumerate(sites, 1):
++        after(browser + "Web split browser pid=1 renderer pid=2 status=200")
++        after(browser + f"web_browser navigation origin=https://{site} committed=1 net=0")
++        after(browser + f"web_browser content frame {size} generation={generation}")
++    if desktop:
++        for role in ("store", "monitor", "notices", "console"):
++            once(f"-> js_{role}] standalone V8")
++        once("-> panel] blink Blink first frame")
++        after(browser + "web_browser offered page bytes=")
++        after("-> js_store] committed bytes=")
++        after("-> panel] blink collection revision=")
++    else:
++        grants = [tuple(map(int, match.groups())) for line in lines if line.startswith(browser)
++                  if (match := re.search(r"Web grants cumulative=(\d+) live=(\d+) peak=(\d+) limit=(\d+)", line))]
++        require(any(total > limit and 0 < live <= peak <= limit
++                    for total, live, peak, limit in grants),
++                "No evidence of reuse beyond the grant limit")
++        print("Last grant sample (cumulative, live, peak, limit)", grants[-1])
++    for role in (browser, renderer):
++        samples = [line for line in lines if line.startswith(role + "Web PD sampled peaks")]
++        if samples:
++            print(samples[-1])
++    print("PASS ordered guest events. Inspect the captured frames separately.")
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("log", type=Path, nargs="?")
++    mode = parser.add_mutually_exclusive_group()
++    mode.add_argument("--desktop", action="store_true",
++                      help="Check first Genode page, offer, confirmed save and Folio update")
++    mode.add_argument("--graph", action="store_true", help="Check generated GN files only")
++    options = parser.parse_args()
++    if options.graph:
++        graph()
++    elif options.log:
++        guest(options.log, options.desktop)
++    else:
++        parser.error("Expected a serial log or --graph")
+diff --git a/repos/gems/experiments/split_browser/src/app/web_browser/target.mk b/repos/gems/experiments/split_browser/src/app/web_browser/target.mk
+new file mode 100644
+index 0000000000000000000000000000000000000000..f49533d6f3a6d9948b818663968db8fe59f75620
+--- /dev/null
++++ b/repos/gems/experiments/split_browser/src/app/web_browser/target.mk
+@@ -0,0 +1,14 @@
++TARGET = web_browser
++REQUIRES = x86_64
++LIBS = base libc libm stdcxx expat nss3
++
++# Link one stripped program for the two Sculpt roles.
++override DEBUG_DIR :=
++PRIVATE := $(abspath $(BUILD_BASE_DIR)/..)
++SRC_O := entry.o
++entry.o: $(PRIVATE)/entry.o
++	$(VERBOSE)ln -sf $< $@
++
++EXT_OBJECTS += -Wl,--no-whole-archive -Wl,-s -Wl,--no-keep-memory \
++               -Wl,--gc-sections -Wl,@$(PRIVATE)/browser.rsp
++$(TARGET): $(PRIVATE)/browser.rsp $(PRG_DIR)/target.mk

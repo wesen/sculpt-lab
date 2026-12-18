@@ -1,0 +1,29 @@
+qtwebengine_freebsd_nss.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ .../chromium/build/config/linux/nss/BUILD.gn       |   10 ++++------
+ 1 file changed, 4 insertions(+), 6 deletions(-)
+
+diff --git a/src/3rdparty/chromium/build/config/linux/nss/BUILD.gn b/src/3rdparty/chromium/build/config/linux/nss/BUILD.gn
+index c67cefc148..5829be15bd 100644
+--- a/src/3rdparty/chromium/build/config/linux/nss/BUILD.gn
++++ b/src/3rdparty/chromium/build/config/linux/nss/BUILD.gn
+@@ -8,11 +8,9 @@ if (is_linux || is_chromeos) {
+   # This is a dependency on NSS with no libssl3. On Linux and Chrome OS, we use
+   # NSS for platform certificate integration. We use our own TLS library, so
+   # exclude the one from NSS.
+-  pkg_config("nss") {
+-    packages = [ "nss" ]
+-    extra_args = [
+-      "-v",
+-      "-lssl3",
+-    ]
++  config("nss") {
++    if (current_toolchain != host_toolchain) {
++      libs = [ "nss3" ]
++    }
+   }
+ }

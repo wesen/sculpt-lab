@@ -1,0 +1,70 @@
+diff --git a/tool/build-sculpt-source b/tool/build-sculpt-source
+index f3dc2d41b5ba89d8fa4e6d486dd88242df8acadf..e178a65b4cd47b10dcdef96a6449f94ba01ef1ac 100755
+--- a/tool/build-sculpt-source
++++ b/tool/build-sculpt-source
+@@ -3,6 +3,16 @@
+ set -euo pipefail
+ cd "$(dirname "$0")/.."
+ manifest=${1:-build}
++profile=${2:-falkon}
++case "$profile" in
++    falkon) prefix=source ;;
++    html)
++        prefix=source-html
++        ./repos/gems/experiments/html_window/build
++        ./tool/depot/dependencies lab/pkg/x86_64/html_window/local >/dev/null
++        ;;
++    *) echo "Expected falkon or html" >&2; exit 1 ;;
++esac
+ for user in cproc genodelabs; do
+     test ! -L "depot/$user/bin"
+ done
+@@ -22,11 +32,12 @@ for kernel in sel4 hw; do
+     if [[ $kernel == hw ]]; then dir=build/hw; fi
+     RUN_OPT="--image-disk_size 1024 --image-grub2-dir $boot --image-bender $boot/boot/bender" \
+         make -C "$dir" run/sculpt_image KERNEL="$kernel" BOARD=pc \
+-            SCULPT=falkon DEPOT=tar LOG=core CROSS_DEV_PREFIX="$cross"
+-    image="../source-$kernel.img"
++            SCULPT="$profile" DEPOT=tar LOG=core CROSS_DEV_PREFIX="$cross"
++    image="../$prefix-$kernel.img"
+     cp "$dir/var/run/sculpt_image.img" "$image"
+     sgdisk --change-name='3:GENODE*' "$image"
+     sgdisk -v "$image"
++    ./tool/check-sculpt-image "$image"
+     sha256sum "$image"
+ done
+ sha256sum --quiet -c build/target.sha256
+diff --git a/tool/check-sculpt-image b/tool/check-sculpt-image
+new file mode 100755
+index 0000000000000000000000000000000000000000..2f6d9320d2d0a8679040ce9cd8e35e9564502ee3
+--- /dev/null
++++ b/tool/check-sculpt-image
+@@ -0,0 +1,28 @@
++#!/bin/bash
++# Compare on-disk runtime binaries with local output in this x86_64 worktree.
++set -euo pipefail
++cd "$(dirname "$0")/.."
++image=$1
++part=$(sgdisk -i 3 "$image")
++start=$(awk '/First sector:/ {print $3}' <<<"$part")
++length=$(awk '/Partition size:/ {print $3}' <<<"$part")
++tmp=$(mktemp -d build/readback.XXXXXXXX)
++trap 'rm -rf -- "$tmp"' EXIT
++dd if="$image" of="$tmp/volume" bs=1M iflag=skip_bytes,count_bytes \
++    skip=$((512*start)) count=$((512*length)) status=none
++debugfs -R "rdump /depot $tmp" "$tmp/volume"
++core=depot/cproc/bin/x86_64/qt6_webengine/2026-10-27-a/libQt6WebEngineCore.lib.so
++test -s "$tmp/$core"
++if [[ -d "$tmp/depot/lab" ]]; then
++    app=depot/lab/bin/x86_64/html_window/local/html_window
++    cmp depot/lab/raw/html_window/local/index.html "$tmp/depot/lab/raw/html_window/local/index.html"
++else
++    app=depot/cproc/bin/x86_64/falkon_qt6/2026-10-27/falkon
++fi
++test -s "$tmp/$app"
++# Enumerate files on the actual ext2 volume. Require matching build output for each.
++(cd "$tmp"; find depot/*/bin/x86_64 -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) >"$image.sha256"
++sha256sum -c --quiet "$image.sha256"
++wc -l "$image.sha256"
++awk -v a="$app" -v c="$core" '$2 == a || $2 == c' "$image.sha256"
++debugfs -R 'cat /boot/bender' "$tmp/volume" | cmp - build/boot/disk/boot/bender

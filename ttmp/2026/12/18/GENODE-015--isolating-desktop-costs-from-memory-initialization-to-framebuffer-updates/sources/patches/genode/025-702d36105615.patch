@@ -1,0 +1,494 @@
+diff --git a/repos/gems/experiments/blink/build b/repos/gems/experiments/blink/build
+new file mode 100755
+index 0000000000000000000000000000000000000000..dfb6120a9fd51189d4857fd108ae8f4e5a8b6c1f
+--- /dev/null
++++ b/repos/gems/experiments/blink/build
+@@ -0,0 +1,28 @@
++#!/bin/bash
++# Run from a prepared Genode source tree. Chromium generators need the project
++# Python venv and a Node binary. The compiler prefix is always the guest SDK.
++set -euo pipefail
++cd "$(dirname "$0")/../../../.."
++x=$PWD/repos/gems/experiments/blink
++export PATH="$PWD/build/venv/bin:$PWD/build/utils/usr/bin:$PATH"
++python3 "$x/configure.py"
++ninja -C build/blink/out -j6 third_party/blink/genode:document icudtl.dat \
++    gen/third_party/blink/public/resources/blink_resources.pak \
++    gen/third_party/blink/public/strings/blink_strings_en-US.pak
++
++cross=$PWD/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-
++mkdir -p depot/lab/src/blink_window
++test -e depot/lab/api || ln -s "$PWD/depot/cproc/api" depot/lab/api
++test -e depot/lab/src/blink_window/local || ln -s "$x" depot/lab/src/blink_window/local
++out=$PWD/depot/lab/bin/x86_64/blink_window/local
++if [[ -f $out.build/Makefile && $out.build/etc/build.conf -nt $x/used_apis ]]; then
++    make -j2 -C "$out.build" BLINK_ROOT="$PWD" CROSS_DEV_PREFIX="$cross"
++    mkdir -p "$out"
++    cp -L "$out.build/bin/blink_window" "$out/"
++else
++    make -j2 -f tool/depot/mk/build_bin_archive blink_window/local \
++        USER=lab SPEC=x86_64 DEPOT_DIR="$PWD/depot" KEEP_BUILD_DIR=1 \
++        BLINK_ROOT="$PWD" CROSS_DEV_PREFIX="$cross"
++fi
++readelf -d "$out/blink_window" | grep NEEDED
++"$x/stage" "$PWD/build/blink/out"
+diff --git a/repos/gems/experiments/blink/configure.py b/repos/gems/experiments/blink/configure.py
+index 2cca3f13d6b7911ce4f03fb34b620c0df93d3d00..d1190d81fccb7be651f03a2f470f9f8b80cafc23 100644
+--- a/repos/gems/experiments/blink/configure.py
++++ b/repos/gems/experiments/blink/configure.py
+@@ -1,9 +1,14 @@
+ """Generate the Genode Chromium graph against an immutable prepared depot."""
++import argparse
+ from pathlib import Path
++import runpy
+ import shutil
+ import subprocess
+ import sys
+ 
++parser = argparse.ArgumentParser(description=__doc__)
++parser.add_argument('--browser', action='store_true', help='include the internet browser target')
++options = parser.parse_args()
+ here = Path(__file__).resolve().parent
+ root = here.parents[3]
+ native = here.parent / 'native_html'
+@@ -18,11 +23,42 @@ node = shutil.which('node')
+ if not node:
+     sys.exit('Node.js is required for Chromium generators')
+ 
++# The Genode Chromium archive omits parts of WebUI's build tools. Reproduce
++# the upstream production inputs without running npm package lifecycle code.
++webui = build / 'webui'
++webui.mkdir(parents=True, exist_ok=True)
++npm = source / 'third_party/node'
++stamp = webui / 'installed.lock'
++if not (stamp.exists() and stamp.read_bytes() == (npm / 'package-lock.json').read_bytes()
++        and (webui / 'node_modules/html-minifier/src/htmlminifier.js').exists()):
++    for name in ['package.json', 'package-lock.json']:
++        shutil.copyfile(npm / name, webui / name)
++    subprocess.run(['npm', 'ci', '--ignore-scripts', '--no-bin-links', '--no-audit',
++                    '--no-fund'], cwd=webui, check=True)
++    for folder, key in [('node_modules/@types/d3', 'chromium_d3_types_index'),
++                        ('node_modules/html-minifier', 'html_minifier'),
++                        ('.', 'typescript'), ('.', 'lit_html')]:
++        with (npm / 'patches' / (key + '.patch')).open('rb') as change:
++            subprocess.run(['patch', '-p1', '--fuzz=0', '--batch'], cwd=webui / folder,
++                           stdin=change, check=True)
++    shutil.copyfile(webui / 'package-lock.json', stamp)
++
++# TypeScript root checks and Node require() use the resolved script path.
++# Place the small scripts themselves under the overlay so they see the same
++# source root as GN. All third-party source files remain unmodified.
++copies = {p.relative_to(source) for subdir in ['tools/typescript', 'tools/polymer',
++                                               'third_party/node']
++          for p in (source / subdir).iterdir() if p.suffix in ('.py', '.js', '.mjs')}
++
+ patches = {f.relative_to(here / 'patches').with_suffix(''): f
+            for f in (here / 'patches').rglob('*.patch')}
+-links = {Path('third_party/node/linux/node-linux-x64/bin/node'): Path(node).resolve(),
++links = {Path('third_party/node/node_modules'): webui / 'node_modules',
++         Path('third_party/node/linux/node-linux-x64/bin/node'): Path(node).resolve(),
+          Path('third_party/blink/genode'): here / 'renderer'}
+-private = set(patches) | set(links)
++if options.browser:
++    browser = runpy.run_path(str(here.parent / 'web_browser/prepare.py'))
++    links.update(browser['browser_links'](source, root / 'build/headless-lab'))
++private = set(patches) | set(links) | copies
+ dirs = {parent for path in private for parent in path.parents}
+ # Each parent must be a real directory before a child is written. Convert
+ # an old overlay link to a private directory when adding a new patch.
+@@ -37,8 +73,16 @@ for rel in sorted(dirs):
+         name = rel / child.name
+         if name not in dirs and name not in private and not (tree / name).is_symlink():
+             (tree / name).symlink_to(child)
++for rel in sorted(copies):
++    dest = tree / rel
++    if dest.is_symlink():
++        dest.unlink()
++    if not dest.exists() or dest.read_bytes() != (source / rel).read_bytes():
++        shutil.copy2(source / rel, dest)
+ for path, target in links.items():
+     dest = tree / path
++    if dest.is_symlink() and dest.resolve() != target.resolve():
++        dest.unlink()
+     if not dest.is_symlink():
+         dest.symlink_to(target)
+     if dest.resolve() != target.resolve():
+@@ -56,6 +100,8 @@ for path, patch in patches.items():
+ v8 = (native / 'gn/args.gn').read_text().splitlines()
+ args = '\n'.join(s for s in v8 if not s.startswith(('v8_enable_lite_mode =', 'v8_monolithic =')))
+ args += f'\ngenode_root = "{root}"\n' + (here / 'gn/args.gn').read_text()
++if options.browser:
++    args += '\ngenode_browser = true\n'
+ subprocess.run([base / 'gn/gn', 'gen', out, f'--root={tree}',
+                 f'--dotfile={here}/gn/engine.gn', f'--script-executable={sys.executable}',
+                 f'--args={args}'], cwd=root, check=True)
+diff --git a/repos/gems/experiments/blink/gn/engine.gn b/repos/gems/experiments/blink/gn/engine.gn
+index 81c21c9d7422f20e50d5ee058be42abdda7904fc..4d0d58553eee670e133dfdcb46ed1fe488466b6f 100644
+--- a/repos/gems/experiments/blink/gn/engine.gn
++++ b/repos/gems/experiments/blink/gn/engine.gn
+@@ -1,2 +1,2 @@
+ import("//.gn")
+-root = "//third_party/blink/renderer/controller:controller"
++root = "//third_party/blink/genode:suite"
+diff --git a/repos/gems/experiments/blink/patches/ui/gl/BUILD.gn.patch b/repos/gems/experiments/blink/patches/ui/gl/BUILD.gn.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..fa6a10d37ab200d49a27cf46ae0c41bc93c948da
+--- /dev/null
++++ b/repos/gems/experiments/blink/patches/ui/gl/BUILD.gn.patch
+@@ -0,0 +1,5 @@
++--- a/ui/gl/BUILD.gn
+++++ b/ui/gl/BUILD.gn
++@@ -259 +259 @@
++-    if (use_egl && !is_fuchsia) {
+++    if (use_egl && !is_fuchsia && !use_static_angle) {
+diff --git a/repos/gems/experiments/blink/pkg/archives b/repos/gems/experiments/blink/pkg/archives
+new file mode 100644
+index 0000000000000000000000000000000000000000..8cf7a5631ecb44ead8025fe9b4a71e1b68d3a400
+--- /dev/null
++++ b/repos/gems/experiments/blink/pkg/archives
+@@ -0,0 +1,11 @@
++lab/raw/blink_window/local
++lab/src/blink_window/local
++genodelabs/raw/ttf-bitstream-vera-minimal/2019-02-25
++cproc/src/expat/2026-10-27
++cproc/src/nss3/2026-10-27
++cproc/src/libc/2026-10-27-a
++cproc/src/stdcxx/2026-10-27
++cproc/src/vfs/2026-10-22
++cproc/src/vfs_jitterentropy/2026-10-22
++cproc/src/vfs_pipe/2026-10-27
++cproc/src/vfs_xoroshiro/2026-10-22
+diff --git a/repos/gems/experiments/blink/pkg/runtime b/repos/gems/experiments/blink/pkg/runtime
+new file mode 100644
+index 0000000000000000000000000000000000000000..5214b8bb36208bd36e04e218da92fd89a1c186f0
+--- /dev/null
++++ b/repos/gems/experiments/blink/pkg/runtime
+@@ -0,0 +1,26 @@
++runtime | ram: 2G | caps: 10000 | binary: blink_window | config: blink.config
+++ requires
++  + gui
++  + rtc
++  + rm
+++ content
++  + rom blink_window
++  + rom blink.config
++  + rom role
++  + rom index.html
++  + rom fonts.conf
++  + rom Vera.ttf
++  + rom VeraMono.ttf
++  + rom icudtl.dat
++  + rom blink_resources.pak
++  + rom blink_strings_en-US.pak
++  + rom expat.lib.so
++  + rom nss3.lib.so
++  + rom libc.lib.so
++  + rom libm.lib.so
++  + rom stdcxx.lib.so
++  + rom vfs.lib.so
++  + rom vfs_jitterentropy.lib.so
++  + rom vfs_pipe.lib.so
++  + rom vfs_xoroshiro.lib.so
++-
+diff --git a/repos/gems/experiments/blink/raw/blink.config b/repos/gems/experiments/blink/raw/blink.config
+new file mode 100644
+index 0000000000000000000000000000000000000000..787facfcd40aff9c67cb96d48fcfaeea94f801e1
+--- /dev/null
++++ b/repos/gems/experiments/blink/raw/blink.config
+@@ -0,0 +1,30 @@
++config
+++ vfs
++  + dir dev
++    + dir     pipe    | + pipe
++    + device  log     | + log
++    + device  entropy | + jitterentropy
++    + device  random  | + xoroshiro | seed_path: /dev/entropy
++    + device  urandom | + xoroshiro | seed_path: /dev/entropy
++    + device  rtc     | + rtc
++  + dir tmp | + ram
++  + dir fonts
++    + rom Vera.ttf
++    + rom VeraMono.ttf
++  + dir etc
++    + dir fonts
++      + rom fonts.conf | binary: no
++  + rom role | binary: no
++  + rom index.html | binary: no
++  + rom blink_resources.pak
++  + rom blink_strings_en-US.pak
++  + rom icudtl.dat
+++ libc
++  |    stdout: /dev/log
++  |    stderr: /dev/log
++  |    pipe:   /dev/pipe
++  |    rtc:    /dev/rtc
++  |    rng:    /dev/urandom
++  |    pid:    1
++  + mmap | align_log2: 21
++-
+diff --git a/repos/gems/experiments/blink/raw/counter.html b/repos/gems/experiments/blink/raw/counter.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..b3baf3c583ec31622f1ff3a5919f7c1ee7c1aa5b
+--- /dev/null
++++ b/repos/gems/experiments/blink/raw/counter.html
+@@ -0,0 +1,64 @@
++<!doctype html>
++<html lang="en">
++<meta charset="utf-8">
++<title>Counter · @title@</title>
++<style>
++* { box-sizing: border-box }
++:root { color: #152d2d; background: #fbfbf8; font: 16px "Bitstream Vera Sans", sans-serif; --ink: @ink@; --wash: @wash@ }
++body { margin: 0 }
++main { display: flex; flex-direction: column; height: 100vh; padding: 30px 36px }
++header,footer,form { display: flex; align-items: center; gap: 12px }
++header { font-weight: bold; font-size: 18px; letter-spacing: -.5px }
++header span { color: var(--ink); background: var(--wash); border-radius: 11px; display:grid; place-items:center; width: 39px; height: 39px }
++header small { margin-left: auto; color:#59716c; font: 13px "Bitstream Vera Sans Mono",monospace }
++section { flex: 1; display:flex; flex-direction:column; justify-content:center }
++label,footer { color: #516461; font-size: 14px }
++output { display: block; font-weight: bold; font-size: 94px; line-height: 1.2; letter-spacing: -6px; overflow-wrap: anywhere }
++input,button { font: inherit; border-radius: 10px; height: 51px; padding: 0 17px }
++input { width: 0; flex: 1; background: #fff; color: inherit; border: 1px solid #bac8c4 }
++form { margin: 10px 0 30px }
++button { background: var(--ink); color: white; border: none; font-weight: bold; display:flex; align-items:center; gap:9px; padding-inline:24px }
++button:hover { filter:brightness(.92) }
++button:active { transform:translateY(1px) }
++:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px }
++footer { border-top: 1px solid #dce3df; padding-top: 20px; justify-content: space-between; font-size:13px }
++footer b { font-weight: normal; color: var(--ink) }
++</style>
++<main>
++<header>
++  <span><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5v14 M10 5v14 M15 5v14 M20 5v14 M2 17L22 7"/></svg></span>
++  Counter @title@ <small id="size"></small>
++</header>
++<section><label for="count">Total</label><output id="count">@initial@</output></section>
++<label for="amount">Amount to add</label>
++<form><input id="amount" name="amount" type="number" min="0" value="@step@" required>
++<button><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12M8 2v12"/></svg>Add</button></form>
++<footer><span>Local document</span><b id="events" role="status">Ready</b></footer>
++</main>
++<script>
++const count = document.querySelector("output")
++const amount = document.querySelector("input")
++const statusLabel = document.querySelector("#events")
++const model = {total: Number(count.value), count}
++const known = new WeakSet([model, count])
++function check(origin) {
++  if (!known.has(model) || !known.has(model.count) ||
++      document.querySelector("output") !== model.count ||
++      !genode.identity(model, model.count)) throw Error("Document identity changed")
++  genode.log(origin + " @title@ count=" + model.count.value + " amount=" + amount.value)
++}
++document.querySelector("#size").textContent = innerWidth + " × " + innerHeight
++document.querySelector("form").addEventListener("submit", event => {
++  event.preventDefault()
++  const delta = amount.valueAsNumber
++  if (!Number.isSafeInteger(model.total + delta)) return
++  model.total += delta
++  count.value = String(model.total)
++  statusLabel.textContent = "Added " + delta
++  check("submit")
++})
++genode.onstate = text => check(JSON.parse(text).topic)
++amount.focus()
++check("start")
++</script>
++</html>
+diff --git a/repos/gems/experiments/blink/raw/fonts.conf b/repos/gems/experiments/blink/raw/fonts.conf
+new file mode 100644
+index 0000000000000000000000000000000000000000..66b2519592c13efa44359d8105c886a78adbb040
+--- /dev/null
++++ b/repos/gems/experiments/blink/raw/fonts.conf
+@@ -0,0 +1,9 @@
++<?xml version="1.0"?>
++<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
++<fontconfig>
++  <dir>/fonts</dir>
++  <cachedir>/tmp</cachedir>
++  <alias><family>sans-serif</family><prefer><family>Bitstream Vera Sans</family></prefer></alias>
++  <alias><family>serif</family><prefer><family>Bitstream Vera Sans</family></prefer></alias>
++  <alias><family>monospace</family><prefer><family>Bitstream Vera Sans Mono</family></prefer></alias>
++</fontconfig>
+diff --git a/repos/gems/experiments/blink/renderer/BUILD.gn b/repos/gems/experiments/blink/renderer/BUILD.gn
+index 1198d6966a240afc9cf66ae22c017a917fef4028..e7d70c5d9a10043d54f17eea0d799ccfc46ee7e0 100644
+--- a/repos/gems/experiments/blink/renderer/BUILD.gn
++++ b/repos/gems/experiments/blink/renderer/BUILD.gn
+@@ -27,3 +27,14 @@ static_library("document") {
+     "//v8",
+   ]
+ }
++
++declare_args() {
++  genode_browser = false
++}
++
++group("suite") {
++  deps = [ ":document" ]
++  if (genode_browser) {
++    deps += [ "//genode_browser:browser" ]
++  }
++}
+diff --git a/repos/gems/experiments/blink/stage b/repos/gems/experiments/blink/stage
+new file mode 100755
+index 0000000000000000000000000000000000000000..302a9d39cc938d0fe8d0fc3732af21d872497f91
+--- /dev/null
++++ b/repos/gems/experiments/blink/stage
+@@ -0,0 +1,25 @@
++#!/bin/bash
++# Assemble two ROM-backed applications from the same binary and resource packs.
++set -euo pipefail
++cd "$(dirname "$0")/../../../.."
++gn=$1
++x=$PWD/repos/gems/experiments/blink
++raw=depot/lab/raw/blink_window/local
++mkdir -p "$raw"
++cp "$gn/icudtl.dat" "$gn/gen/third_party/blink/public/resources/blink_resources.pak" \
++   "$gn/gen/third_party/blink/public/strings/blink_strings_en-US.pak" \
++   "$x/raw/"{blink.config,fonts.conf} "$raw/"
++
++source "$x/../html_window/counters.inc"
++install_counter() {
++    local role=$1 initial=$2 increment=$3 title=Alpha ink=0d6855 wash=daf0e6
++    if [[ $role == beta ]]; then title=Beta; ink=5144a0; wash=ebe8fd; fi
++    local raw=depot/lab/raw/blink_$role/local pkg=depot/lab/pkg/blink_$role/local
++    mkdir -p "$raw" "$pkg"
++    cp "$x/pkg/"{runtime,archives} "$pkg/"
++    echo "lab/raw/blink_$role/local" >>"$pkg/archives"
++    printf %s "$role" >"$raw/role"
++    sed -e "s/@title@/$title/g" -e "s/@initial@/$initial/g" -e "s/@step@/$increment/g" \
++        -e "s/@ink@/#$ink/g" -e "s/@wash@/#$wash/g" "$x/raw/counter.html" >"$raw/index.html"
++}
++install_pair
+diff --git a/repos/gems/sculpt/blink-pc.sculpt b/repos/gems/sculpt/blink-pc.sculpt
+new file mode 100644
+index 0000000000000000000000000000000000000000..b5cf26295f3f4cbc42f6be66b637ecbf920ed732
+--- /dev/null
++++ b/repos/gems/sculpt/blink-pc.sculpt
+@@ -0,0 +1,9 @@
++platform: pc
++system: pc
++gpu: intel
++import: pkg/sculpt_drivers-pc
++deploy: blink_duo
++depot_on_disk: yes
++depot: genodelabs cproc
++presets: empty blink_duo
++build: app/pc_discover app/sculpt_manager
+diff --git a/repos/gems/sculpt/deploy/blink_duo b/repos/gems/sculpt/deploy/blink_duo
+new file mode 100644
+index 0000000000000000000000000000000000000000..d49e903c63e4aacdfd61989ebe33758799d1c022
+--- /dev/null
++++ b/repos/gems/sculpt/deploy/blink_duo
+@@ -0,0 +1,32 @@
++deploy | info: local Blink documents
++
+++ option board   | required: yes
+++ option sculpt  | required: yes
+++ option managed | required: yes
++
+++ option recall_fs
+++ option duo_wm
+++ option black_hole
+++ option system_clock
++
+++ child html_backdrop | pkg: sticks_blue_backdrop | priority: bg
++  + connect | + gui | + child gui | label: backdrop
++  + config
++    + libc
++    + vfs
++      + rom genode_logo.png
++      + rom grid.png
++    + fill | color: #142d32
++
+++ child html_alpha | pkg: lab/pkg/blink_alpha/local
++  + connect
++    + rm  | + parent
++    + rtc | + child system_clock
++    + gui | + child wm
++
+++ child html_beta | pkg: lab/pkg/blink_beta/local
++  + connect
++    + rm  | + parent
++    + rtc | + child system_clock
++    + gui | + child wm
++-
+diff --git a/tool/build-sculpt-source b/tool/build-sculpt-source
+index 2bd3f41c37211a406caf632304422462d8946136..a60f4a12c7362d69bd719ef4400b4b0353f228aa 100755
+--- a/tool/build-sculpt-source
++++ b/tool/build-sculpt-source
+@@ -6,9 +6,12 @@ manifest=${1:-build}
+ profile=${2:-falkon}
+ case "$profile" in
+     falkon) prefix=source ;;
+-    html|duo|native)
++    html|duo|native|blink)
+         prefix=source-$profile
+-        if [[ $profile == native ]]; then
++        if [[ $profile == blink ]]; then
++            ./repos/gems/experiments/blink/build
++            packages=(blink_alpha blink_beta)
++        elif [[ $profile == native ]]; then
+             ./repos/gems/experiments/native_html/build
+             packages=(native_alpha native_beta)
+         else
+@@ -20,7 +23,7 @@ case "$profile" in
+             ./tool/depot/dependencies lab/pkg/x86_64/"$pkg"/local >/dev/null
+         done
+         ;;
+-    *) echo "Expected falkon, html, duo or native" >&2; exit 1 ;;
++    *) echo "Expected falkon, html, duo, native or blink" >&2; exit 1 ;;
+ esac
+ for user in cproc genodelabs; do
+     test ! -L "depot/$user/bin"
+diff --git a/tool/check-sculpt-image b/tool/check-sculpt-image
+index bd2d1f21026886c853cd38338a93eb79f10bc0c5..a3407b00b9b2eaa6b1e094873c0e8f175d58abdf 100755
+--- a/tool/check-sculpt-image
++++ b/tool/check-sculpt-image
+@@ -12,9 +12,15 @@ dd if="$image" of="$tmp/volume" bs=1M iflag=skip_bytes,count_bytes \
+     skip=$((512*start)) count=$((512*length)) status=none
+ debugfs -R "rdump /depot $tmp" "$tmp/volume"
+ core=depot/cproc/bin/x86_64/qt6_webengine/2026-10-27-a/libQt6WebEngineCore.lib.so
+-if [[ ${2:-} == native || -d "$tmp/depot/lab/raw/native_alpha" ]]; then
++if [[ ${2:-} == native || -d "$tmp/depot/lab/raw/native_alpha" ||
++      ${2:-} == blink || -d "$tmp/depot/lab/raw/blink_window" ]]; then
+     app=depot/lab/bin/x86_64/native_html/local/native_html
+-    for name in native_alpha native_beta native_html duo_layouter; do
++    packages=(native_alpha native_beta native_html duo_layouter)
++    if [[ ${2:-} == blink || -d "$tmp/depot/lab/raw/blink_window" ]]; then
++        app=depot/lab/bin/x86_64/blink_window/local/blink_window
++        packages=(blink_alpha blink_beta blink_window duo_layouter)
++    fi
++    for name in "${packages[@]}"; do
+         for file in depot/lab/raw/"$name"/local/*; do cmp "$file" "$tmp/$file"; done
+     done
+     # Check all files, including late-loaded plugins outside the app's ELF graph.
+@@ -40,12 +46,14 @@ for f in sorted((root / "depot").rglob("*")):
+     if any(qt.search(name) for name in deps):
+         raise SystemExit(f"Qt dependency in {f}: {deps}")
+     if f == app:
+-        print("native_html NEEDED", *deps)
+-        if set(deps) != {"ld.lib.so","libc.lib.so","libm.lib.so","stdcxx.lib.so"}:
+-            raise SystemExit("Unexpected native_html dependencies")
++        print(app.name, "NEEDED", *deps)
++        required = {"ld.lib.so","libc.lib.so","libm.lib.so","stdcxx.lib.so"}
++        allowed = required | ({"expat.lib.so","nss3.lib.so"} if app.name == "blink_window" else set())
++        if not required <= set(deps) <= allowed:
++            raise SystemExit(f"Unexpected {app.name} dependencies: {deps}")
+ with app.open("rb") as stream:
+     if stream.read(4) != b"\x7fELF":
+-        raise SystemExit("native_html is not an ELF file")
++        raise SystemExit(f"{app.name} is not an ELF file")
+ print(f"Checked {checked} ELF files and all depot paths for Qt")
+ END_AUDIT
+ elif [[ -d "$tmp/depot/lab" ]]; then
+@@ -64,7 +72,7 @@ elif [[ -d "$tmp/depot/lab" ]]; then
+ else
+     app=depot/cproc/bin/x86_64/falkon_qt6/2026-10-27/falkon
+ fi
+-if [[ $app != */native_html ]]; then test -s "$tmp/$core"; fi
++if [[ $app != */native_html && $app != */blink_window ]]; then test -s "$tmp/$core"; fi
+ test -s "$tmp/$app"
+ # Enumerate files on the actual ext2 volume. Require matching build output for each.
+ (cd "$tmp"; find depot/*/bin/x86_64 -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) >"$image.sha256"

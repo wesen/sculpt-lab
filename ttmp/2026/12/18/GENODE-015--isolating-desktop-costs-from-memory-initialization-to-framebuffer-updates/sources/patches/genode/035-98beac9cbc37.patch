@@ -1,0 +1,31 @@
+diff --git a/repos/gems/sculpt/workspace-pc.sculpt b/repos/gems/sculpt/workspace-pc.sculpt
+index a8b1cfd404f133dacc7fd767f3c43ae6889ffe49..a565779c8b2cdb4ec5402545d9b991a93e67e77b 100644
+--- a/repos/gems/sculpt/workspace-pc.sculpt
++++ b/repos/gems/sculpt/workspace-pc.sculpt
+@@ -6,4 +6,4 @@ deploy: workspace
+ depot_on_disk: yes
+ depot: genodelabs cproc
+ presets: empty workspace
+-build: app/pc_discover app/sculpt_manager
++build: app/pc_discover app/sculpt_manager lib/sandbox
+diff --git a/repos/os/src/lib/sandbox/child.h b/repos/os/src/lib/sandbox/child.h
+index 79a31a64e31ab6df97ef03e5ec3c9f26297469d9..712182cf7a9f5f162d0cf34bac751a3e1d7c3730 100644
+--- a/repos/os/src/lib/sandbox/child.h
++++ b/repos/os/src/lib/sandbox/child.h
+@@ -778,6 +778,16 @@ class Sandbox::Child : Child_policy, Routed_service::Wakeup
+ 		void start_initial_thread(Capability<Cpu_thread> cap, addr_t ip) override
+ 		{
+ 			_pd_intrinsics.start_initial_thread(cap, ip);
++
++			/*
++			 * An asynchronous environment session may finish after try_start()
++			 * returned. Report the start here without waiting for another
++			 * configuration change. Leave terminal states untouched.
++			 */
++			if (_state == State::RAM_INITIALIZED) {
++				_state = State::ALIVE;
++				_report_update_trigger.trigger_report_update();
++			}
+ 		}
+ 
+ 		void yield_response() override

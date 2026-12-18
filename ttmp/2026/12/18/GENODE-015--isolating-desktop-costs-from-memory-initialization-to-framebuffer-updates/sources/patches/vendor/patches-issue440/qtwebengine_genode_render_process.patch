@@ -1,0 +1,32 @@
+qtwebengine_genode_render_process.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+Fix the following error:
+
+[...:ERROR:base_paths_posix.cc(62)] Check failed: false. Unable to resolve path.
+---
+ .../renderer_host/render_process_host_impl.cc      |    5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/src/3rdparty/chromium/content/browser/renderer_host/render_process_host_impl.cc b/src/3rdparty/chromium/content/browser/renderer_host/render_process_host_impl.cc
+index 64878d07bb..d80201444b 100644
+--- a/src/3rdparty/chromium/content/browser/renderer_host/render_process_host_impl.cc
++++ b/src/3rdparty/chromium/content/browser/renderer_host/render_process_host_impl.cc
+@@ -1616,12 +1616,15 @@ bool RenderProcessHostImpl::Init() {
+   int flags = ChildProcessHost::CHILD_NORMAL;
+ #endif
+ 
++#if defined(OS_GENODE)
++  base::FilePath renderer_path { };
++#else
+   // Find the renderer before creating the channel so if this fails early we
+   // return without creating the channel.
+   base::FilePath renderer_path = ChildProcessHost::GetChildPath(flags);
+   if (renderer_path.empty())
+     return false;
+-
++#endif
+   is_initialized_ = true;
+   is_dead_ = false;
+   sent_render_process_ready_ = false;

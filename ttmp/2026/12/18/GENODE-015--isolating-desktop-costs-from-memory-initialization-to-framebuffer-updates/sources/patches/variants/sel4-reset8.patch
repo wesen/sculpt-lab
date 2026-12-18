@@ -1,0 +1,543 @@
+diff --git a/include/arch/x86/arch/benchmark.h b/include/arch/x86/arch/benchmark.h
+index daaa42990fc46d3c0c4bb1dc4c4f0d5708f40ea6..c9539ae842d377f755d059999c25460cacafb9b7 100644
+--- a/include/arch/x86/arch/benchmark.h
++++ b/include/arch/x86/arch/benchmark.h
+@@ -13,20 +13,9 @@ static inline uint64_t timestamp(void)
+ {
+     uint32_t low, high;
+ 
+-    asm volatile(
+-        "movl $0, %%eax \n"
+-        "movl $0, %%ecx \n"
+-        "cpuid          \n"
+-        "rdtsc          \n"
+-        "movl %%edx, %0 \n"
+-        "movl %%eax, %1 \n"
+-        "movl $0, %%eax \n"
+-        "movl $0, %%ecx \n"
+-        "cpuid          \n"
+-        : "=r"(high), "=r"(low)
+-        : /* no inputs */
+-        : "eax", "ebx", "ecx", "edx"
+-    );
++    /* Elapsed-time probe for the x86-64 KVM lab only. */
++    asm volatile("lfence; rdtsc; lfence"
++                 : "=a"(low), "=d"(high) : : "memory");
+ 
+     return ((uint64_t) high) << 32llu | (uint64_t) low;
+ }
+diff --git a/include/arch/x86/arch/object/vcpu.h b/include/arch/x86/arch/object/vcpu.h
+index d7b20289282ccaf0ff6fff4f5488411d86f7bfcf..0593ddbdd778c6453b2358dd3d6f92978f2ddd79 100644
+--- a/include/arch/x86/arch/object/vcpu.h
++++ b/include/arch/x86/arch/object/vcpu.h
+@@ -353,7 +353,7 @@ unverified_compile_assert(vcpu_fpu_state_alignment_valid,
+ 
+ /* Initializes a VCPU object with default values. A VCPU object that is not inititlized
+  * must not be run/loaded with vmptrld */
+-void vcpu_init(vcpu_t *vcpu);
++bool_t vcpu_init(vcpu_t *vcpu);
+ 
+ /* Cleans up the VCPU object such that its memory can be freed */
+ void vcpu_finalise(vcpu_t *vcpu);
+diff --git a/include/plat/pc99/plat/32/plat_mode/machine/hardware.h b/include/plat/pc99/plat/32/plat_mode/machine/hardware.h
+index d36daa4dcd16d121cf524befa68dfba822b5116c..cf344bfc49b817518a217652edaaeb5edb10f2a0 100644
+--- a/include/plat/pc99/plat/32/plat_mode/machine/hardware.h
++++ b/include/plat/pc99/plat/32/plat_mode/machine/hardware.h
+@@ -74,7 +74,7 @@
+ #define PPTR_TOP KS_LOG_PPTR
+ 
+ /* The physical memory address to use for mapping the kernel ELF */
+-#define KERNEL_ELF_PADDR_BASE UL_CONST(0x00100000)
++#define KERNEL_ELF_PADDR_BASE UL_CONST(0x00200000)
+ /* For use by the linker (only integer constants allowed) */
+ #define KERNEL_ELF_PADDR_BASE_RAW KERNEL_ELF_PADDR_BASE
+ 
+diff --git a/include/plat/pc99/plat/64/plat_mode/machine/hardware.h b/include/plat/pc99/plat/64/plat_mode/machine/hardware.h
+index e530a7e82644ad3bb0288c58e106eb093c23aba4..e2cc110e27e7a8397cae54c85aedd0a3749de070 100644
+--- a/include/plat/pc99/plat/64/plat_mode/machine/hardware.h
++++ b/include/plat/pc99/plat/64/plat_mode/machine/hardware.h
+@@ -87,7 +87,7 @@
+ #define PPTR_TOP UL_CONST(0xffffffff80000000)
+ 
+ /* The physical memory address to use for mapping the kernel ELF */
+-#define KERNEL_ELF_PADDR_BASE UL_CONST(0x00100000)
++#define KERNEL_ELF_PADDR_BASE UL_CONST(0x00200000)
+ /* For use by the linker (only integer constants allowed) */
+ #define KERNEL_ELF_PADDR_BASE_RAW KERNEL_ELF_PADDR_BASE
+ 
+diff --git a/libsel4/arch_include/arm/sel4/arch/types.h b/libsel4/arch_include/arm/sel4/arch/types.h
+index 5882343fcec2a97f16d3ebd906945c9a90c8ea9b..1d61d511595bcccfb42e056603a505d52f6f764c 100644
+--- a/libsel4/arch_include/arm/sel4/arch/types.h
++++ b/libsel4/arch_include/arm/sel4/arch/types.h
+@@ -25,10 +25,12 @@ typedef seL4_CPtr seL4_ARM_CB;
+ typedef seL4_CPtr seL4_ARM_SMC;
+ 
+ typedef enum {
++    seL4_ARM_Uncacheable   = 0x00,
+     seL4_ARM_PageCacheable = 0x01,
+     seL4_ARM_ParityEnabled = 0x02,
+     seL4_ARM_Default_VMAttributes = 0x03,
+     seL4_ARM_ExecuteNever  = 0x04,
++    seL4_ARM_Default_VMAttributes_NoExecute = 0x07,
+     /* seL4_ARM_PageCacheable | seL4_ARM_ParityEnabled */
+     SEL4_FORCE_LONG_ENUM(seL4_ARM_VMAttributes),
+ } seL4_ARM_VMAttributes;
+diff --git a/libsel4/sel4_arch_include/aarch64/sel4/sel4_arch/deprecated.h b/libsel4/sel4_arch_include/aarch64/sel4/sel4_arch/deprecated.h
+index 9bde171e30acfe3abb704757bad093892be7f374..4ad6b891d6ea96eec19cb784c1c2a7df72cd56ca 100644
+--- a/libsel4/sel4_arch_include/aarch64/sel4/sel4_arch/deprecated.h
++++ b/libsel4/sel4_arch_include/aarch64/sel4/sel4_arch/deprecated.h
+@@ -6,7 +6,7 @@
+ 
+ #pragma once
+ 
+-#define seL4_ARM_PageDirectory seL4_ARM_PageTable;
++#define seL4_ARM_PageDirectory seL4_ARM_PageTable
+ #define seL4_ARM_PageDirectory_Map seL4_ARM_PageTable_Map
+ #define seL4_ARM_PageDirectory_Unmap seL4_ARM_PageTable_Unmap
+ #define ARMPageDirectoryMap ARMPageTableMap
+diff --git a/src/api/syscall.c b/src/api/syscall.c
+index 305f712b3d12665607173512c988c79c9043018e..f18ca0e144782187a77d1c4dd2fcdb56607ce3cc 100644
+--- a/src/api/syscall.c
++++ b/src/api/syscall.c
+@@ -67,11 +67,13 @@ exception_t handleInterruptEntry(void)
+     return EXCEPTION_NONE;
+ }
+ 
++void retype_lab_char(word_t);
+ exception_t handleUnknownSyscall(word_t w)
+ {
+ #ifdef CONFIG_PRINTING
+     if (w == SysDebugPutChar) {
+         kernel_putchar(getRegister(NODE_STATE(ksCurThread), capRegister));
++        retype_lab_char(getRegister(NODE_STATE(ksCurThread), capRegister));
+         return EXCEPTION_NONE;
+     }
+     if (w == SysDebugDumpScheduler) {
+diff --git a/src/arch/arm/kernel/boot.c b/src/arch/arm/kernel/boot.c
+index 1c8decc70c9be560e2f1a446e48c17e1f9b979b7..c73d32600bf141c38b8708dd5c29a1d24bf90f0c 100644
+--- a/src/arch/arm/kernel/boot.c
++++ b/src/arch/arm/kernel/boot.c
+@@ -637,6 +637,14 @@ BOOT_CODE VISIBLE void init_kernel(
+ {
+     bool_t result;
+ 
++    /*
++     * no DTB support on Genode/seL4 - avoids assertion in
++     *
++     * ERROR: DTB at [defffaff..defffb00] exceeds PADDR_TOP (2ff00000)
++     * src/kernel/sel4/src/arch/arm/kernel/boot.c:668 in function init_kernel, saying "ERROR: kernel init failed"
++     */
++    dtb_addr_p = dtb_size = 0;
++
+ #ifdef ENABLE_SMP_SUPPORT
+     /* we assume there exists a cpu with id 0 and will use it for bootstrapping */
+     if (getCurrentCPUIndex() == 0) {
+diff --git a/src/arch/x86/kernel/boot.c b/src/arch/x86/kernel/boot.c
+index e4233af2c36bfa99b0e7065705b67290e1ea5cad..78ac2924e2c1c3c45b5b49b68da3d78edffc4bc6 100644
+--- a/src/arch/x86/kernel/boot.c
++++ b/src/arch/x86/kernel/boot.c
+@@ -418,9 +418,7 @@ BOOT_CODE bool_t init_cpu(
+ 
+ #ifdef CONFIG_VTX
+     /* initialise Intel VT-x extensions */
+-    if (!vtx_init()) {
+-        return false;
+-    }
++    vtx_init();
+ #endif
+ 
+     return true;
+diff --git a/src/arch/x86/object/objecttype.c b/src/arch/x86/object/objecttype.c
+index 7fdb2bb41c07246329d064c28f77829b31ce099d..28da57174a622393e38431928c492af2d049d4c8 100644
+--- a/src/arch/x86/object/objecttype.c
++++ b/src/arch/x86/object/objecttype.c
+@@ -463,7 +463,8 @@ cap_t Arch_createObject(object_t t, void *regionBase, word_t userSize, bool_t de
+     case seL4_X86_VCPUObject: {
+         vcpu_t *vcpu;
+         vcpu = VCPU_PTR((word_t)regionBase);
+-        vcpu_init(vcpu);
++        if (!vcpu_init(vcpu))
++            return cap_null_cap_new();
+         return cap_vcpu_cap_new(VCPU_REF(vcpu));
+     }
+     case seL4_X86_EPTPML4Object:
+diff --git a/src/arch/x86/object/vcpu.c b/src/arch/x86/object/vcpu.c
+index 12f76a30621403ee1ef2c5fdb93660b2b97e1a4f..a7ae4abf1d2d0c233d3e5d50e1253ed6b31668a6 100644
+--- a/src/arch/x86/object/vcpu.c
++++ b/src/arch/x86/object/vcpu.c
+@@ -296,13 +296,13 @@ static bool_t BOOT_CODE init_vtx_fixed_values(bool_t useTrueMsrs)
+     cr4_low = x86_rdmsr_low(IA32_VMX_CR4_FIXED1_MSR);
+ 
+     /* Check for VPID support */
+-    if (!(secondary_control_low & BIT(5))) {
++//    if (!(secondary_control_low & BIT(5))) {
+         vmx_feature_vpid = 0;
+         printf("vt-x: VPIDs are not supported. Expect performance degredation\n");
+-    } else {
+-        vmx_feature_vpid = 1;
+-        secondary_control_mask |= BIT(5);
+-    }
++//    } else {
++//        vmx_feature_vpid = 1;
++//        secondary_control_mask |= BIT(5);
++//    }
+ 
+     /* Check for load perf global control */
+     if (!(exit_control_low & BIT(12))) {
+@@ -361,6 +361,7 @@ static bool_t BOOT_CODE init_vtx_fixed_values(bool_t useTrueMsrs)
+     entry_control_high |= entry_control_mask;
+ #endif /* CONFIG_X86_64_VTX_64BIT_GUESTS */
+ 
++    entry_control_high |= BIT(15);
+     return true;
+ }
+ 
+@@ -397,6 +398,12 @@ static bool_t BOOT_CODE check_vtx_fixed_values(bool_t useTrueMsrs)
+     uint32_t local_cr4_high = x86_rdmsr_low(IA32_VMX_CR4_FIXED0_MSR);
+     uint32_t local_cr4_low = x86_rdmsr_low(IA32_VMX_CR4_FIXED1_MSR);
+ 
++    /* if UG was switched on on boot CPU, do it also on all other CPUs */
++    if (secondary_control_low & BIT(7)) {
++        local_secondary_control_high &= BIT(7);
++        local_cr0_high &= ~(BIT(31) | BIT(0));
++    }
++
+     /* We want to check that any bits that there are no bits that this core
+      * requires to be high, that the BSP did not require to be high. This can
+      * be checked with 'local_high & high == local_high'.
+@@ -428,8 +435,13 @@ static inline uint32_t applyFixedBits(uint32_t original, uint32_t high, uint32_t
+     return original;
+ }
+ 
+-void vcpu_init(vcpu_t *vcpu)
++static bool_t vcpu_support_available = false;
++
++bool_t vcpu_init(vcpu_t *vcpu)
+ {
++    if (!vcpu_support_available)
++        return false;
++
+     vcpu->vcpuTCB = NULL;
+     vcpu->launched = false;
+ 
+@@ -500,6 +512,8 @@ void vcpu_init(vcpu_t *vcpu)
+     memset(vcpu->io, ~(word_t)0, VCPU_IOBITMAP_SIZE);
+     vmwrite(VMX_CONTROL_IOA_ADDRESS, pptr_to_paddr(vcpu->io));
+     vmwrite(VMX_CONTROL_IOB_ADDRESS, pptr_to_paddr((char *)vcpu->io + (VCPU_IOBITMAP_SIZE / 2)));
++
++    return true;
+ }
+ 
+ static void dissociateVcpuTcb(tcb_t *tcb, vcpu_t *vcpu)
+@@ -864,6 +878,7 @@ static exception_t decodeWriteVMCS(cap_t cap, word_t length, bool_t call, word_t
+     case VMX_CONTROL_EXCEPTION_BITMAP:
+     case VMX_CONTROL_ENTRY_INTERRUPTION_INFO:
+     case VMX_CONTROL_ENTRY_EXCEPTION_ERROR_CODE:
++    case VMX_CONTROL_ENTRY_INSTRUCTION_LENGTH:
+         break;
+     case VMX_CONTROL_PIN_EXECUTION_CONTROLS:
+         value = applyFixedBits(value, pin_control_high, pin_control_low);
+@@ -1014,6 +1029,7 @@ static exception_t decodeReadVMCS(cap_t cap, word_t length, bool_t call, word_t
+     case VMX_GUEST_CR0:
+     case VMX_GUEST_CR3:
+     case VMX_GUEST_CR4:
++    case VMX_CONTROL_ENTRY_EXCEPTION_ERROR_CODE:
+         break;
+     default:
+         userError("VCPU ReadVMCS: Invalid field %lx.", (long)field);
+@@ -1067,6 +1083,8 @@ void vcpu_update_state_sysvmenter(vcpu_t *vcpu)
+     vmwrite(VMX_CONTROL_ENTRY_INTERRUPTION_INFO, getSyscallArg(2, buffer));
+ }
+ 
++static void setMRs_vmexit(uint32_t reason, word_t qualification, tcb_t *tcb);
++
+ void vcpu_sysvmenter_reply_to_user(tcb_t *tcb)
+ {
+     word_t *buffer;
+@@ -1074,6 +1092,7 @@ void vcpu_sysvmenter_reply_to_user(tcb_t *tcb)
+ 
+     buffer = lookupIPCBuffer(true, tcb);
+     vcpu = tcb->tcbArch.tcbVCPU;
++    (void)buffer;
+ 
+     assert(vcpu);
+ 
+@@ -1081,11 +1100,9 @@ void vcpu_sysvmenter_reply_to_user(tcb_t *tcb)
+         switchVCPU(vcpu);
+     }
+ 
+-    setMR(tcb, buffer, SEL4_VMENTER_CALL_EIP_MR, vmread(VMX_GUEST_RIP));
+-    setMR(tcb, buffer, SEL4_VMENTER_CALL_CONTROL_PPC_MR, vmread(VMX_CONTROL_PRIMARY_PROCESSOR_CONTROLS));
++    setMRs_vmexit(/* unused */ -1, /* unused */ -1, tcb);
+ 
+-    setMR(tcb, buffer, SEL4_VMENTER_CALL_CONTROL_ENTRY_MR, vmread(VMX_CONTROL_ENTRY_INTERRUPTION_INFO));
+-    setRegister(tcb, msgInfoRegister, 0);
++    setRegister(tcb, msgInfoRegister, 0 /* notification that this is no VM exit */);
+ }
+ 
+ exception_t decodeX86VCPUInvocation(
+@@ -1171,6 +1188,18 @@ BOOT_CODE bool_t vtx_init(void)
+             printf("vt-x: lack of required features\n");
+             return false;
+         }
++
++        /* enable unrestricted guest support if available */
++        if (secondary_control_low & BIT(7)) {
++            secondary_control_high |= BIT(7);
++            cr0_high &= ~(BIT(31) | BIT(0));
++        }
++
++        /* enable unrestricted guest support if available */
++        if (secondary_control_low & BIT(7)) {
++            secondary_control_high |= BIT(7);
++            cr0_high &= ~(BIT(31) | BIT(0));
++        }
+     }
+     if (!check_vtx_fixed_values(vmx_basic_msr_get_true_msrs(vmx_basic))) {
+         printf("vt-x: cores have inconsistent features\n");
+@@ -1221,32 +1250,34 @@ BOOT_CODE bool_t vtx_init(void)
+         return false;
+     }
+ 
++    vcpu_support_available = true;
++
+     return true;
+ }
+ 
+-static void setMRs_vmexit(uint32_t reason, word_t qualification)
++static void setMRs_vmexit(uint32_t reason, word_t qualification, tcb_t *tcb)
+ {
+     word_t *buffer;
+     int i;
+ 
+-    buffer = lookupIPCBuffer(true, NODE_STATE(ksCurThread));
++    buffer = lookupIPCBuffer(true, tcb);
+ 
+-    setMR(NODE_STATE(ksCurThread), buffer, SEL4_VMENTER_CALL_EIP_MR, vmread(VMX_GUEST_RIP));
+-    setMR(NODE_STATE(ksCurThread), buffer, SEL4_VMENTER_CALL_CONTROL_PPC_MR,
++    setMR(tcb, buffer, SEL4_VMENTER_CALL_EIP_MR, vmread(VMX_GUEST_RIP));
++    setMR(tcb, buffer, SEL4_VMENTER_CALL_CONTROL_PPC_MR,
+           vmread(VMX_CONTROL_PRIMARY_PROCESSOR_CONTROLS));
+-    setMR(NODE_STATE(ksCurThread), buffer, SEL4_VMENTER_CALL_CONTROL_ENTRY_MR, vmread(VMX_CONTROL_ENTRY_INTERRUPTION_INFO));
+-    setMR(NODE_STATE(ksCurThread), buffer, SEL4_VMENTER_FAULT_REASON_MR, reason);
+-    setMR(NODE_STATE(ksCurThread), buffer, SEL4_VMENTER_FAULT_QUALIFICATION_MR, qualification);
++    setMR(tcb, buffer, SEL4_VMENTER_CALL_CONTROL_ENTRY_MR, vmread(VMX_CONTROL_ENTRY_INTERRUPTION_INFO));
++    setMR(tcb, buffer, SEL4_VMENTER_FAULT_REASON_MR, reason);
++    setMR(tcb, buffer, SEL4_VMENTER_FAULT_QUALIFICATION_MR, qualification);
+ 
+-    setMR(NODE_STATE(ksCurThread), buffer, SEL4_VMENTER_FAULT_INSTRUCTION_LEN_MR, vmread(VMX_DATA_EXIT_INSTRUCTION_LENGTH));
+-    setMR(NODE_STATE(ksCurThread), buffer, SEL4_VMENTER_FAULT_GUEST_PHYSICAL_MR, vmread(VMX_DATA_GUEST_PHYSICAL));
+-    setMR(NODE_STATE(ksCurThread), buffer, SEL4_VMENTER_FAULT_RFLAGS_MR, vmread(VMX_GUEST_RFLAGS));
+-    setMR(NODE_STATE(ksCurThread), buffer, SEL4_VMENTER_FAULT_GUEST_INT_MR, vmread(VMX_GUEST_INTERRUPTABILITY));
+-    setMR(NODE_STATE(ksCurThread), buffer, SEL4_VMENTER_FAULT_CR3_MR, vmread(VMX_GUEST_CR3));
++    setMR(tcb, buffer, SEL4_VMENTER_FAULT_INSTRUCTION_LEN_MR, vmread(VMX_DATA_EXIT_INSTRUCTION_LENGTH));
++    setMR(tcb, buffer, SEL4_VMENTER_FAULT_GUEST_PHYSICAL_MR, vmread(VMX_DATA_GUEST_PHYSICAL));
++    setMR(tcb, buffer, SEL4_VMENTER_FAULT_RFLAGS_MR, vmread(VMX_GUEST_RFLAGS));
++    setMR(tcb, buffer, SEL4_VMENTER_FAULT_GUEST_INT_MR, vmread(VMX_GUEST_INTERRUPTABILITY));
++    setMR(tcb, buffer, SEL4_VMENTER_FAULT_CR3_MR, vmread(VMX_GUEST_CR3));
+ 
+     for (i = 0; i < n_vcpu_gp_register; i++) {
+-        setMR(NODE_STATE(ksCurThread), buffer, SEL4_VMENTER_FAULT_EAX + i,
+-              NODE_STATE(ksCurThread)->tcbArch.tcbVCPU->gp_registers[i]);
++        setMR(tcb, buffer, SEL4_VMENTER_FAULT_EAX + i,
++              tcb->tcbArch.tcbVCPU->gp_registers[i]);
+     }
+ }
+ 
+@@ -1255,7 +1286,7 @@ static void handleVmxFault(uint32_t reason, word_t qualification)
+     /* Indicate that we are returning the from VMEnter with a fault */
+     setRegister(NODE_STATE(ksCurThread), msgInfoRegister, SEL4_VMENTER_RESULT_FAULT);
+ 
+-    setMRs_vmexit(reason, qualification);
++    setMRs_vmexit(reason, qualification, NODE_STATE(ksCurThread));
+ 
+     /* Set the thread back to running */
+     setThreadState(NODE_STATE(ksCurThread), ThreadState_Running);
+diff --git a/src/benchmark/benchmark.c b/src/benchmark/benchmark.c
+index c4ba2fef32ebf096d4a71d5fd010bdd5bf017064..c892c0e0966bb4d94baa1072d659261e561d1df0 100644
+--- a/src/benchmark/benchmark.c
++++ b/src/benchmark/benchmark.c
+@@ -43,15 +43,21 @@ exception_t handle_SysBenchmarkResetLog(void)
+ #endif /* CONFIG_KERNEL_LOG_BUFFER */
+ 
+ #ifdef CONFIG_BENCHMARK_TRACK_UTILISATION
+-    NODE_STATE(benchmark_log_utilisation_enabled) = true;
+-    benchmark_track_reset_utilisation(NODE_STATE(ksIdleThread));
++#ifdef ENABLE_SMP_SUPPORT
++    for (int cpu_id = 0; cpu_id < CONFIG_MAX_NUM_NODES; cpu_id++) {
++#endif /* ENABLE_SMP_SUPPORT */
++    NODE_STATE_ON_CORE(benchmark_log_utilisation_enabled, cpu_id) = true;
++    benchmark_track_reset_utilisation(NODE_STATE_ON_CORE(ksIdleThread, cpu_id));
+     NODE_STATE(ksCurThread)->benchmark.schedule_start_time = ksEnter;
+     NODE_STATE(ksCurThread)->benchmark.number_schedules++;
+-    NODE_STATE(benchmark_start_time) = ksEnter;
+-    NODE_STATE(benchmark_kernel_time) = 0;
+-    NODE_STATE(benchmark_kernel_number_entries) = 0;
+-    NODE_STATE(benchmark_kernel_number_schedules) = 1;
++    NODE_STATE_ON_CORE(benchmark_start_time,              cpu_id) = ksEnter;
++    NODE_STATE_ON_CORE(benchmark_kernel_time,             cpu_id) = 0;
++    NODE_STATE_ON_CORE(benchmark_kernel_number_entries,   cpu_id) = 0;
++    NODE_STATE_ON_CORE(benchmark_kernel_number_schedules, cpu_id) = 1;
+     benchmark_arch_utilisation_reset();
++#ifdef ENABLE_SMP_SUPPORT
++    }
++#endif /* ENABLE_SMP_SUPPORT */
+ #endif /* CONFIG_BENCHMARK_TRACK_UTILISATION */
+ 
+     setRegister(NODE_STATE(ksCurThread), capRegister, seL4_NoError);
+diff --git a/src/object/untyped.c b/src/object/untyped.c
+index e272613775d3adefb03d7fa76c1c0c5a235f42b7..89a940b901acd6c2042e40791284d2263031d8e8 100644
+--- a/src/object/untyped.c
++++ b/src/object/untyped.c
+@@ -23,6 +23,54 @@ static word_t alignUp(word_t baseValue, word_t alignment)
+     return (baseValue + (BIT(alignment) - 1)) & ~MASK(alignment);
+ }
+ 
++
++typedef struct {
++    word_t calls, pages, devices, resets, empty, cleared;
++    word_t total, create, reset_ticks, read_ticks;
++} retype_lab_t;
++static retype_lab_t retype_lab[CONFIG_MAX_NUM_NODES];
++static bool_t measuring_retype;
++static inline word_t lab_ticks(void)
++{
++    unsigned lo, hi;
++    asm volatile("lfence; rdtsc; lfence" : "=a"(lo), "=d"(hi) : : "memory");
++    return ((word_t)hi << 32) | lo;
++}
++
++/* The early core writes both span boundaries through DebugPutChar.
++   This path and the instrumented syscalls hold the seL4 kernel lock. */
++void retype_lab_char(word_t c);
++void retype_lab_char(word_t c)
++{
++    static const char begin[] = "PERF span=retype phase=begin bits=12";
++    static const char end[]   = "PERF span=retype phase=end bits=12";
++    static word_t pos;
++    static bool_t done, pending;
++    if (done) return;
++    const char *key = measuring_retype ? end : begin;
++    if (!pending) {
++        pos = (c == (word_t)key[pos]) ? pos + 1 : (c == 'P');
++        if (key[pos] != 0) return;
++        pending = true;
++        pos = 0;
++    }
++    if (c != '\n') return;
++    pending = false;
++    if (!measuring_retype) {
++        measuring_retype = true;
++        return;
++    }
++    measuring_retype = false;
++    done = true;
++    for (word_t i=0; i<CONFIG_MAX_NUM_NODES; i++) {
++        retype_lab_t *s = &retype_lab[i];
++        if (s->calls) {
++            printf("\nPERF kernel=retype cpu=%lu attempts=%lu pages=%lu devices=%lu resets=%lu empty=%lu cleared=%lu total=%lu create=%lu reset_ticks=%lu read_ticks=%lu\n",
++                   i,s->calls,s->pages,s->devices,s->resets,s->empty,s->cleared,
++                   s->total,s->create,s->reset_ticks,s->read_ticks);
++        }
++    }
++}
+ exception_t decodeUntypedInvocation(word_t invLabel, word_t length, cte_t *slot,
+                                     cap_t cap, bool_t call, word_t *buffer)
+ {
+@@ -37,6 +85,7 @@ exception_t decodeUntypedInvocation(word_t invLabel, word_t length, cte_t *slot,
+     cte_t *destCNode;
+     word_t freeRef, alignedFreeRef, objectSize, untypedFreeBytes;
+     word_t freeIndex;
++    word_t lab_start = measuring_retype ? lab_ticks() : 0;
+     bool_t deviceMemory;
+     bool_t reset;
+ 
+@@ -227,9 +276,19 @@ exception_t decodeUntypedInvocation(word_t invLabel, word_t length, cte_t *slot,
+ 
+     /* Perform the retype. */
+     setThreadState(NODE_STATE(ksCurThread), ThreadState_Restart);
+-    return invokeUntyped_Retype(slot, reset,
++    exception_t lab_result = invokeUntyped_Retype(slot, reset,
+                                 (void *)alignedFreeRef, newType, userObjSize,
+                                 destCNode, nodeOffset, nodeWindow, deviceMemory);
++    if (lab_start) {
++        retype_lab_t *s = &retype_lab[getCurrentCPUIndex()];
++        s->total += lab_ticks() - lab_start;
++        s->calls++;
++        if (lab_result == EXCEPTION_NONE) {
++            s->pages += nodeWindow;
++            if (deviceMemory) s->devices += nodeWindow;
++        }
++    }
++    return lab_result;
+ }
+ 
+ static exception_t resetUntypedCap(cte_t *srcSlot)
+@@ -242,6 +301,11 @@ static exception_t resetUntypedCap(cte_t *srcSlot)
+     exception_t status;
+     bool_t deviceMemory = cap_untyped_cap_get_capIsDevice(prev_cap);
+ 
++    if (measuring_retype) {
++        retype_lab_t *s = &retype_lab[getCurrentCPUIndex()];
++        s->resets++;
++        if (!offset) s->empty++;
++    }
+     if (offset == 0) {
+         return EXCEPTION_NONE;
+     }
+@@ -253,12 +317,14 @@ static exception_t resetUntypedCap(cte_t *srcSlot)
+ 
+     if (deviceMemory || block_size < chunk) {
+         if (! deviceMemory) {
++            if (measuring_retype) retype_lab[getCurrentCPUIndex()].cleared += BIT(block_size);
+             clearMemory(regionBase, block_size);
+         }
+         srcSlot->cap = cap_untyped_cap_set_capFreeIndex(prev_cap, 0);
+     } else {
+         for (offset = ROUND_DOWN(offset - 1, chunk);
+              offset != - BIT(chunk); offset -= BIT(chunk)) {
++            if (measuring_retype) retype_lab[getCurrentCPUIndex()].cleared += BIT(chunk);
+             clearMemory(GET_OFFSET_FREE_PTR(regionBase, offset), chunk);
+             srcSlot->cap = cap_untyped_cap_set_capFreeIndex(prev_cap, OFFSET_TO_FREE_INDEX(offset));
+             status = preemptionPoint();
+@@ -282,7 +348,9 @@ exception_t invokeUntyped_Retype(cte_t *srcSlot,
+     exception_t status;
+ 
+     if (reset) {
++        word_t t0 = measuring_retype ? lab_ticks() : 0;
+         status = resetUntypedCap(srcSlot);
++        if (t0) retype_lab[getCurrentCPUIndex()].reset_ticks += lab_ticks() - t0;
+         if (status != EXCEPTION_NONE) {
+             return status;
+         }
+@@ -299,8 +367,16 @@ exception_t invokeUntyped_Retype(cte_t *srcSlot,
+                                                     GET_FREE_INDEX(regionBase, freeRef));
+ 
+     /* Create new objects and caps. */
++    word_t t1 = measuring_retype ? lab_ticks() : 0;
+     createNewObjects(newType, srcSlot, destCNode, destOffset, destLength,
+                      retypeBase, userSize, deviceMemory);
++    if (t1) {
++        word_t t2 = lab_ticks();
++        word_t t3 = lab_ticks();
++        retype_lab_t *s = &retype_lab[getCurrentCPUIndex()];
++        s->create += t2 - t1;
++        s->read_ticks += t3 - t2;
++    }
+ 
+     return EXCEPTION_NONE;
+ }
+diff --git a/src/plat/pc99/machine/ioapic.c b/src/plat/pc99/machine/ioapic.c
+index cfe5232dcc6317194d9c86d329a0a6816c634ebe..a7cb78e33fa5fe867366223bfd037e4939ebfb75 100644
+--- a/src/plat/pc99/machine/ioapic.c
++++ b/src/plat/pc99/machine/ioapic.c
+@@ -123,6 +123,9 @@ void ioapic_mask(bool_t mask, uint32_t ioapic, uint32_t pin)
+         return;
+     }
+     if (mask) {
++        /* only mask level triggered interrupts */
++        if (!(ioredtbl_state[index] & IOREDTBL_LOW_TRIGGER_MODE_LEVEL)) 
++            return;
+         ioredtbl_state[index] |= IOREDTBL_LOW_INTERRUPT_MASK;
+     } else {
+         ioredtbl_state[index] &= ~IOREDTBL_LOW_INTERRUPT_MASK;

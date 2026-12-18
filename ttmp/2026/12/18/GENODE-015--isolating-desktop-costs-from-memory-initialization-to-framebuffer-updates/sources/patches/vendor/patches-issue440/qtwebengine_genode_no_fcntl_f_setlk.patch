@@ -1,0 +1,60 @@
+qtwebengine_genode_no_fcntl_f_setlk.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/chromium/base/files/file_posix.cc     |    3 +++
+ .../third_party/sqlite/src/amalgamation/sqlite3.c  |   11 ++++++++++-
+ 2 files changed, 13 insertions(+), 1 deletion(-)
+
+diff --git a/src/3rdparty/chromium/base/files/file_posix.cc b/src/3rdparty/chromium/base/files/file_posix.cc
+index e76adca7c8..a9a7f398fb 100644
+--- a/src/3rdparty/chromium/base/files/file_posix.cc
++++ b/src/3rdparty/chromium/base/files/file_posix.cc
+@@ -94,6 +94,8 @@ short FcntlFlockType(absl::optional<File::LockMode> mode) {
+ 
+ File::Error CallFcntlFlock(PlatformFile file,
+                            absl::optional<File::LockMode> mode) {
++#if !BUILDFLAG(IS_GENODE)
++  /* file locking is currently not implemented on Genode */
+   struct flock lock;
+   lock.l_type = FcntlFlockType(std::move(mode));
+   lock.l_whence = SEEK_SET;
+@@ -101,6 +103,7 @@ File::Error CallFcntlFlock(PlatformFile file,
+   lock.l_len = 0;  // Lock entire file.
+   if (HANDLE_EINTR(fcntl(file, F_SETLK, &lock)) == -1)
+     return File::GetLastFileError();
++#endif
+   return File::FILE_OK;
+ }
+ #endif
+diff --git a/src/3rdparty/chromium/third_party/sqlite/src/amalgamation/sqlite3.c b/src/3rdparty/chromium/third_party/sqlite/src/amalgamation/sqlite3.c
+index 8c260b82a6..1a9a0cc264 100644
+--- a/src/3rdparty/chromium/third_party/sqlite/src/amalgamation/sqlite3.c
++++ b/src/3rdparty/chromium/third_party/sqlite/src/amalgamation/sqlite3.c
+@@ -39436,6 +39436,7 @@ static int unixSleep(sqlite3_vfs*,int);
+ ** If SQLITE_ENABLE_SETLK_TIMEOUT is not defined, then do a non-blocking
+ ** attempt to set the lock.
+ */
++#if 0
+ #ifndef SQLITE_ENABLE_SETLK_TIMEOUT
+ # define osSetPosixAdvisoryLock(h,x,t) osFcntl(h,F_SETLK,x)
+ #else
+@@ -39459,7 +39460,15 @@ static int osSetPosixAdvisoryLock(
+   return rc;
+ }
+ #endif /* SQLITE_ENABLE_SETLK_TIMEOUT */
+-
++#else
++static int osSetPosixAdvisoryLock(
++  int h,                /* The file descriptor on which to take the lock */
++  struct flock *pLock,  /* The description of the lock */
++  unixFile *pFile       /* Structure holding timeout value */
++){
++  return 0;
++}
++#endif
+ 
+ /*
+ ** Attempt to set a system-lock on the file pFile.  The lock is

@@ -1,0 +1,37 @@
+diff --git a/repos/gems/experiments/workspace/main.tsx b/repos/gems/experiments/workspace/main.tsx
+index 28d463f9448a73498a94012ee8e846f55148f7a1..d70274cc84b734c42d363d5cf524d0f7ed8de9b8 100644
+--- a/repos/gems/experiments/workspace/main.tsx
++++ b/repos/gems/experiments/workspace/main.tsx
+@@ -145,7 +145,12 @@ function App() {
+     function navigate(e: KeyboardEvent) {
+       if (document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey ||
+           (e.target as HTMLElement).matches('input,textarea')) return
+-      if (['1','2','3'].includes(e.key)) show(navigation[Number(e.key)-1].title)
++      if (['1','2','3'].includes(e.key)) {
++        // The console focuses its input during keydown. Consume this key
++        // before Blink can deliver its character to the new text field.
++        e.preventDefault()
++        show(navigation[Number(e.key)-1].title)
++      }
+     }
+     window.addEventListener('keydown',navigate)
+     return () => window.removeEventListener('keydown',navigate)
+diff --git a/repos/gems/experiments/workspace/test.mjs b/repos/gems/experiments/workspace/test.mjs
+index 6efaad8981b1feb972840b98dece4c4d4857d72c..4a77897d4eda81b46b5112247d841c8e580555a4 100644
+--- a/repos/gems/experiments/workspace/test.mjs
++++ b/repos/gems/experiments/workspace/test.mjs
+@@ -70,6 +70,14 @@ try {
+   await expect('Keep a page for later')
+   await shot('empty')
+   const key = k => page.keyboard.press(k)
++  await key('2')
++  await field('Expression').waitFor()
++  assert.deepEqual(await active(),['INPUT',''])
++  assert.equal(await field('Expression').inputValue(),'')
++  await key('3')
++  assert.equal(await field('Expression').inputValue(),'3')
++  await field('Expression').fill('')
++  await btn('Library').click()
+   await key('n')
+   const url = field('Web address')
+   await url.waitFor()

@@ -1,0 +1,100 @@
+qtwebengine_linux_crossbuild.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ cmake/Functions.cmake                              |    2 ++
+ src/3rdparty/chromium/base/linux_util.cc           |    1 +
+ .../chromium/base/process/process_metrics_posix.cc |    2 ++
+ .../chromium/base/process/process_posix.cc         |    2 ++
+ .../third_party/nasm/config/config-linux.h         |    4 ++--
+ 5 files changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/cmake/Functions.cmake b/cmake/Functions.cmake
+index a187aa1d52..5b3cf628df 100644
+--- a/cmake/Functions.cmake
++++ b/cmake/Functions.cmake
+@@ -1094,6 +1094,7 @@ macro(append_toolchain_setup)
+         endif()
+     elseif(LINUX OR FREEBSD)
+         get_gn_arch(cpu ${TEST_architecture_arch})
++        get_gn_os(os)
+         list(APPEND gnArgArg
+             custom_toolchain="${buildDir}/target_toolchain:target"
+             host_toolchain="${buildDir}/host_toolchain:host"
+@@ -1102,6 +1103,7 @@ macro(append_toolchain_setup)
+             list(APPEND gnArgArg
+                 v8_snapshot_toolchain="${buildDir}/v8_toolchain:v8"
+                 target_cpu="${cpu}"
++                target_os="${os}"
+             )
+         else()
+             list(APPEND gnArgArg host_cpu="${cpu}")
+diff --git a/src/3rdparty/chromium/base/linux_util.cc b/src/3rdparty/chromium/base/linux_util.cc
+index 8044762218..5ab0d87770 100644
+--- a/src/3rdparty/chromium/base/linux_util.cc
++++ b/src/3rdparty/chromium/base/linux_util.cc
+@@ -21,6 +21,7 @@
+ #include "base/files/dir_reader_posix.h"
+ #include "base/files/file_util.h"
+ #include "base/files/scoped_file.h"
++#include "base/logging.h"
+ #include "base/strings/safe_sprintf.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/string_split.h"
+diff --git a/src/3rdparty/chromium/base/process/process_metrics_posix.cc b/src/3rdparty/chromium/base/process/process_metrics_posix.cc
+index d59c2bad50..715635180b 100644
+--- a/src/3rdparty/chromium/base/process/process_metrics_posix.cc
++++ b/src/3rdparty/chromium/base/process/process_metrics_posix.cc
+@@ -21,6 +21,8 @@
+ 
+ #if BUILDFLAG(IS_APPLE)
+ #include <malloc/malloc.h>
++#elif BUILDFLAG(IS_LINUX)
++#include <malloc.h>
+ #elif BUILDFLAG(IS_OPENBSD) || 1
+ #include <stdlib.h>
+ #else
+diff --git a/src/3rdparty/chromium/base/process/process_posix.cc b/src/3rdparty/chromium/base/process/process_posix.cc
+index 1251c452c0..9a317428e9 100644
+--- a/src/3rdparty/chromium/base/process/process_posix.cc
++++ b/src/3rdparty/chromium/base/process/process_posix.cc
+@@ -400,6 +400,7 @@ int Process::GetOSPriority() const {
+ #endif
+ }
+ 
++#if BUILDFLAG(IS_BSD)
+ Time Process::CreationTime() const {
+ // avoid ps pledge in the network process
+ #if !BUILDFLAG(IS_BSD)
+@@ -429,6 +430,7 @@ out:
+ #endif
+   return ct;
+ }
++#endif
+ 
+ #if BUILDFLAG(IS_BSD)
+ Process::Priority Process::GetPriority() const {
+diff --git a/src/3rdparty/chromium/third_party/nasm/config/config-linux.h b/src/3rdparty/chromium/third_party/nasm/config/config-linux.h
+index 5e59b47d46..0b38b04a2a 100644
+--- a/src/3rdparty/chromium/third_party/nasm/config/config-linux.h
++++ b/src/3rdparty/chromium/third_party/nasm/config/config-linux.h
+@@ -183,7 +183,7 @@
+ #define HAVE_DECL_STRSEP 1
+ 
+ /* Define to 1 if you have the <endian.h> header file. */
+-/* #undef HAVE_ENDIAN_H */
++#define HAVE_ENDIAN_H 1
+ 
+ /* Define to 1 if you have the `faccessat' function. */
+ #define HAVE_FACCESSAT 1
+@@ -384,7 +384,7 @@
+ #define HAVE_STRING_H 1
+ 
+ /* Define to 1 if you have the `strlcpy' function. */
+-#define HAVE_STRLCPY 1
++/* #undef HAVE_STRLCPY */
+ 
+ /* Define to 1 if you have the `strncasecmp' function. */
+ #define HAVE_STRNCASECMP 1

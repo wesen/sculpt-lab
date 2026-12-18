@@ -1,0 +1,24 @@
+qtwebengine_genode_logging.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+Fix the following errors;
+
+error: ‘WARNING’ was not declared in this scope
+error: ‘DLOG’ was not declared in this scope
+---
+ src/3rdparty/chromium/base/linux_util.cc |    1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/src/3rdparty/chromium/base/linux_util.cc b/src/3rdparty/chromium/base/linux_util.cc
+index 5ab0d87770..fc810b177f 100644
+--- a/src/3rdparty/chromium/base/linux_util.cc
++++ b/src/3rdparty/chromium/base/linux_util.cc
+@@ -3,6 +3,7 @@
+ // found in the LICENSE file.
+ 
+ #include "base/linux_util.h"
++#include "base/logging.h"
+ 
+ #include <dirent.h>
+ #include <errno.h>

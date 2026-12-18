@@ -1,0 +1,26 @@
+qtwebengine_genode_no_caged_heap.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+Fix the following error:
+
+child "falkon" requests resources: ram_quota=8589946880
+---
+ src/3rdparty/chromium/v8/BUILD.gn |    4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/3rdparty/chromium/v8/BUILD.gn b/src/3rdparty/chromium/v8/BUILD.gn
+index 831388836f..e2941cba4d 100644
+--- a/src/3rdparty/chromium/v8/BUILD.gn
++++ b/src/3rdparty/chromium/v8/BUILD.gn
+@@ -321,8 +321,8 @@ declare_args() {
+ 
+   # Enable heap reservation of size 4GB. Only possible for 64bit archs.
+   cppgc_enable_caged_heap =
+-      v8_current_cpu == "x64" || v8_current_cpu == "arm64" ||
+-      v8_current_cpu == "loong64" || v8_current_cpu == "riscv64"
++      (v8_current_cpu == "x64" || v8_current_cpu == "arm64" ||
++      v8_current_cpu == "loong64" || v8_current_cpu == "riscv64") && false
+ 
+   # Enables additional heap verification phases and checks.
+   cppgc_enable_verify_heap = ""

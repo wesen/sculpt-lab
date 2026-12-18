@@ -1,0 +1,27 @@
+qtwebengine_genode_socket_pool.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ .../net/socket/client_socket_pool_manager.cc       |    5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/src/3rdparty/chromium/net/socket/client_socket_pool_manager.cc b/src/3rdparty/chromium/net/socket/client_socket_pool_manager.cc
+index f47fa3d76b..507aff5813 100644
+--- a/src/3rdparty/chromium/net/socket/client_socket_pool_manager.cc
++++ b/src/3rdparty/chromium/net/socket/client_socket_pool_manager.cc
+@@ -33,8 +33,13 @@ namespace {
+ 
+ // Limit of sockets of each socket pool.
+ int g_max_sockets_per_pool[] = {
++#if 0
+   256,  // NORMAL_SOCKET_POOL
+   256   // WEBSOCKET_SOCKET_POOL
++#else
++   60,  // NORMAL_SOCKET_POOL
++   40   // WEBSOCKET_SOCKET_POOL
++#endif
+ };
+ 
+ static_assert(std::size(g_max_sockets_per_pool) ==

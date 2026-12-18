@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Chromium presentation trial</title>
+<style>*{margin:0}body{overflow:hidden}canvas{display:block}</style>
+<canvas id="screen" width="1024" height="932"></canvas>
+<script>
+const frame = document.querySelector("canvas"), ctx=frame.getContext("2d");
+const W=frame.width, H=frame.height;
+function fill(color,x,y,w,h){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+function label(text,x,y,size,color){
+  ctx.fillStyle=color;ctx.font=size+"px sans-serif";ctx.fillText(text,x,y);
+}
+function init(){
+  fill("#f6f6f2",0,0,W,H);
+  label("SCULPT    /    DISPLAY LAB",56,66,16,"#39756c");
+  label("Frame presentation",54,145,48,"#1f3330");
+  label("Chromium   /   Genode GUI     •     1024 × 932 pixels",56,191,22,"#647571");
+  const entries=["First row", "Last row", "Both edges", "Scroll", "Full repaint"];
+  entries.forEach((name,i)=>{
+    const y=280+i*110;
+    fill("#cad4ce",56,y-30,W-112,1);
+    label("0"+(i+1),60,y+31,22,"#58877d");
+    label(name,130,y+31,27,"#1f3330");
+    for(let x=0;x<45;x++){
+      const s=6+((x*23+i*11)%37);
+      fill(i%2?"#74868c":"#7b9988",540+x*9,y+10-s/2,5,s)
+    }
+  });
+  label("GENODE-015    /    LOCAL REPLAY",56,H-48,16,"#647571");
+}
+init();
+addEventListener("keydown", e=>{
+  if(e.repeat) return;
+  switch(e.key){
+    case "r": init(); break;
+    case "1": fill("#d46429",0,0,W,1);break;
+    case "2": fill("#b25232",0,H-1,W,1);break;
+    case "3": fill("#386952",0,0,W,1);fill("#386952",0,H-1,W,1);break;
+    case "4": ctx.drawImage(frame,0,-60); fill("#f6f6f2",0,H-60,W,60); break;
+    case "5": fill("#173832",0,0,W,H);label("Full repaint",56,122,46,"#e0eee5");break;
+  }
+});
+</script>

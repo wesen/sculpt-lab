@@ -1,0 +1,21 @@
+qtwebengine_verbose_ninja.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ cmake/Functions.cmake |    1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/cmake/Functions.cmake b/cmake/Functions.cmake
+index 5b3cf628df..ca6c740eb0 100644
+--- a/cmake/Functions.cmake
++++ b/cmake/Functions.cmake
+@@ -1164,6 +1164,7 @@ function(add_ninja_command)
+         COMMENT "Running ninja for ${arg_TARGET} in ${arg_BUILDDIR}"
+         COMMAND Ninja::ninja
+             ${NINJAFLAGS}
++            -v
+             -C ${arg_BUILDDIR}
+             ${arg_TARGET}
+         USES_TERMINAL

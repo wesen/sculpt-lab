@@ -1,0 +1,29 @@
+qtwebengine_freebsd_gcc_no_static_assert.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ .../public/common/interest_group/interest_group.h  |    2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/src/3rdparty/chromium/third_party/blink/public/common/interest_group/interest_group.h b/src/3rdparty/chromium/third_party/blink/public/common/interest_group/interest_group.h
+index ec88edebe7..0c048943f4 100644
+--- a/src/3rdparty/chromium/third_party/blink/public/common/interest_group/interest_group.h
++++ b/src/3rdparty/chromium/third_party/blink/public/common/interest_group/interest_group.h
+@@ -171,6 +171,7 @@ struct BLINK_COMMON_EXPORT InterestGroup {
+   absl::optional<AdditionalBidKey> additional_bid_key;
+   absl::optional<url::Origin> aggregation_coordinator_origin;
+ 
++#if 0
+   static_assert(__LINE__ == 174, R"(
+ If modifying InterestGroup fields, make sure to also modify:
+ 
+@@ -202,6 +203,7 @@ If the new field should be sent to the B&A server for server-side auctions then
+ SerializeInterestGroup() in bidding_and_auction_serializer.cc needs modified to
+ support the new field.
+ )");
++#endif
+ };
+ 
+ // A unique identifier for interest groups.

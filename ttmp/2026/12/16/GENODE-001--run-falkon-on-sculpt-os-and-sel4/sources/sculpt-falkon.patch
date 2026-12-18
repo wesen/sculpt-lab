@@ -1,0 +1,179 @@
+diff --git a/repos/base-sel4/recipes/src/base-sel4-x86/hash b/repos/base-sel4/recipes/src/base-sel4-x86/hash
+index cd102c0..9600b5e 100644
+--- a/repos/base-sel4/recipes/src/base-sel4-x86/hash
++++ b/repos/base-sel4/recipes/src/base-sel4-x86/hash
+@@ -1 +1 @@
+-2026-10-22 29bc48b7e3039531a0f250bede83106b51d33af5
++2026-12-16 7ca53b61e52f1cf68c1999f49108edc7b373bb08
+diff --git a/repos/gems/run/sculpt.run b/repos/gems/run/sculpt.run
+index 6e2f5da..8dd2bc8 100644
+--- a/repos/gems/run/sculpt.run
++++ b/repos/gems/run/sculpt.run
+@@ -721,6 +721,13 @@ proc create_depot_archive { } {
+
+ create_depot_archive
+
++# A full QtWebEngine depot is larger than the seL4 boot relocation window.
++if {[single_ingredient depot_on_disk no] == "yes"} {
++	file mkdir [run_dir]/depot
++	exec tar xf [run_dir]/genode/depot.tar -C [run_dir]/depot
++	file delete [run_dir]/genode/depot.tar
++}
++
+
+ #
+ # Create model.tar to be mounted at the root of the model fs
+diff --git a/repos/gems/sculpt/falkon-pc.sculpt b/repos/gems/sculpt/falkon-pc.sculpt
+new file mode 100644
+index 0000000..00df5ec
+--- /dev/null
++++ b/repos/gems/sculpt/falkon-pc.sculpt
+@@ -0,0 +1,9 @@
++platform: pc
++system: pc
++gpu: intel
++import: pkg/sculpt_drivers-pc
++deploy: falkon_web_browser
++depot_on_disk: yes
++depot: genodelabs cproc
++presets: empty falkon_web_browser
++build: app/pc_discover
+diff --git a/repos/gems/sculpt/leitzentrale/default b/repos/gems/sculpt/leitzentrale/default
+index 343edc2..13f891f 100644
+--- a/repos/gems/sculpt/leitzentrale/default
++++ b/repos/gems/sculpt/leitzentrale/default
+@@ -38,7 +38,7 @@ config
+     + service ROM | label: leitzentrale | + parent | label: leitzentrale_enabled
+     + any-service                       | + parent
+
+-+ start fader | ram: 100M
+++ start fader | ram: 100M | caps: 600
+   + binary gui_fader
+   + provides | + service Gui
+   + route
+diff --git a/repos/gems/sculpt/option/board-pc b/repos/gems/sculpt/option/board-pc
+index 7635237..1f2eab7 100644
+--- a/repos/gems/sculpt/option/board-pc
++++ b/repos/gems/sculpt/option/board-pc
+@@ -92,7 +92,7 @@ option
+     + rom pc_display_firmware.tar | + parent
+     + rm                          | + parent
+
+-+ child boot_fb | binary: boot_fb | ram: 8M | caps: 100 | priority: media | enabled: discover
+++ child boot_fb | binary: boot_fb | ram: 16M | caps: 300 | priority: media | enabled: discover
+   + connect
+     + rom config        | + child model | label: fb
+     + rom platform_info | + parent      | label: platform_info
+@@ -167,7 +167,7 @@ option
+     + rom numlock  | + child report | label: global_keys/numlock
+     + event        | + child event_filter | label: usb_hid
+
+-+ child nic | binary: pc_nic | ram: 20M | caps: 300 | enabled: no
+++ child nic | binary: pc_nic | ram: 20M | caps: 300 | enabled: yes
+   + managed | disable: while_suspended
+   + config
+   + connect
+diff --git a/repos/gems/sculpt/option/sculpt b/repos/gems/sculpt/option/sculpt
+index 215f975..35fed2a 100644
+--- a/repos/gems/sculpt/option/sculpt
++++ b/repos/gems/sculpt/option/sculpt
+@@ -122,7 +122,7 @@ option
+     + rom hover  | + child report | label: gui/hover
+     + rom xray   | + child report | label: global_keys/xray
+
+-+ child global_keys | binary: global_keys_handler | ram: 1M | caps: 100 | priority: driver
+++ child global_keys | binary: global_keys_handler | ram: 2M | caps: 100 | priority: driver
+   + connect
+     + gui        | + child gui
+     + rom config | + child model | label: child/global_keys
+@@ -137,7 +137,7 @@ option
+     + rom config    | + child model  | label: child/clipboard
+     + rom focus     | + child report | label: gui/focus
+
+-+ child leitzentrale | binary: init | caps: 2200 | ram: 194M | priority: driver
+++ child leitzentrale | binary: init | caps: 3200 | ram: 194M | priority: driver
+   + affinity | xpos: 1 | width: 1 | . decouple leitzentrale from boot CPU
+   + provides
+     + gui
+@@ -195,7 +195,7 @@ option
+     + rom config     | + child model | label: child/network
+     + report         | + child report
+
+-+ child ram_fs | binary: vfs | ram: 1M | caps: 300 | priority: media
+++ child ram_fs | binary: vfs | ram: 2M | caps: 300 | priority: media
+   + managed | max_ram: 2G
+   + provides | + fs
+   + connect
+@@ -203,7 +203,7 @@ option
+     + rom config     | + child model | label: child/ram_fs
+     + rom            | + parent
+
+-+ child runtime_view | binary: menu_view | ram: 52M | caps: 330 | priority: media
+++ child runtime_view | binary: menu_view | ram: 52M | caps: 660 | priority: media
+   + managed | max_ram: 128M | max_caps: 2000
+   + heartbeat | restart_after_skipped: 2
+   + connect
+diff --git a/repos/gems/sculpt/report/default b/repos/gems/sculpt/report/default
+index 02f3789..ed89433 100644
+--- a/repos/gems/sculpt/report/default
++++ b/repos/gems/sculpt/report/default
+@@ -56,7 +56,7 @@ config | verbose: no
+     + policy | label_prefix: log_terminal -> | root: / | writeable: yes
+     + default-policy                         | root: /
+
+-+ start log_terminal | ram: 2M
+++ start log_terminal | ram: 3M
+   + binary file_terminal
+   + provides | + service Terminal
+   + config
+diff --git a/repos/pc/src/app/pc_discover/main.cc b/repos/pc/src/app/pc_discover/main.cc
+index 2aa7a62..9ad9cd1 100644
+--- a/repos/pc/src/app/pc_discover/main.cc
++++ b/repos/pc/src/app/pc_discover/main.cc
+@@ -111,7 +111,11 @@ void Pc_discover::Main::_handle_devices()
+ 	if (detected.boot_fb)
+ 		Boot_fb::with_mode(platform, [&] (Boot_fb::Mode const &mode) {
+ 			edit.adjust({ "option | + child boot_fb | : ram" }, Num_bytes(),
+-				[&] (Num_bytes) { return Num_bytes { mode.ram_quota().value }; }); });
++				[&] (Num_bytes configured) {
++					Num_bytes const quota { max(size_t(configured), mode.ram_quota().value) };
++					log("boot_fb RAM: ", quota, " (mode requires ", Num_bytes { mode.ram_quota().value }, ")");
++					return quota;
++				}); });
+
+ 	/* leave the system alone now that the detection is done */
+ 	remove_child("discover");
+diff --git a/tool/depot/mk/pgp.inc b/tool/depot/mk/pgp.inc
+index c2b08bd..7a46c21 100644
+--- a/tool/depot/mk/pgp.inc
++++ b/tool/depot/mk/pgp.inc
+@@ -108,11 +108,11 @@ sign_target = $(GPG) --detach-sign --digest-algo SHA256 \
+ # file directly as keyring for the verify operation. So we need to create a
+ # temporary dearmored version.
+ #
+-verify_target = $(GPG) --yes -o $$pubkey_file.dearmored --dearmor $$pubkey_file; \
++verify_target = $(GPG) --yes -o $$pubkey_file.dearmored.$$$$ --dearmor $$pubkey_file; \
+                 ( $(GPG) --no-tty --no-default-keyring \
+-                      --keyring $$pubkey_file.dearmored \
++                      --keyring $$pubkey_file.dearmored.$$$$ \
+                       --verify $$signed_file.sig 2> /dev/null; retval=$$?; \
+-                  rm -f $$pubkey_file.dearmored; \
++                  rm -f $$pubkey_file.dearmored.$$$$; \
+                   exit $$retval )
+
+ endif
+diff --git a/tool/run/boot_dir/sel4 b/tool/run/boot_dir/sel4
+index 7ae1c5e..efcc7e3 100644
+--- a/tool/run/boot_dir/sel4
++++ b/tool/run/boot_dir/sel4
+@@ -36,6 +36,10 @@ proc run_boot_dir {binaries} {
+ 	# Build kernel and dynamic linker on demand, if not yet present in
+ 	# '[run_dir]/genode/'
+ 	#
++	# The depot installs the board-specific kernel under its build target name.
++	if {[file exists [run_dir]/genode/sel4-[board]]} {
++		file rename [run_dir]/genode/sel4-[board] [run_dir]/genode/sel4
++	}
+ 	set kernel_arg ""
+ 	set ld_arg     ""
+ 	if {![file exists [run_dir]/genode/sel4]}      { set kernel_arg "kernel/sel4" }

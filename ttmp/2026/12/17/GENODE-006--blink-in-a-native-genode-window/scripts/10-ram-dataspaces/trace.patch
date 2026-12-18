@@ -1,0 +1,50 @@
+--- a/src/core/include/pd_session_component.h
++++ b/src/core/include/pd_session_component.h
+@@ -146 +146 @@
+-			                _accounted_core_ram_alloc),
++			                _accounted_core_ram_alloc, &_label),
+--- a/src/core/include/ram_dataspace_factory.h
++++ b/src/core/include/ram_dataspace_factory.h
+@@ -18,0 +19,2 @@
++#include <base/log.h>
++#include <base/session_label.h>
+@@ -49,0 +52,10 @@
++
++		/* Emit a fixed subject only, never an arbitrary session label. */
++		Genode::String<sizeof("content_renderer")> _trace_pd { };
++		size_t      _trace_seq { 0 };
++
++		void _trace(char const *event, size_t bytes)
++		{
++			if (_trace_pd.valid())
++				Genode::log("RDS ", _trace_pd, " ", ++_trace_seq, " ", event, " ", bytes);
++		}
+@@ -94 +106,2 @@
+-		                      Allocator       &allocator)
++		                      Allocator       &allocator,
++		                      Genode::Session_label const *pd = nullptr)
+@@ -98 +111,15 @@
+-		{ }
++		{
++			if (!pd) return;
++			auto const name = pd->last_element();
++			static constexpr char const *subjects[] = {
++				"browser", "panel", "renderer", "content_browser", "content_renderer",
++				"html_alpha", "html_beta",
++				"depot_rom", "js_bus", "js_store", "js_monitor", "js_notices", "js_console"
++			};
++			for (auto const subject : subjects)
++				if (name == subject) {
++					_trace_pd = decltype(_trace_pd) { subject };
++					_trace("open", 0);
++					break;
++				}
++		}
+@@ -104,0 +132 @@
++			_trace("close", 0);
+--- a/src/core/ram_dataspace_factory.cc
++++ b/src/core/ram_dataspace_factory.cc
+@@ -145,0 +146 @@
++	_trace("alloc", ds.size());
+@@ -174,0 +176 @@
++		_trace("free", ds_size);

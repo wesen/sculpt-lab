@@ -1,0 +1,206 @@
+diff --git a/repos/gems/experiments/blink/configure.py b/repos/gems/experiments/blink/configure.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..2cca3f13d6b7911ce4f03fb34b620c0df93d3d00
+--- /dev/null
++++ b/repos/gems/experiments/blink/configure.py
+@@ -0,0 +1,63 @@
++"""Generate the Genode Chromium graph against an immutable prepared depot."""
++from pathlib import Path
++import shutil
++import subprocess
++import sys
++
++here = Path(__file__).resolve().parent
++root = here.parents[3]
++native = here.parent / 'native_html'
++base = root / 'build/native-v8'
++source = base / 'chromium'
++build = root / 'build/blink'
++tree = build / 'tree'
++out = build / 'out'
++subprocess.run([sys.executable, native / 'build-v8.py', '--prepare-only'],
++               cwd=root, check=True)
++node = shutil.which('node')
++if not node:
++    sys.exit('Node.js is required for Chromium generators')
++
++patches = {f.relative_to(here / 'patches').with_suffix(''): f
++           for f in (here / 'patches').rglob('*.patch')}
++links = {Path('third_party/node/linux/node-linux-x64/bin/node'): Path(node).resolve(),
++         Path('third_party/blink/genode'): here / 'renderer'}
++private = set(patches) | set(links)
++dirs = {parent for path in private for parent in path.parents}
++# Each parent must be a real directory before a child is written. Convert
++# an old overlay link to a private directory when adding a new patch.
++for rel in sorted(dirs):
++    dest = tree / rel
++    if dest.is_symlink():
++        dest.unlink()
++    dest.mkdir(parents=True, exist_ok=True)
++    if not (source / rel).is_dir():
++        continue
++    for child in (source / rel).iterdir():
++        name = rel / child.name
++        if name not in dirs and name not in private and not (tree / name).is_symlink():
++            (tree / name).symlink_to(child)
++for path, target in links.items():
++    dest = tree / path
++    if not dest.is_symlink():
++        dest.symlink_to(target)
++    if dest.resolve() != target.resolve():
++        sys.exit(f'Unexpected link for {dest}')
++for path, patch in patches.items():
++    original, dest = source / path, tree / path
++    tmp = dest.with_name(dest.name + '.new')
++    subprocess.run(['patch', '--batch', '--fuzz=0', '-o', tmp, original, patch],
++                   check=True)
++    if dest.is_symlink() or not dest.exists() or dest.read_bytes() != tmp.read_bytes():
++        tmp.replace(dest)
++    else:
++        tmp.unlink()
++
++v8 = (native / 'gn/args.gn').read_text().splitlines()
++args = '\n'.join(s for s in v8 if not s.startswith(('v8_enable_lite_mode =', 'v8_monolithic =')))
++args += f'\ngenode_root = "{root}"\n' + (here / 'gn/args.gn').read_text()
++subprocess.run([base / 'gn/gn', 'gen', out, f'--root={tree}',
++                f'--dotfile={here}/gn/engine.gn', f'--script-executable={sys.executable}',
++                f'--args={args}'], cwd=root, check=True)
++rule = (out / 'obj/third_party/blink/renderer/controller/controller.ninja').read_text()
++assert '-DTOOLKIT_QT' not in rule and 'QtWebEngineCore' not in rule
+diff --git a/repos/gems/experiments/blink/gn/args.gn b/repos/gems/experiments/blink/gn/args.gn
+new file mode 100644
+index 0000000000000000000000000000000000000000..c7eee67c36369c3000dae44e0c6a492eaed9ed4d
+--- /dev/null
++++ b/repos/gems/experiments/blink/gn/args.gn
+@@ -0,0 +1,56 @@
++use_qt = false
++use_gtk = false
++use_gio = false
++use_ozone = true
++ozone_auto_platforms = false
++ozone_platform_headless = true
++ozone_platform_x11 = false
++ozone_platform = "headless"
++use_xkbcommon = false
++enable_screen_ai_service = false
++enable_nacl = false
++enable_reporting = false
++enable_supervised_users = false
++use_dawn = false
++skia_use_dawn = false
++angle_enable_swiftshader = false
++dawn_use_swiftshader = false
++enable_vulkan = false
++build_with_tflite_lib = false
++use_cups = false
++use_alsa = false
++use_pulseaudio = false
++use_kerberos = false
++use_bundled_fontconfig = true
++use_system_freetype = false
++use_system_libjpeg = false
++use_system_libpng = false
++use_system_harfbuzz = false
++use_vaapi = false
++is_cfi = false
++chrome_pgo_phase = 0
++dawn_enable_vulkan = false
++enable_chromium_prelude = false
++use_viz_debugger = false
++enable_swiftshader = false
++enable_swiftshader_vulkan = false
++devtools_fast_bundle = false
++devtools_skip_typecheck = false
++genode_chromium = true
++headless_use_policy = false
++headless_use_prefs = false
++headless_enable_commands = false
++headless_use_embedded_resources = false
++enable_printing = false
++enable_print_preview = false
++enable_pdf = false
++use_dbus = false
++use_bluez = false
++use_libpci = false
++use_sndio = false
++rtc_use_pipewire = false
++use_v8_context_snapshot = false
++use_static_angle = true
++use_system_libevent = false
++icu_use_data_file = true
++blink_symbol_level = 0
+diff --git a/repos/gems/experiments/blink/gn/engine.gn b/repos/gems/experiments/blink/gn/engine.gn
+new file mode 100644
+index 0000000000000000000000000000000000000000..81c21c9d7422f20e50d5ee058be42abdda7904fc
+--- /dev/null
++++ b/repos/gems/experiments/blink/gn/engine.gn
+@@ -0,0 +1,2 @@
++import("//.gn")
++root = "//third_party/blink/renderer/controller:controller"
+diff --git a/repos/gems/experiments/blink/patches/components/qr_code_generator/BUILD.gn.patch b/repos/gems/experiments/blink/patches/components/qr_code_generator/BUILD.gn.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..6bb21bbe0f36f3f22b62d3ffcb48a9ecfb5c9475
+--- /dev/null
++++ b/repos/gems/experiments/blink/patches/components/qr_code_generator/BUILD.gn.patch
+@@ -0,0 +1,8 @@
++--- a/components/qr_code_generator/BUILD.gn
+++++ b/components/qr_code_generator/BUILD.gn
++@@ -47 +47 @@
++-  if (is_qtwebengine) {
+++  if (!enable_rust) {
++@@ -54 +54 @@
++-if (!is_qtwebengine){
+++if (enable_rust){
+diff --git a/repos/gems/experiments/blink/patches/third_party/screen-ai/BUILD.gn.patch b/repos/gems/experiments/blink/patches/third_party/screen-ai/BUILD.gn.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..a30566519f8ef116f0dc36ae00bcf482bfa81a86
+--- /dev/null
++++ b/repos/gems/experiments/blink/patches/third_party/screen-ai/BUILD.gn.patch
+@@ -0,0 +1,5 @@
++--- a/third_party/screen-ai/BUILD.gn
+++++ b/third_party/screen-ai/BUILD.gn
++@@ -13 +13 @@
++-    data_deps = [ "//third_party/screen-ai/linux:screen_ai_resources" ]
+++    data_deps = []
+diff --git a/repos/gems/experiments/native_html/build-v8.py b/repos/gems/experiments/native_html/build-v8.py
+index ddb2f6b8c1d3773024adfc0b60be72e2786d1a35..d24ccb8680e2159216874ab3e3f106778b611b37 100644
+--- a/repos/gems/experiments/native_html/build-v8.py
++++ b/repos/gems/experiments/native_html/build-v8.py
+@@ -40,6 +40,9 @@ if not private.exists() or private.stat().st_mtime < max(
+ if not (tree / "genode").is_symlink():
+     (tree / "genode").symlink_to(here / "gn")
+ 
++if sys.argv[1:] == ["--prepare-only"]:
++    sys.exit(0)
++
+ args = (here / "gn/args.gn").read_text() + f'genode_root = "{root}"\n'
+ subprocess.run([gn, "gen", out, f"--root={tree}", f"--dotfile={here}/gn/v8.gn",
+                 f"--script-executable={sys.executable}", f"--args={args}"],
+diff --git a/repos/gems/experiments/native_html/gn/BUILD.gn b/repos/gems/experiments/native_html/gn/BUILD.gn
+index 8c303fd929471c559a18a0ca808625ac491af8ea..bfb422c6f6b626e1c0b2fe9728bf30c8b0e7804d 100644
+--- a/repos/gems/experiments/native_html/gn/BUILD.gn
++++ b/repos/gems/experiments/native_html/gn/BUILD.gn
+@@ -3,6 +3,7 @@ import("//build/toolchain/gcc_toolchain.gni")
+ 
+ declare_args() {
+   genode_root = ""
++  genode_chromium = false
+ }
+ 
+ gcc_toolchain("host") {
+@@ -42,6 +43,15 @@ gcc_toolchain("target") {
+       "-I$libc/spec/x86/libc -I$libc/libc-genode -I$libc/spec/x86 " +
+       "-I$libc/spec/x86_64 -I$stdcxx/spec/x86_64 -I$libc -I$stdcxx " +
+       "-I$compiler/lib/gcc/x86_64-pc-elf/14.2.0/include"
++  if (genode_chromium) {
++    # The guest needs libc, not the build machine's platform headers.
++    nss = "$api/nss3/2025-05-26/include"
++    mesa = "$api/mesa-minimal/2026-10-13/include"
++    extra_cppflags += " -O1"
++    extra_cflags +=
++        " -I$nss/nspr -I$nss/nss -I$api/expat/2026-10-13/include" +
++        " -I$mesa -I$mesa/drm-uapi"
++  }
+   extra_cxxflags = "-fno-extern-tls-init " + extra_cflags
+   toolchain_args = {
+     # Chromium's BSD configuration supplies the libc dialect. The cross

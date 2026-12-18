@@ -1,0 +1,22 @@
+qtwebengine_genode_no_pthread_getschedparam.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ .../third_party/abseil-cpp/absl/base/config.h      |    2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/src/3rdparty/chromium/third_party/abseil-cpp/absl/base/config.h b/src/3rdparty/chromium/third_party/abseil-cpp/absl/base/config.h
+index 26a043dcc5..1753d4c0e8 100644
+--- a/src/3rdparty/chromium/third_party/abseil-cpp/absl/base/config.h
++++ b/src/3rdparty/chromium/third_party/abseil-cpp/absl/base/config.h
+@@ -428,6 +428,8 @@ static_assert(ABSL_INTERNAL_INLINE_NAMESPACE_STR[0] != 'h' ||
+ // functions as defined in POSIX.1-2001.
+ #ifdef ABSL_HAVE_PTHREAD_GETSCHEDPARAM
+ #error ABSL_HAVE_PTHREAD_GETSCHEDPARAM cannot be directly set
++#elif defined(__GENODE__)
++/* no pthread_getschedparam() on Genode */
+ #elif defined(__linux__) || defined(__APPLE__) || defined(__FreeBSD__) || \
+     defined(_AIX) || defined(__ros__) || defined(__OpenBSD__) ||          \
+     defined(__NetBSD__) || defined(__VXWORKS__)

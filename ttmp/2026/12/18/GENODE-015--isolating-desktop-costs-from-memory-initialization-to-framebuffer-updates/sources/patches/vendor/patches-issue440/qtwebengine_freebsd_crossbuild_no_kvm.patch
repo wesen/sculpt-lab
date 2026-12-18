@@ -1,0 +1,22 @@
+qtwebengine_freebsd_crossbuild_no_kvm.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/chromium/base/BUILD.gn |    2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/3rdparty/chromium/base/BUILD.gn b/src/3rdparty/chromium/base/BUILD.gn
+index 628dfcb0b7..41f2242617 100644
+--- a/src/3rdparty/chromium/base/BUILD.gn
++++ b/src/3rdparty/chromium/base/BUILD.gn
+@@ -1131,7 +1131,7 @@ jumbo_component("base") {
+   }
+ 
+   # *BSD needs libkvm
+-  if (is_bsd) {
++  if (is_bsd && false) {
+     libs += [ "kvm" ]
+   }
+ 

@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>DOM and native rectangle ordering check</title>
+<style>
+* { margin:0; box-sizing:border-box }
+main, article, aside { position:absolute; overflow:hidden }
+main { width:640px; height:420px; background:#f3f2ee }
+article { display:grid; grid-template-rows:32px 1fr; background:#d0d8d3 }
+header, section { min-height:0 }
+section { background:#fff }
+aside { background:#eee; left:168px; top:126px; width:108px; height:92px }
+</style>
+<main id="desktop">
+  <article style="left:26px;top:34px;width:352px;height:266px">
+    <header data-owner="A:title">Notes</header><section data-owner="A"></section>
+  </article>
+  <article style="left:114px;top:88px;width:384px;height:278px">
+    <header data-owner="B:title">Web</header><section data-owner="B"></section>
+  </article>
+  <aside data-owner="menu">Launcher</aside>
+</main>
+<pre id="result">INCOMPLETE</pre>
+<script>
+const [a,b] = document.querySelectorAll('article')
+const menu = document.querySelector('aside')
+const desktop = document.querySelector('main')
+const report = []
+const slot = a.querySelector("section").getBoundingClientRect()
+document.body.dataset.slot = [desktop.offsetWidth, desktop.offsetHeight, slot.x, slot.y, slot.width, slot.height].join(",")
+function measure(state) {
+  const screen = desktop.getBoundingClientRect()
+  const items = [...desktop.querySelectorAll('[data-owner]')].filter(e => e.getClientRects().length)
+    .map(e => ({id:e.dataset.owner, r:e.getBoundingClientRect()}))
+  // The fixture uses DOM order, opaque rectangular siblings and integer edges.
+  const flat = items.filter(i => i.id === 'A' || i.id === 'B')
+  const edges = (lo,hi) => [...new Set([screen[lo],screen[hi],
+    ...items.flatMap(i=>[i.r[lo],i.r[hi]]).filter(n=>n>screen[lo] && n<screen[hi])])].sort((x,y)=>x-y)
+  const xs=edges('left','right'), ys=edges('top','bottom')
+  let cells=0, naive=0, layered=0, covered=0
+  for (let i=1;i<xs.length;++i) for (let j=1;j<ys.length;++j) {
+    const x=(xs[i-1]+xs[i])/2, y=(ys[j-1]+ys[j])/2
+    const actual=document.elementFromPoint(x,y)?.dataset.owner || 'desk'
+    const owner = list => list.findLast(({r})=>r.left<=x && x<r.right && r.top<=y && y<r.bottom)?.id
+    cells++
+    if ((owner(flat) || actual)!==actual) {
+      naive++
+      covered+=(xs[i]-xs[i-1])*(ys[j]-ys[j-1])
+    }
+    if ((owner(items)||'desk')!==actual) layered++
+  }
+  report.push([state,cells,naive,covered,layered].join(','))
+  if (layered) throw Error('ordered rectangles disagree with browser')
+}
+measure('menu-over-overlap')
+menu.hidden=true
+measure('overlap')
+desktop.insertBefore(b,a)
+measure('raise-A')
+a.style.left='-47px'
+a.style.width='288px'
+measure('clip-resize')
+a.hidden=true
+a.style.display='none'
+measure('minimize')
+document.querySelector('#result').textContent='state,cells,flat_wrong_cells,flat_wrong_css_pixels,ordered_wrong_cells\n'+report.join('\n')
+</script>

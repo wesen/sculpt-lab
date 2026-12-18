@@ -1,0 +1,235 @@
+diff --git a/repos/gems/experiments/web_browser/gn/BUILD.gn b/repos/gems/experiments/web_browser/gn/BUILD.gn
+index 1524eae96b795c250c70cb3cd17b7385bdef9ad1..fa49775a40aad287a394cdd9331cf4615d3890f4 100644
+--- a/repos/gems/experiments/web_browser/gn/BUILD.gn
++++ b/repos/gems/experiments/web_browser/gn/BUILD.gn
+@@ -16,10 +16,10 @@ static_library("browser") {
+     "//content/public/browser",
+     "//content/public/common",
+     "//headless:headless_shell_lib",
++    "//media",
+     "//net",
+     "//skia",
+     "//third_party/blink/public:blink_headers",
+-    "//ui/compositor",
+     "//ui/events",
+     "//ui/events:dom_keycode_converter",
+     "//ui/events:events_base",
+diff --git a/repos/gems/experiments/web_browser/gn/browser.cc b/repos/gems/experiments/web_browser/gn/browser.cc
+index 0708de5ab42342498e9e0f1929d958e1ee036035..a8c9e1bce294be234a4ef12ada3b03d4da633fc5 100644
+--- a/repos/gems/experiments/web_browser/gn/browser.cc
++++ b/repos/gems/experiments/web_browser/gn/browser.cc
+@@ -15,11 +15,10 @@
+ #include "base/path_service.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/values.h"
+-#include "base/scoped_observation.h"
+ #include "base/strings/utf_string_conversion_utils.h"
+-#include "base/task/bind_post_task.h"
+ #include "base/timer/timer.h"
+ #include "components/viz/common/frame_sinks/begin_frame_args.h"
++#include "content/browser/devtools/devtools_video_consumer.h"
+ #include "content/public/app/content_main.h"
+ #include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/navigation_handle.h"
+@@ -31,6 +30,7 @@
+ #include "headless/lib/browser/headless_browser_impl.h"
+ #include "headless/lib/browser/headless_web_contents_impl.h"
+ #include "headless/lib/headless_content_main_delegate.h"
++#include "media/base/video_frame.h"
+ #include "net/base/net_errors.h"
+ #include "skia/ext/font_utils.h"
+ #include "third_party/blink/public/common/input/web_mouse_wheel_event.h"
+@@ -38,8 +38,6 @@
+ #include "third_party/skia/include/core/SkFont.h"
+ #include "third_party/skia/include/core/SkPaint.h"
+ #include "third_party/skia/include/core/SkTypeface.h"
+-#include "ui/compositor/compositor.h"
+-#include "ui/compositor/compositor_observer.h"
+ #include "ui/events/blink/blink_event_util.h"
+ #include "ui/events/event.h"
+ #include "ui/events/keycodes/dom/dom_code.h"
+@@ -55,8 +53,7 @@ using Type = blink::WebInputEvent::Type;
+ static_assert(kN32_SkColorType == kBGRA_8888_SkColorType,
+               "Genode's x86_64 framebuffer expects BGRA byte order");
+ 
+-class Browser final : public content::WebContentsObserver,
+-                      public ui::CompositorObserver {
++class Browser final : public content::WebContentsObserver {
+  public:
+   explicit Browser(const Browser_view& view)
+       : view_(view), size_(view.width, view.height - Toolbar::kHeight),
+@@ -83,11 +80,10 @@ class Browser final : public content::WebContentsObserver,
+     }
+     auto* page = headless::HeadlessWebContentsImpl::From(tab);
+     Observe(page->web_contents());
+-    compositor_.Observe(browser_->PlatformGetCompositor(page));
+     Status();
+     Message("Opening the start page", "");
+     // Poll the Genode input buffer on the Chromium UI thread, once per
+-    // nominal Viz interval. Compositor events mark the viewport dirty.
++    // nominal Viz interval. Viz delivers actual page damage separately.
+     timer_.Start(FROM_HERE, viz::BeginFrameArgs::DefaultInterval(),
+                  this, &Browser::Pump);
+     std::fprintf(stderr, "web_browser started %dx%d single process, temporary profile\n",
+@@ -139,29 +135,8 @@ class Browser final : public content::WebContentsObserver,
+     canvas.drawString(title, 54, y, SkFont(face, 24), ink);
+     ink.setColor(0xff536675);
+     canvas.drawString(detail, 54, y + 30, SkFont(face, 15), ink);
+-    Present(image);
+-  }
+-
+-  bool Present(const SkBitmap& image) {
+-    if (image.drawsNothing() || image.width() != size_.width() ||
+-        image.height() != size_.height())
+-      return false;
+-    SkBitmap converted;
+-    if (image.colorType() != kN32_SkColorType) {
+-      if (!converted.tryAllocN32Pixels(image.width(), image.height()) ||
+-          !image.readPixels(converted.pixmap()))
+-        return false;
+-    }
+-    const auto& pixels = converted.drawsNothing() ? image : converted;
+-    view_.present(view_.context, pixels.getPixels(), pixels.width(), pixels.height(),
+-                  pixels.rowBytes(), Toolbar::kHeight);
+-    return true;
+-  }
+-
+-  void OnCompositingEnded(ui::Compositor*) override { dirty_ = true; }
+-
+-  void OnCompositingShuttingDown(ui::Compositor*) override {
+-    compositor_.Reset();
++    view_.present(view_.context, image.getPixels(), image.width(), image.height(),
++                  image.rowBytes(), Toolbar::kHeight);
+   }
+ 
+   void DidStartLoading() override {
+@@ -180,6 +155,7 @@ class Browser final : public content::WebContentsObserver,
+     const auto error = handle->GetNetErrorCode();
+     if (!handle->HasCommitted() && (error == net::OK || error == net::ERR_ABORTED))
+       return;
++    frames_.reset();
+     ++generation_;
+     first_frame_ = true;
+     page_keys_.clear();
+@@ -188,23 +164,24 @@ class Browser final : public content::WebContentsObserver,
+     if (handle->IsErrorPage() || error != net::OK) {
+       error_ = net::IsCertificateError(error) ? "Certificate error" : "Load failed";
+       Message(error_.c_str(), net::ErrorToString(error).c_str());
+-    } else if (!handle->IsSameDocument()) {
+-      Message("Loading", "");
++    } else {
++      if (!handle->IsSameDocument())
++        Message("Loading", "");
++      StartFrames();
+     }
+     std::fprintf(stderr, "web_browser navigation origin=%s committed=%d net=%d\n",
+                  url::Origin::Create(handle->GetURL()).Serialize().c_str(),
+                  handle->HasCommitted(), error);
+-    dirty_ = true;
+     Status();
+   }
+ 
+   void DidStopLoading() override {
+     progress_ = 1.0;
+-    dirty_ = true;
+     Status();
+   }
+ 
+   void PrimaryMainFrameRenderProcessGone(base::TerminationStatus) override {
++    frames_.reset();
+     error_ = "Renderer stopped";
+     Message(error_.c_str(), "Press Ctrl+R to reload.");
+     Status();
+@@ -212,7 +189,7 @@ class Browser final : public content::WebContentsObserver,
+ 
+   void WebContentsDestroyed() override {
+     timer_.Stop();
+-    compositor_.Reset();
++    frames_.reset();
+     weak_.InvalidateWeakPtrs();
+     // A page can close this single tab. Never destroy its browser context
+     // from inside a WebContents destruction notification.
+@@ -227,42 +204,49 @@ class Browser final : public content::WebContentsObserver,
+     });
+     if (quit_) {
+       timer_.Stop();
++      frames_.reset();
+       if (browser_)
+         browser_->Shutdown();
+-      return;
+     }
+-    if (!dirty_ || copying_ || !web_contents() || !error_.empty())
+-      return;
++  }
++
++  void StartFrames() {
+     auto* widget = web_contents()->GetRenderWidgetHostView();
+-    if (!widget || !widget->IsSurfaceAvailableForCopy())
++    if (!widget) {
++      error_ = "No page surface";
++      Message(error_.c_str(), "Press Ctrl+R to reload.");
+       return;
+-    dirty_ = false;
+-    copying_ = true;
+-    // The callback may run on a different sequence. Return to the UI thread
+-    // before touching the GUI session and discard pre-navigation snapshots.
+-    widget->CopyFromSurface(
+-        gfx::Rect(), size_, base::BindPostTask(
+-            browser_->BrowserMainThread(),
+-            base::BindOnce(&Browser::Frame, weak_.GetWeakPtr(), generation_)));
++    }
++    // Subscribe directly to the page's Viz surface. A child-frame repaint
++    // (e.g. a fetch callback) need not produce another host compositor ack.
++    frames_ = std::make_unique<content::DevToolsVideoConsumer>(
++        base::BindRepeating(&Browser::Frame, weak_.GetWeakPtr(), generation_));
++    frames_->SetFormat(media::PIXEL_FORMAT_ARGB);
++    frames_->SetMinCapturePeriod(viz::BeginFrameArgs::DefaultInterval());
++    frames_->SetMinAndMaxFrameSize(size_, size_);
++    frames_->SetFrameSinkId(widget->GetRenderWidgetHost()->GetFrameSinkId());
++    frames_->StartCapture();
+   }
+ 
+-  void Frame(uint64_t generation, const SkBitmap& image) {
+-    copying_ = false;
+-    if (generation != generation_ || !error_.empty())
++  void Frame(uint64_t generation, scoped_refptr<media::VideoFrame> frame) {
++    if (generation != generation_ || !error_.empty() || quit_)
+       return;
+-    if (image.drawsNothing()) {
+-      dirty_ = true;
+-      return;
+-    }
+-    if (!Present(image)) {
++    // ARGB is byte-ordered BGRA on x86_64. Borrow the read-only mapping
++    // only for the synchronous blit so Viz can recycle it on return.
++    if (!frame || !frame->IsMappable() || frame->format() != media::PIXEL_FORMAT_ARGB ||
++        frame->visible_rect().size() != size_ || frame->stride(0) < size_.width() * 4) {
+       error_ = "Surface error";
+       Message(error_.c_str(), "Chromium returned an incompatible frame.");
+       Status();
+-    } else if (first_frame_) {
++      return;
++    }
++    view_.present(view_.context, frame->visible_data(0), size_.width(),
++                  size_.height(), frame->stride(0), Toolbar::kHeight);
++    if (first_frame_) {
+       first_frame_ = false;
+       Status();
+       std::fprintf(stderr, "web_browser content frame %dx%d generation=%llu\n",
+-                   image.width(), image.height(),
++                   size_.width(), size_.height(),
+                    static_cast<unsigned long long>(generation_));
+     }
+   }
+@@ -442,9 +426,9 @@ class Browser final : public content::WebContentsObserver,
+   const gfx::Size size_;
+   Toolbar toolbar_;
+   base::WeakPtr<headless::HeadlessBrowserImpl> browser_;
+-  base::ScopedObservation<ui::Compositor, ui::CompositorObserver> compositor_{this};
++  std::unique_ptr<content::DevToolsVideoConsumer> frames_;
+   base::RepeatingTimer timer_;
+-  bool dirty_ = true, copying_ = false, quit_ = false, pressed_ = false;
++  bool quit_ = false, pressed_ = false;
+   bool first_frame_ = true;
+   base::flat_set<unsigned> page_keys_;
+   uint64_t generation_ = 0;

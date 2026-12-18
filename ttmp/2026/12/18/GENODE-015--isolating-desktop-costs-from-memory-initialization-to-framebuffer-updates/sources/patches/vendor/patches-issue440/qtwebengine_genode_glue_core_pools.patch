@@ -1,0 +1,23 @@
+qtwebengine_genode_glue_core_pools.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+glue core pools for size alignment instead of
+unsupported "forbidden zone" alignment (negative offset)
+---
+ .../partition_allocator/partition_alloc.gni        |    2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/3rdparty/chromium/base/allocator/partition_allocator/partition_alloc.gni b/src/3rdparty/chromium/base/allocator/partition_allocator/partition_alloc.gni
+index d9b5b0ce73..51df396ec5 100644
+--- a/src/3rdparty/chromium/base/allocator/partition_allocator/partition_alloc.gni
++++ b/src/3rdparty/chromium/base/allocator/partition_allocator/partition_alloc.gni
+@@ -104,7 +104,7 @@ declare_args() {
+ 
+   # Puts the regular and BRP pools right next to each other, so that we can
+   # check "belongs to one of the two pools" with a single bitmask operation.
+-  glue_core_pools = false
++  glue_core_pools = true
+ 
+   # Introduces pointer compression support in PA. These are 4-byte
+   # pointers that can point within the core pools (regular and BRP).

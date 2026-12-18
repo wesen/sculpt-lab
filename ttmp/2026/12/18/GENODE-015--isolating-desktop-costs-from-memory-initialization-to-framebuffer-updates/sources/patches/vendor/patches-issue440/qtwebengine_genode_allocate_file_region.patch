@@ -1,0 +1,31 @@
+qtwebengine_genode_allocate_file_region.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+The shm VFS plugin does not support 'pread()' or 'pwrite()'.
+---
+ .../chromium/base/files/file_util_posix.cc         |    4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/3rdparty/chromium/base/files/file_util_posix.cc b/src/3rdparty/chromium/base/files/file_util_posix.cc
+index c01cb05982..56bd480122 100644
+--- a/src/3rdparty/chromium/base/files/file_util_posix.cc
++++ b/src/3rdparty/chromium/base/files/file_util_posix.cc
+@@ -1021,7 +1021,7 @@ bool AllocateFileRegion(File* file, int64_t offset, size_t size) {
+     DPLOG(ERROR) << "ftruncate " << file->GetPlatformFile();
+     return false;
+   }
+-
++#if 0
+   // Realize the extent of the file so that it can't fail (and crash) later
+   // when trying to write to a memory page that can't be created. This can
+   // fail if the disk is full and the file is sparse.
+@@ -1073,7 +1073,7 @@ bool AllocateFileRegion(File* file, int64_t offset, size_t size) {
+       return false;  // Can't write? Not viable.
+     }
+   }
+-
++#endif
+   return true;
+ }
+ 

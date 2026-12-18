@@ -1,0 +1,13 @@
+diff --git a/repos/gems/src/app/sculpt_manager/deploy.h b/repos/gems/src/app/sculpt_manager/deploy.h
+index 1697c5c..d676240 100644
+--- a/repos/gems/src/app/sculpt_manager/deploy.h
++++ b/repos/gems/src/app/sculpt_manager/deploy.h
+@@ -121,7 +121,7 @@ struct Sculpt::Deploy
+ 			edit.adjust("option | + child depot_rom | : version",
+ 			            0u, [&] (unsigned v) { return v + 1; });
+ 			edit.adjust("option | + child depot_rom | : ram",
+-			            Num_bytes(), [&] (Num_bytes) { return 24*1024*1024; });
++			            Num_bytes(), [&] (Num_bytes) { return 416*1024*1024; });
+ 
+ 			edit.adjust("option | + child dynamic_depot_rom | : version",
+ 			            0u, [&] (unsigned v) { return v + 1; });

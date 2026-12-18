@@ -1,0 +1,756 @@
+diff --git a/repos/gems/experiments/mojo_transport/board/pc/qemu_args b/repos/gems/experiments/mojo_transport/board/pc/qemu_args
+new file mode 100644
+index 0000000000000000000000000000000000000000..26c41b025a8303c9627f4d712245cf71eb02e59d
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/board/pc/qemu_args
+@@ -0,0 +1,3 @@
++-machine q35
++-cpu max
++-nic none
+diff --git a/repos/gems/experiments/mojo_transport/check b/repos/gems/experiments/mojo_transport/check
+new file mode 100755
+index 0000000000000000000000000000000000000000..f0642ba98cbdc446fee98b3e13c025b1f9e1f741
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/check
+@@ -0,0 +1,30 @@
++#!/bin/bash
++# Build just this test. Keep boot packaging, compiler output and QEMU private.
++set -euo pipefail
++cd "$(dirname "$0")/../../../.."
++root=$(pwd -P)
++out="$root/build/transport/x86_64"
++toolchain="$root/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-"
++export PATH="$root/build/utils/usr/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
++
++if [[ ! -e "$out/Makefile" ]]; then
++    tool/create_builddir x86_64 BUILD_DIR="$out"
++fi
++if [[ ! -d "$out/grub" ]]; then
++    cp -a build/boot/disk "$out/grub"
++fi
++# Regenerate the private configuration from the checkout on every invocation.
++cat > "$out/etc/build.conf" <<'EOF'
++GENODE_DIR := $(abspath ../../..)
++BASE_DIR := $(GENODE_DIR)/repos/base
++CONTRIB_DIR := $(GENODE_DIR)/contrib
++BOARD := pc
++KERNEL := sel4
++REPOSITORIES := $(GENODE_DIR)/repos/gems/experiments/mojo_transport \
++                $(GENODE_DIR)/repos/base-sel4 $(BASE_DIR) $(GENODE_DIR)/repos/os
++RUN_OPT := --include power_on/qemu --include log/qemu --include image/disk \
++           --include boot_dir/sel4 --image-grub2-dir $(CURDIR)/grub \
++           --image-bender $(CURDIR)/grub/boot/bender
++QEMU_OPT := -display none -accel tcg
++EOF
++make -C "$out" CROSS_DEV_PREFIX="$toolchain" run/mojo_transport
+diff --git a/repos/gems/experiments/mojo_transport/include/transport/channel.h b/repos/gems/experiments/mojo_transport/include/transport/channel.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..f5afa035ad4907e28bd602c4f7124d12790a7c9c
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/include/transport/channel.h
+@@ -0,0 +1,134 @@
++/* One independent channel endpoint per peer, driven by Genode signals. */
++#ifndef _TRANSPORT_CHANNEL_H_
++#define _TRANSPORT_CHANNEL_H_
++
++#include <transport/session.h>
++
++namespace Transport {
++
++	using Genode::size_t;
++	using Genode::uint32_t;
++	using Genode::Packet_descriptor;
++
++	/* Genode::Packet_stream_base aligns the bulk area to 64 bytes. Use
++	   one page per direction and equal-sized allocations to avoid holes. */
++	static constexpr size_t METADATA = Genode::align_addr(
++		sizeof(Policy::Submit_queue) + sizeof(Policy::Ack_queue), { .log2 = 6 });
++	static constexpr size_t SLOT_BYTES = (PAGE - METADATA) / WINDOW;
++
++	struct Header
++	{
++		uint64_t serial;
++		uint32_t length;
++		uint32_t count;
++	};
++
++	static constexpr size_t MAX_BYTES = SLOT_BYTES - sizeof(Header);
++
++	struct Wire
++	{
++		Header header { };
++		char   data[MAX_BYTES] { };
++	};
++	static_assert(sizeof(Wire) == SLOT_BYTES);
++
++	struct Message
++	{
++		Wire                 wire { };
++		Dataspace_capability caps[MAX_HANDLES] { };
++	};
++
++	struct Failed { };
++
++	inline void require(bool ok, char const *message)
++	{
++		if (ok) return;
++		Genode::error("transport ", message);
++		throw Failed();
++	}
++
++	struct Channel : Genode::Noncopyable
++	{
++		Tx::Source &out;
++		Rx::Sink   &in;
++
++		Channel(Tx::Source &out, Rx::Sink &in) : out(out), in(in)
++		{
++			require(out.constructed.ok() && out.bulk_buffer_size() >= WINDOW * sizeof(Wire),
++			        "unexpected packet-stream layout");
++		}
++
++		uint64_t sent = 0, acked = 0, received = 0;
++		Packet_descriptor pending[WINDOW] { };
++
++		bool idle() const { return sent == acked; }
++		bool writable() { return sent - acked < WINDOW && out.ready_to_submit(); }
++		bool readable() { return in.packet_avail() && in.ready_to_ack(); }
++
++		void wakeup() { out.wakeup(); in.wakeup(); }
++
++		static bool valid(Header const &h, uint64_t serial)
++		{
++			return h.serial == serial && h.length <= MAX_BYTES && h.count <= MAX_HANDLES;
++		}
++
++		static bool fits(Packet_descriptor p, size_t mapped)
++		{
++			return p.size() == sizeof(Wire) && p.offset() >= Genode::off_t(METADATA)
++			    && mapped >= sizeof(Wire) && size_t(p.offset()) <= mapped - sizeof(Wire);
++		}
++
++		void retire()
++		{
++			while (out.ack_avail()) {
++				require(!idle(), "unexpected acknowledgement");
++				auto const ack = out.try_get_acked_packet();
++				auto const own = pending[acked % WINDOW];
++				require(ack.offset() == own.offset() && ack.size() == own.size(),
++				        "acknowledgement does not match the oldest packet");
++				out.release_packet(own);
++				++acked;
++			}
++		}
++
++		/* Leave the message with its caller under backpressure. A failed
++		   capability transfer aborts the session, never publishing a prefix. */
++		bool send(Message const &message, auto const &stage)
++		{
++			if (!writable()) return false;
++			auto const &h = message.wire.header;
++			require(valid(h, sent), "invalid outbound header");
++			for (unsigned i = 0; i < h.count; ++i)
++				require(message.caps[i].valid() && stage(sent, i, message.caps[i]),
++				        "could not stage attachment");
++
++			auto const packet = out.alloc_packet(sizeof(Wire));
++			char *dst = out.packet_content(packet);
++			size_t const used = sizeof(Header) + h.length;
++			Genode::memcpy(dst, &message.wire, used);
++			Genode::bzero(dst + used, sizeof(Wire) - used);
++			if (!out.try_submit_packet(packet)) {
++				out.release_packet(packet);
++				require(false, "submit queue changed during send");
++			}
++			pending[sent++ % WINDOW] = packet;
++			return true;
++		}
++
++		/* The peer can mutate shared storage. Copy one bounded snapshot
++		   before inspecting the header or delivering bytes to a consumer. */
++		void receive(Message &message, auto const &collect)
++		{
++			auto const packet = in.try_get_packet();
++			require(fits(packet, in.ds_size()) && in.packet_valid(packet),
++			        "packet outside the receive buffer");
++			Genode::memcpy(&message.wire, in.packet_content(packet), sizeof(Wire));
++			require(valid(message.wire.header, received), "invalid inbound header");
++			require(collect(message), "missing or mismatched attachments");
++			require(in.try_ack_packet(packet), "ack queue changed during receive");
++			++received;
++		}
++	};
++}
++
++#endif
+diff --git a/repos/gems/experiments/mojo_transport/include/transport/probe.h b/repos/gems/experiments/mojo_transport/include/transport/probe.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..5ff726ac2a22b454435d739d241be602403669fe
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/include/transport/probe.h
+@@ -0,0 +1,41 @@
++/* Deterministic payloads for the two-PD test only. */
++#ifndef _TRANSPORT_PROBE_H_
++#define _TRANSPORT_PROBE_H_
++
++#include <transport/channel.h>
++
++namespace Transport::Probe {
++
++	static constexpr uint64_t INITIAL = 0x123456789abcdef0ULL;
++	static constexpr uint64_t UPDATED = ~INITIAL;
++
++	/* Fill the two available slots, recycle them for capability transfers,
++	   then send an empty final packet. Both queues must wrap. */
++	static constexpr unsigned FIRST_TRANSFER = WINDOW;
++	static constexpr unsigned LAST = 2 * WINDOW;
++	static constexpr size_t LENGTHS[] = { 1, MAX_BYTES, MAX_BYTES - 1, sizeof(uint64_t), 0 };
++	static_assert(sizeof(LENGTHS) / sizeof(*LENGTHS) == LAST + 1);
++
++	inline char byte(uint64_t serial, unsigned i, bool reply)
++	{
++		return char((serial + i) ^ (reply ? 0xff : 0));
++	}
++
++	inline void fill(Message &m, uint64_t serial, bool reply)
++	{
++		require(serial <= LAST, "unexpected send after final message");
++		m.wire.header = { serial, uint32_t(LENGTHS[serial]), 0 };
++		for (unsigned i = 0; i < m.wire.header.length; ++i)
++			m.wire.data[i] = byte(serial, i, reply);
++	}
++
++	inline void verify(Message const &m, bool reply)
++	{
++		auto const &h = m.wire.header;
++		require(h.serial <= LAST && h.length == LENGTHS[h.serial], "wrong message size");
++		for (unsigned i = 0; i < h.length; ++i)
++			require(m.wire.data[i] == byte(h.serial, i, reply), "payload mismatch");
++	}
++}
++
++#endif
+diff --git a/repos/gems/experiments/mojo_transport/include/transport/session.h b/repos/gems/experiments/mojo_transport/include/transport/session.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..62a37111dfb9f0c414012cd603fb7473068ab10b
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/include/transport/session.h
+@@ -0,0 +1,56 @@
++/*
++ * Ordered data and a per-session capability channel on Genode/seL4.
++ * The stream directions are named from the client's perspective.
++ */
++#ifndef _TRANSPORT_SESSION_H_
++#define _TRANSPORT_SESSION_H_
++
++#include <session/session.h>
++#include <packet_stream_rx/packet_stream_rx.h>
++#include <packet_stream_tx/packet_stream_tx.h>
++
++namespace Transport {
++
++	using Genode::Dataspace_capability;
++	using Genode::uint64_t;
++
++	/* Two outstanding messages expose ordering and backpressure. The
++	   packet-stream ring also needs an unused slot to distinguish full. */
++	static constexpr unsigned WINDOW = 2;
++	using Policy = Genode::Packet_stream_policy<Genode::Packet_descriptor,
++	                                            WINDOW + 1, WINDOW + 1, char>;
++	using Tx = Packet_stream_tx::Channel<Policy>;
++	using Rx = Packet_stream_rx::Channel<Policy>;
++
++	/* The pinned Mojo driver sends a pair for a writable shared region. */
++	static constexpr unsigned MAX_HANDLES = 2;
++	static constexpr Genode::size_t PAGE = 1UL << Genode::AT_PAGE.log2;
++
++	struct Session : Genode::Session
++	{
++		static char const *service_name() { return "Transport"; }
++
++		/* The seL4 broker's cold open consumed 778240 - 733184 bytes
++		   and 38 - 26 capabilities, including the first session setup. */
++		static constexpr unsigned CAP_QUOTA = 12;
++		static constexpr Genode::size_t RAM_QUOTA = 11 * PAGE;
++
++		virtual Genode::Capability<Tx> tx() = 0;
++		virtual Genode::Capability<Rx> rx() = 0;
++
++		/* base-sel4/src/lib/base/ipc.cc permits one capability per RPC.
++		   A sequence and an index bind that capability to a data packet. */
++		virtual bool offer(uint64_t, unsigned, Dataspace_capability) = 0;
++		virtual Dataspace_capability take(uint64_t, unsigned) = 0;
++		virtual bool finish() = 0;
++
++		GENODE_RPC(Rpc_tx, Genode::Capability<Tx>, tx);
++		GENODE_RPC(Rpc_rx, Genode::Capability<Rx>, rx);
++		GENODE_RPC(Rpc_offer, bool, offer, uint64_t, unsigned, Dataspace_capability);
++		GENODE_RPC(Rpc_take, Dataspace_capability, take, uint64_t, unsigned);
++		GENODE_RPC(Rpc_finish, bool, finish);
++		GENODE_RPC_INTERFACE(Rpc_tx, Rpc_rx, Rpc_offer, Rpc_take, Rpc_finish);
++	};
++}
++
++#endif
+diff --git a/repos/gems/experiments/mojo_transport/run/mojo_transport.run b/repos/gems/experiments/mojo_transport/run/mojo_transport.run
+new file mode 100644
+index 0000000000000000000000000000000000000000..b5f3466f4a512e8d8c969b3679820216e5311d9a
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/run/mojo_transport.run
+@@ -0,0 +1,52 @@
++# Two independently started PDs. Reuse the kernel, core, loader and init already
++# selected for Sculpt. All image generation stays in this private build tree.
++build { test/mojo_transport }
++create_boot_directory
++set depot [genode_dir]/depot/genodelabs/bin/x86_64
++foreach binary { core-sel4.a ld.lib.so sel4-pc } {
++    copy_file $depot/base-sel4-x86/2026-12-16/$binary [run_dir]/genode/$binary
++}
++copy_file $depot/init/2026-10-26/init [run_dir]/genode/init
++
++install_config {
++config
+++ parent-provides
++  + service LOG
++  + service PD
++  + service CPU
++  + service ROM
+++ default | caps: 60 | ram: 1M
+++ start transport_broker
++  + config
++  + provides | + service Transport
++  + route
++    + service ROM | unscoped_label: transport_broker | + parent
++    + service ROM | unscoped_label: ld.lib.so | + parent
++    + service PD  | + parent
++    + service CPU | + parent
++    + service LOG | + parent
+++ start transport_peer
++  + config
++  + route
++    + service Transport | + child transport_broker
++    + service ROM | unscoped_label: transport_peer | + parent
++    + service ROM | unscoped_label: ld.lib.so | + parent
++    + service PD  | + parent
++    + service CPU | + parent
++    + service LOG | + parent
++-
++}
++
++build_boot_image [build_artifacts]
++# The first TCG run under concurrent compilation took 21.4 s. Reuse
++# the 60-second deadline of repos/os/run/rtc.run to cover that load.
++set started [clock milliseconds]
++run_genode_until {.*child "transport_peer" exited with exit value 0.*\n} 60
++assert {[regexp -all {broker drained packets=5 staged=0} $output] == 2}
++assert {[regexp -all {peer drained packets=5 replies=5} $output] == 2}
++assert {[regexp -all {broker released session and dataspaces} $output] == 2}
++set after_close [regexp -all -inline {broker after close RAM=[0-9]+ caps=[0-9]+} $output]
++assert {[llength $after_close] == 2}
++assert {[lindex $after_close 0] eq [lindex $after_close 1]} "Broker resource use changed on reopen"
++assert {[regexp {transport test passed} $output]}
++puts "Transport boot and probe took [expr {[clock milliseconds] - $started}] ms"
+diff --git a/repos/gems/experiments/mojo_transport/src/test/mojo_transport/broker/main.cc b/repos/gems/experiments/mojo_transport/src/test/mojo_transport/broker/main.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..8919397d64be33ffe493c64554d10f681469cfe4
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/src/test/mojo_transport/broker/main.cc
+@@ -0,0 +1,206 @@
++/* The broker owns the stream buffers and the transferable RAM objects. */
++#include <base/component.h>
++#include <base/heap.h>
++#include <base/allocator_avl.h>
++#include <base/attached_ram_dataspace.h>
++#include <root/component.h>
++#include <packet_stream_tx/rpc_object.h>
++#include <packet_stream_rx/rpc_object.h>
++#include <transport/probe.h>
++
++namespace Transport {
++
++/* At most one bundle per outstanding packet in each direction. Take the
++   references one at a time, in order, before acknowledging that packet. */
++struct Bundle
++{
++	uint64_t serial = 0;
++	unsigned staged = 0, taken = 0;
++	Dataspace_capability caps[MAX_HANDLES] { };
++
++	bool stage(uint64_t seq, unsigned index, Dataspace_capability cap)
++	{
++		if (!cap.valid() || index != staged || staged == MAX_HANDLES || taken)
++			return false;
++		if (staged && serial != seq) return false;
++		serial = seq;
++		caps[staged++] = cap;
++		return true;
++	}
++
++	Dataspace_capability take(uint64_t seq, unsigned index)
++	{
++		if (seq != serial || index != taken || taken == staged) return { };
++		auto const cap = caps[taken];
++		caps[taken++] = { };
++		if (taken == staged) taken = staged = 0;
++		return cap;
++	}
++};
++
++struct Broker : Genode::Rpc_object<Session>
++{
++	Genode::Env &env;
++	Genode::Attached_ram_dataspace tx_ds { env.ram(), env.rm(), PAGE };
++	Genode::Attached_ram_dataspace rx_ds { env.ram(), env.rm(), PAGE };
++	Genode::Attached_ram_dataspace sealed { env.ram(), env.rm(), PAGE };
++	Genode::Attached_ram_dataspace shared { env.ram(), env.rm(), PAGE };
++
++	Genode::Allocator_avl allocator;
++	Packet_stream_tx::Rpc_object<Tx> requests { tx_ds.cap(), env.rm(), env.ep().rpc_ep() };
++	Packet_stream_rx::Rpc_object<Rx> replies  { rx_ds.cap(), env.rm(), allocator,
++	                                           env.ep().rpc_ep() };
++	Channel channel { *replies.source(), *requests.sink() };
++	Genode::Signal_handler<Broker> progress { env.ep(), *this, &Broker::pump };
++	Bundle incoming[WINDOW] { }, outgoing[WINDOW] { };
++	bool failed = false, finished = false;
++
++	Broker(Genode::Env &env, Genode::Allocator &heap) : env(env), allocator(&heap)
++	{
++		requests.sigh_packet_avail(progress);
++		requests.sigh_ready_to_ack(progress);
++		replies.sigh_ready_to_submit(progress);
++		replies.sigh_ack_avail(progress);
++		*sealed.local_addr<uint64_t>() = Probe::INITIAL;
++		*shared.local_addr<uint64_t>() = Probe::INITIAL;
++		/* The owner keeps its existing writer mapping. */
++		env.pd().seal_ram(sealed.cap());
++		Genode::log("broker ready, slot=", SLOT_BYTES, " payload=", MAX_BYTES);
++	}
++
++	Genode::Capability<Tx> tx() override { return requests.cap(); }
++	Genode::Capability<Rx> rx() override { return replies.cap(); }
++
++	bool offer(uint64_t seq, unsigned i, Dataspace_capability cap) override
++	{
++		if (failed || finished || seq < channel.received || seq - channel.received >= WINDOW)
++			return false;
++		/* Accept only references to the two objects issued by this session.
++		   Never call an RPC on an arbitrary object sent by the peer. */
++		if (!(cap == sealed.cap() || cap == shared.cap())) return false;
++		return incoming[seq % WINDOW].stage(seq, i, cap);
++	}
++
++	Dataspace_capability take(uint64_t seq, unsigned i) override
++	{
++		if (failed || finished || seq < channel.acked || seq >= channel.sent)
++			return { };
++		return outgoing[seq % WINDOW].take(seq, i);
++	}
++
++	bool collect(Message &m)
++	{
++		auto const &h = m.wire.header;
++		Bundle &bundle = incoming[h.serial % WINDOW];
++		if (bundle.staged != h.count) return false;
++		for (unsigned i = 0; i < h.count; ++i) {
++			m.caps[i] = bundle.take(h.serial, i);
++			if (!m.caps[i].valid()) return false;
++		}
++		return true;
++	}
++
++	void respond(Message const &request)
++	{
++		Probe::verify(request, false);
++		auto const &h = request.wire.header;
++		Message reply;
++		Probe::fill(reply, h.serial, true);
++		if (h.serial == Probe::FIRST_TRANSFER) {
++			require(h.count == 2 && request.caps[0] == sealed.cap()
++			                     && request.caps[1] == shared.cap(), "wrong returned pair");
++			require(*shared.local_addr<uint64_t>() == Probe::UPDATED, "peer write missing");
++			*sealed.local_addr<uint64_t>() = Probe::UPDATED;
++			reply.wire.header.count = 1;
++			reply.caps[0] = sealed.cap();
++			Genode::log("broker verified returned pair and peer write");
++		} else if (h.serial == Probe::FIRST_TRANSFER + 1) {
++			require(h.count == 1 && request.caps[0] == shared.cap(), "wrong returned handle");
++		} else {
++			require(!h.count, "unexpected attachment");
++			if (!h.serial) {
++				reply.wire.header.count = 2;
++				reply.caps[0] = sealed.cap();
++				reply.caps[1] = shared.cap();
++			}
++		}
++		require(channel.send(reply, [&] (uint64_t seq, unsigned i, Dataspace_capability cap) {
++			return outgoing[seq % WINDOW].stage(seq, i, cap);
++		}), "reply queue unexpectedly full");
++	}
++
++	void pump()
++	{
++		if (failed || finished) return;
++		try {
++			channel.retire();
++			for (auto const &bundle : outgoing)
++				require(!bundle.staged || bundle.serial >= channel.acked,
++				        "peer acknowledged uncollected attachments");
++			while (channel.readable() && channel.writable()) {
++				Message m;
++				channel.receive(m, [&] (Message &msg) { return collect(msg); });
++				respond(m);
++			}
++			channel.wakeup();
++		} catch (Failed const &) { failed = true; }
++	}
++
++	bool finish() override
++	{
++		pump();
++		if (failed || finished || !channel.idle() || channel.in.packet_avail()
++		    || channel.received != Probe::LAST + 1 || channel.sent != channel.received)
++			return false;
++		for (unsigned i = 0; i < WINDOW; ++i)
++			if (incoming[i].staged || outgoing[i].staged) return false;
++		Genode::log("broker drained packets=", channel.acked, " staged=0");
++		finished = true;
++		return true;
++	}
++};
++
++struct Root : Genode::Root_component<Broker, Genode::Single_client>
++{
++	Genode::Env &env;
++	Root(Genode::Env &env, Genode::Allocator &heap)
++	: Root_component(env.ep(), heap), env(env) { }
++
++	void usage(char const *when)
++	{
++		auto const stats = env.pd().stats();
++		Genode::log("broker ", when, " RAM=", stats.ram.used.value,
++		            " caps=", stats.caps.used.value);
++	}
++
++	Create_result _create_session(char const *) override
++	{
++		usage("before open");
++		return *new (md_alloc()) Broker(env, *md_alloc());
++	}
++
++	void _destroy_session(Broker &broker) override
++	{
++		bool const clean = broker.finished;
++		usage("before close");
++		Root_component::_destroy_session(broker);
++		usage("after close");
++		if (clean) Genode::log("broker released session and dataspaces");
++		else Genode::error("transport session closed before draining");
++	}
++};
++
++struct Main
++{
++	Genode::Sliced_heap heap;
++	Root root;
++
++	Main(Genode::Env &env) : heap(env.ram(), env.rm()), root(env, heap)
++	{
++		env.parent().announce(env.ep().manage(root));
++	}
++};
++
++}
++
++void Component::construct(Genode::Env &env) { static Transport::Main main(env); }
+diff --git a/repos/gems/experiments/mojo_transport/src/test/mojo_transport/broker/target.mk b/repos/gems/experiments/mojo_transport/src/test/mojo_transport/broker/target.mk
+new file mode 100644
+index 0000000000000000000000000000000000000000..791a58fdfd58a7207596b05c077246580c11e26e
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/src/test/mojo_transport/broker/target.mk
+@@ -0,0 +1,3 @@
++TARGET = transport_broker
++SRC_CC = main.cc
++LIBS   = base
+diff --git a/repos/gems/experiments/mojo_transport/src/test/mojo_transport/peer/main.cc b/repos/gems/experiments/mojo_transport/src/test/mojo_transport/peer/main.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..6b95523e7cf24bec00a58b2cae88bc6e8e64dbfb
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/src/test/mojo_transport/peer/main.cc
+@@ -0,0 +1,168 @@
++/* The peer receives and returns broker-issued capabilities over real RPC. */
++#include <base/component.h>
++#include <base/heap.h>
++#include <base/connection.h>
++#include <base/allocator_avl.h>
++#include <base/attached_dataspace.h>
++#include <packet_stream_tx/client.h>
++#include <packet_stream_rx/client.h>
++#include <transport/probe.h>
++
++namespace Transport {
++
++struct Peer : Genode::Connection<Session>, Genode::Rpc_client<Session>
++{
++	Genode::Capability<Tx> tx() override { return call<Rpc_tx>(); }
++	Genode::Capability<Rx> rx() override { return call<Rpc_rx>(); }
++
++	bool offer(uint64_t seq, unsigned i, Dataspace_capability cap) override
++	{
++		return call<Rpc_offer>(seq, i, cap);
++	}
++
++	Dataspace_capability take(uint64_t seq, unsigned i) override
++	{
++		return call<Rpc_take>(seq, i);
++	}
++
++	bool finish() override { return call<Rpc_finish>(); }
++
++	Genode::Allocator_avl allocator;
++	Packet_stream_tx::Client<Tx> requests { tx(), _env.rm(), allocator };
++	Packet_stream_rx::Client<Rx> replies  { rx(), _env.rm() };
++	Channel channel { *requests.source(), *replies.sink() };
++	Genode::Constructible<Genode::Attached_dataspace> read_only { };
++	Genode::Constructible<Genode::Attached_dataspace> shared { };
++
++	Peer(Genode::Env &env, Genode::Allocator &heap, Genode::Signal_context_capability progress)
++	:
++		Connection(env, Label(), Genode::Ram_quota { Session::RAM_QUOTA }, Args()),
++		Rpc_client(Connection::cap()), allocator(&heap)
++	{
++		requests.sigh_ack_avail(progress);
++		requests.sigh_ready_to_submit(progress);
++		replies.sigh_packet_avail(progress);
++		replies.sigh_ready_to_ack(progress);
++	}
++
++	bool collect(Message &m)
++	{
++		auto const &h = m.wire.header;
++		for (unsigned i = 0; i < h.count; ++i) {
++			m.caps[i] = take(h.serial, i);
++			if (!m.caps[i].valid()) return false;
++		}
++		return true;
++	}
++
++	void inspect(Message const &reply)
++	{
++		Probe::verify(reply, true);
++		auto const &h = reply.wire.header;
++		if (!h.serial) {
++			require(h.count == 2, "expected a dataspace pair");
++			read_only.construct(_env.rm(), reply.caps[0]);
++			shared.construct(_env.rm(), reply.caps[1]);
++			require(read_only->size() == PAGE && shared->size() == PAGE, "wrong extent");
++			require(*read_only->local_addr<uint64_t const>() == Probe::INITIAL &&
++			        *shared->local_addr<uint64_t>() == Probe::INITIAL, "wrong initial data");
++			*shared->local_addr<uint64_t>() = Probe::UPDATED;
++			Genode::log("peer mapped two dataspaces and wrote the shared object");
++		} else if (h.serial == Probe::FIRST_TRANSFER) {
++			require(h.count == 1 && reply.caps[0] == read_only->cap(), "wrong sealed object");
++			Genode::Attached_dataspace fresh(_env.rm(), reply.caps[0]);
++			require(*read_only->local_addr<uint64_t const>() == Probe::UPDATED &&
++			        *fresh.local_addr<uint64_t const>() == Probe::UPDATED,
++			        "owner update not visible");
++			Genode::log("peer observed owner update on existing and fresh mappings");
++		} else {
++			require(!h.count, "unexpected reply attachment");
++		}
++	}
++
++	bool pump()
++	{
++		channel.retire();
++		while (channel.readable()) {
++			Message reply;
++			channel.receive(reply, [&] (Message &m) { return collect(m); });
++			inspect(reply);
++		}
++		while (channel.writable() && channel.sent <= Probe::LAST) {
++			Message request;
++			Probe::fill(request, channel.sent, false);
++			if (channel.sent == Probe::FIRST_TRANSFER) {
++				if (!read_only.constructed()) break;
++				request.wire.header.count = 2;
++				request.caps[0] = read_only->cap();
++				request.caps[1] = shared->cap();
++			} else if (channel.sent == Probe::FIRST_TRANSFER + 1) {
++				request.wire.header.count = 1;
++				request.caps[0] = shared->cap();
++			}
++			require(channel.send(request, [&] (uint64_t seq, unsigned i, Dataspace_capability cap) {
++				return offer(seq, i, cap);
++			}), "request queue unexpectedly full");
++		}
++		channel.wakeup();
++		if (channel.received != Probe::LAST + 1 || !channel.idle()) return false;
++		require(finish(), "broker still has pending data");
++		Genode::log("peer drained packets=", channel.acked, " replies=", channel.received);
++		return true;
++	}
++};
++
++struct Main
++{
++	Genode::Env &env;
++	Genode::Heap heap { env.ram(), env.rm() };
++	Genode::Signal_handler<Main> progress { env.ep(), *this, &Main::pump };
++	Genode::Constructible<Peer> peer { };
++	bool reopened = false;
++
++	void open()
++	{
++		peer.construct(env, heap, progress);
++		require(!peer->pump() && peer->channel.sent == WINDOW && !peer->channel.writable(),
++		        "expected initial backpressure");
++		Genode::log("peer reached backpressure after ", WINDOW, " messages");
++	}
++
++	void pump()
++	{
++		if (!peer.constructed()) return;
++		try {
++			if (!peer->pump()) return;
++			peer.destruct();
++			if (!reopened) {
++				reopened = true;
++				Genode::log("peer reopening a fresh session");
++				open();
++				return;
++			}
++			Genode::log("transport test passed");
++			env.parent().exit(0);
++		} catch (Failed const &) {
++			peer.destruct();
++			env.parent().exit(1);
++		}
++	}
++
++	Main(Genode::Env &env) : env(env)
++	{
++		/* Exercise local bounds predicates without submitting invalid packets. */
++		require(!Channel::valid({0, MAX_BYTES + 1, 0}, 0) &&
++		        !Channel::valid({0, 0, MAX_HANDLES + 1}, 0) &&
++		        !Channel::valid({1, 0, 0}, 0) &&
++		        !Channel::fits({0, SLOT_BYTES}, PAGE) &&
++		        !Channel::fits({-1, SLOT_BYTES}, PAGE) &&
++		        !Channel::fits({PAGE - SLOT_BYTES + 1, SLOT_BYTES}, PAGE),
++		        "invalid local bounds accepted");
++		Genode::log("peer verified payload, handle, order and extent bounds");
++		open();
++	}
++};
++
++}
++
++void Component::construct(Genode::Env &env) { static Transport::Main main(env); }
+diff --git a/repos/gems/experiments/mojo_transport/src/test/mojo_transport/peer/target.mk b/repos/gems/experiments/mojo_transport/src/test/mojo_transport/peer/target.mk
+new file mode 100644
+index 0000000000000000000000000000000000000000..3c19df6ee8858f7cfa84451b25db37e3c85131e8
+--- /dev/null
++++ b/repos/gems/experiments/mojo_transport/src/test/mojo_transport/peer/target.mk
+@@ -0,0 +1,3 @@
++TARGET = transport_peer
++SRC_CC = main.cc
++LIBS   = base

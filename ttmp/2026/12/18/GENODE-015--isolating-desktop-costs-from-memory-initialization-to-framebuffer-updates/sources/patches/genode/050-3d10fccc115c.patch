@@ -1,0 +1,65 @@
+diff --git a/repos/gems/experiments/web_browser/build b/repos/gems/experiments/web_browser/build
+index d86413ed5f928a6540aaf21133737b7bc252f40d..e1b4ac09c42b7433b63cf043e61e7ed2dd9b3fc5 100755
+--- a/repos/gems/experiments/web_browser/build
++++ b/repos/gems/experiments/web_browser/build
+@@ -1,25 +1,31 @@
+ #!/bin/bash
+-# Final link and private package stage. The Chromium GN build is shared with
+-# the Blink experiment and must already contain the genode_browser target.
++# Run after blink/configure.py --browser or blink/build --browser. Both
++# profiles share one Chromium object directory with the local Blink windows.
+ set -euo pipefail
+-gn=$(realpath -e "${1:?pass the shared Chromium output directory}")
++gn=$(realpath -e "${1:-$(dirname "$0")/../../../../build/blink/out}")
+ cd "$(dirname "$0")/../../../.."
+ root=$(pwd -P)
+ here=$root/repos/gems/experiments/web_browser
+-depot=$root/build/headless-lab/depot
++depot=$root/depot
+ cross=$root/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-
+ bin=$depot/lab/bin/x86_64/web_browser/local
+-archive=$gn/obj/genode_browser/libbrowser.a
+-if [[ ! -s "$archive" ]]; then
+-    echo "Missing browser build input $archive" >&2
++rule=$gn/obj/genode_browser/browser.ninja
++if [[ ! -s $rule ]]; then
++    echo "Run blink/configure.py --browser before building web_browser" >&2
+     exit 1
+ fi
+-"$here/publisher" "$depot"
+-if [[ -f $bin.build/Makefile && $bin.build/etc/build.conf -nt $here/used_apis ]]; then
+-    make -j1 -C "$bin.build" BROWSER_OUT="$gn" CROSS_DEV_PREFIX="$cross"
+-else
+-    make -j1 -f tool/depot/mk/build_bin_archive web_browser/local \
+-        USER=lab SPEC=x86_64 DEPOT_DIR="$depot" KEEP_BUILD_DIR=1 \
+-        BROWSER_OUT="$gn" CROSS_DEV_PREFIX="$cross"
++if grep -Eq -- '-DTOOLKIT_QT|QtWebEngineCore' "$rule"; then
++    echo "Unexpected Qt configuration in $rule" >&2
++    exit 1
+ fi
+-"$here/stage" "$gn" "$bin.build/bin/web_browser" "$depot"
++
++export PATH="$root/build/venv/bin:$root/build/utils/usr/bin:$PATH"
++ninja -C "$gn" -j6 genode_browser:browser headless_lib_data.pak headless_lib_strings.pak icudtl.dat
++
++# Keep the GN objects in place. The stock depot rule installs the stripped
++# executable and removes the large intermediate link and debug files.
++"$here/publisher" "$depot"
++make -j1 -f tool/depot/mk/build_bin_archive web_browser/local \
++    USER=lab SPEC=x86_64 DEPOT_DIR="$depot" \
++    BROWSER_OUT="$gn" CROSS_DEV_PREFIX="$cross"
++"$here/stage" "$gn" "$bin/web_browser" "$depot"
+diff --git a/repos/gems/experiments/web_browser/src/app/web_browser/target.mk b/repos/gems/experiments/web_browser/src/app/web_browser/target.mk
+index 0d5343ed78f75de8e9a2f582f889a6da23ed21cb..0fa59e78a6339d94ed755c970956c6639337c0fe 100644
+--- a/repos/gems/experiments/web_browser/src/app/web_browser/target.mk
++++ b/repos/gems/experiments/web_browser/src/app/web_browser/target.mk
+@@ -7,5 +7,8 @@ INC_DIR += $(REP_DIR)/gn
+ # Chromium and Headless share the GN target toolchain, including V8's ABI.
+ # libbrowser.a is thin and must be linked in its original output directory.
+ BROWSER_ARCHIVE := $(BROWSER_OUT)/obj/genode_browser/libbrowser.a
+-EXT_OBJECTS += -Wl,--no-whole-archive $(BROWSER_ARCHIVE)
++# Release the linker's input buffers as it scans Chromium's object files.
++# The application archive is large enough to warrant section collection.
++EXT_OBJECTS += -Wl,--no-whole-archive -Wl,-S -Wl,--no-keep-memory \
++               -Wl,--gc-sections $(BROWSER_ARCHIVE)
+ $(TARGET): $(BROWSER_ARCHIVE)

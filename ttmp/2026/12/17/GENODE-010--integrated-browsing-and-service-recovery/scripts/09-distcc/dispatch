@@ -1,0 +1,12 @@
+#!/bin/bash
+set -eu
+work=$(cd "$(dirname "$0")" && pwd)
+remote=$(cat "$work/server")
+export DISTCC_DIR="$work/state"
+export DISTCC_SSH="$work/link"
+export DISTCC_HOSTS="@uu.local/5:$remote/driver/serve,lzo"
+export DISTCC_FALLBACK=0 DISTCC_SKIP_LOCAL_RETRY=1
+export PATH="$(dirname "$1"):/usr/bin:/bin"
+compiler=${1##*/}
+shift
+exec "$work/tools/usr/bin/distcc" "$compiler" "$@"

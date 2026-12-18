@@ -1,0 +1,23 @@
+qtwebengine_genode_shm.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ .../chromium/base/files/file_util_posix.cc         |    3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/src/3rdparty/chromium/base/files/file_util_posix.cc b/src/3rdparty/chromium/base/files/file_util_posix.cc
+index 5dc4df48d8..c01cb05982 100644
+--- a/src/3rdparty/chromium/base/files/file_util_posix.cc
++++ b/src/3rdparty/chromium/base/files/file_util_posix.cc
+@@ -1217,6 +1217,9 @@ bool GetShmemTempDir(bool executable, FilePath* path) {
+     *path = FilePath("/dev/shm");
+     return true;
+   }
++#elif defined(OS_FREEBSD)
++  *path = FilePath("/shm");
++  return true;
+ #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_AIX)
+   return GetTempDir(path);
+ }

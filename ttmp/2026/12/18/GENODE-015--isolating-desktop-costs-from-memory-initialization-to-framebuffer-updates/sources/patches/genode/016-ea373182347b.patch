@@ -1,0 +1,162 @@
+diff --git a/repos/gems/experiments/native_html/build-v8.py b/repos/gems/experiments/native_html/build-v8.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..ddb2f6b8c1d3773024adfc0b60be72e2786d1a35
+--- /dev/null
++++ b/repos/gems/experiments/native_html/build-v8.py
+@@ -0,0 +1,47 @@
++"""Build a standalone V8 from the Genode Chromium source archive."""
++from pathlib import Path
++import subprocess
++import sys
++
++here = Path(__file__).resolve().parent
++root = Path.cwd()
++chromium = root / "depot/cproc/src/qt6_webengine/2026-10-27-a/src/lib/qt6_webengine/src/3rdparty/chromium"
++build = root / "build/native-v8"
++tree = build / "chromium"
++out = build / "out"
++gn = build / "gn/gn"
++
++# This GN distribution requires a version string for its --version output.
++# Its bootstrap uses the host compiler and Ninja, without configuring Qt.
++subprocess.run([sys.executable, chromium.parent / "gn/build/gen.py",
++                "--out-path", gn.parent, "--no-last-commit-position", "--allow-warnings",
++                "--cc", "/usr/bin/cc", "--cxx", "/usr/bin/c++", "--ld", "/usr/bin/c++",
++                "--ar", "/usr/bin/ar", "--qt-version", "6.8.3.qtwebengine.qt.io"], check=True)
++subprocess.run(["ninja", "-C", gn.parent, "-j4", "gn"], check=True)
++
++# Keep the depot immutable. Only copy the path to the patched platform
++# source, linking all its siblings to the original archive.
++original = chromium
++private = tree
++for part in Path("v8/src/base/platform/platform-posix.cc").parts:
++    private.mkdir(parents=True, exist_ok=True)
++    for source in original.iterdir():
++        link = private / source.name
++        if source.name != part and not link.is_symlink():
++            link.symlink_to(source)
++    original = original / part
++    private = private / part
++patch = here / "v8-genode.patch"
++if not private.exists() or private.stat().st_mtime < max(
++        patch.stat().st_mtime, original.stat().st_mtime):
++    temporary = private.with_suffix(".new")
++    subprocess.run(["patch", "--batch", "-o", temporary, original, patch], check=True)
++    temporary.replace(private)
++if not (tree / "genode").is_symlink():
++    (tree / "genode").symlink_to(here / "gn")
++
++args = (here / "gn/args.gn").read_text() + f'genode_root = "{root}"\n'
++subprocess.run([gn, "gen", out, f"--root={tree}", f"--dotfile={here}/gn/v8.gn",
++                f"--script-executable={sys.executable}", f"--args={args}"],
++               check=True)
++subprocess.run(["ninja", "-C", out, "-j4", "v8_monolith", "icudtl.dat"], check=True)
+diff --git a/repos/gems/experiments/native_html/gn/BUILD.gn b/repos/gems/experiments/native_html/gn/BUILD.gn
+new file mode 100644
+index 0000000000000000000000000000000000000000..8c303fd929471c559a18a0ca808625ac491af8ea
+--- /dev/null
++++ b/repos/gems/experiments/native_html/gn/BUILD.gn
+@@ -0,0 +1,53 @@
++# Linux builds Torque and mksnapshot. Genode builds the library for the guest.
++import("//build/toolchain/gcc_toolchain.gni")
++
++declare_args() {
++  genode_root = ""
++}
++
++gcc_toolchain("host") {
++  cc = "/usr/bin/cc"
++  cxx = "/usr/bin/c++"
++  ld = cxx
++  ar = "/usr/bin/ar"
++  nm = "/usr/bin/nm"
++
++  # This source distribution's no_symbols config still emits -g2.
++  extra_cppflags = "-g0 -O1"
++  toolchain_args = {
++    current_os = "linux"
++    current_cpu = "x64"
++    v8_current_cpu = "x64"
++  }
++}
++
++gcc_toolchain("target") {
++  compiler = "$genode_root/build/utils/usr/local/genode/tool/25.05"
++  api = "$genode_root/depot/cproc/api"
++  libc = "$api/libc/2026-10-27/include"
++  stdcxx = "$api/stdcxx/2026-09-28/include"
++
++  cc = "$compiler/bin/genode-x86-gcc"
++  cxx = "$compiler/bin/genode-x86-g++"
++  ld = cxx
++  ar = "$compiler/bin/genode-x86-ar"
++  nm = "$compiler/bin/genode-x86-nm"
++  extra_cppflags = "-g0"
++  extra_cflags =
++      "-D__FreeBSD__=12 -D__GENODE__ " +
++      "-ffunction-sections -fno-strict-aliasing -nostdinc -m64 " +
++      "-mcmodel=large -march=x86-64-v2 -fPIC " +
++      "-I$stdcxx/stdcxx -I$stdcxx/stdcxx/std -I$stdcxx/stdcxx/c_global " +
++      "-I$stdcxx/spec/x86_64/stdcxx -I$libc/libc -I$libc/spec/x86_64/libc " +
++      "-I$libc/spec/x86/libc -I$libc/libc-genode -I$libc/spec/x86 " +
++      "-I$libc/spec/x86_64 -I$stdcxx/spec/x86_64 -I$libc -I$stdcxx " +
++      "-I$compiler/lib/gcc/x86_64-pc-elf/14.2.0/include"
++  extra_cxxflags = "-fno-extern-tls-init " + extra_cflags
++  toolchain_args = {
++    # Chromium's BSD configuration supplies the libc dialect. The cross
++    # compiler, target headers and V8_OS_GENODE control the actual ABI.
++    current_os = "freebsd"
++    current_cpu = "x64"
++    v8_current_cpu = "x64"
++  }
++}
+diff --git a/repos/gems/experiments/native_html/gn/args.gn b/repos/gems/experiments/native_html/gn/args.gn
+new file mode 100644
+index 0000000000000000000000000000000000000000..be4c4f4d4aa4f77d4e3e5f67d2b38dbb1e08ff61
+--- /dev/null
++++ b/repos/gems/experiments/native_html/gn/args.gn
+@@ -0,0 +1,36 @@
++custom_toolchain = "//genode:target"
++host_toolchain = "//genode:host"
++v8_snapshot_toolchain = host_toolchain
++target_cpu = "x64"
++target_os = "freebsd"
++is_clang = false
++is_gcc = true
++is_debug = false
++is_component_build = false
++is_shared = true
++symbol_level = 0
++v8_symbol_level = 0
++dcheck_always_on = false
++use_sysroot = false
++use_custom_libcxx = false
++use_gold = false
++use_lld = false
++use_partition_alloc_as_malloc = false
++use_allocator_shim = false
++enable_backup_ref_ptr_support = false
++use_thin_lto = false
++enable_rust = false
++treat_warnings_as_errors = false
++use_jumbo_build = true
++jumbo_file_merge_limit = 8
++init_stack_vars = false
++use_perfetto_client_library = false
++use_glib = false
++use_udev = false
++v8_monolithic = true
++v8_use_external_startup_data = false
++v8_enable_lite_mode = true
++v8_enable_gdbjit = false
++v8_enable_i18n_support = true
++v8_enable_pointer_compression = false
++v8_enable_sandbox = false
+diff --git a/repos/gems/experiments/native_html/gn/v8.gn b/repos/gems/experiments/native_html/gn/v8.gn
+new file mode 100644
+index 0000000000000000000000000000000000000000..644f5d9928f616b591dceba1de899a7be0410598
+--- /dev/null
++++ b/repos/gems/experiments/native_html/gn/v8.gn
+@@ -0,0 +1,2 @@
++buildconfig = "//build/config/BUILDCONFIG.gn"
++root = "//v8:v8_monolith"

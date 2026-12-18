@@ -1,0 +1,14 @@
+diff --git a/repos/gems/experiments/blink/patches/device/fido/BUILD.gn.patch b/repos/gems/experiments/blink/patches/device/fido/BUILD.gn.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..6efdb1769480df198f152307598ade358e343fa0
+--- /dev/null
++++ b/repos/gems/experiments/blink/patches/device/fido/BUILD.gn.patch
+@@ -0,0 +1,8 @@
++--- a/device/fido/BUILD.gn
+++++ b/device/fido/BUILD.gn
++@@ -240,0 +241,5 @@
+++  # fido_discovery_factory.h exposes the generated type in its public API.
+++  if (!is_android && !is_chromeos && !is_qtwebengine) {
+++    public_deps += [ "//components/sync/protocol" ]
+++  }
+++

@@ -1,0 +1,28 @@
+diff --git a/repos/base-sel4/src/core/include/vm_space.h b/repos/base-sel4/src/core/include/vm_space.h
+index d2b8b368ef31a597e89055d19ebc6aa91c2c9a10..ded766d99a89c96d632a1137a31ae9569dc3e7e9 100644
+--- a/repos/base-sel4/src/core/include/vm_space.h
++++ b/repos/base-sel4/src/core/include/vm_space.h
+@@ -58,7 +58,15 @@ class Core::Vm_space
+ 			NUM_LEAF_CNODES_LOG2 = (CONFIG_WORD_SIZE == 32) ? 6 : 5,
+ 			NUM_LEAF_CNODES      = 1UL << NUM_LEAF_CNODES_LOG2,
+ 
++#ifdef __x86_64__
++			/*
++			 * Double the mapping slots without delaying installation of
++			 * the first branch, needed to map allocator metadata at boot.
++			 */
++			NUM_CNODE_3RD_LOG2 = 4,
++#else
+ 			NUM_CNODE_3RD_LOG2 = 3,
++#endif
+ 			NUM_CNODE_3RD      = 1UL << NUM_CNODE_3RD_LOG2,
+ 
+ 			/**
+@@ -430,6 +438,7 @@ class Core::Vm_space
+ 			name(name)
+ 		{
+ 			static_assert(NUM_CNODE_3RD_LOG2 <= VM_2ND_CNODE_LOG2);
++			static_assert(NUM_LEAF_CNODES_LOG2 <= VM_3RD_CNODE_SIZE_LOG2);
+ 
+ 			_vm_pad_cnode.construct(_cap_sel_alloc, core_cnode.sel(),
+ 			                        phys_alloc, VM_2ND_CNODE_LOG2);

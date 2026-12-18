@@ -1,0 +1,55 @@
+qtwebengine_genode_no_qtwebengineprocess.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+Only single-process mode is supported on Genode.
+
+Also fixes link errors related to nss3 and expat.
+---
+ src/CMakeLists.txt                    |    2 +-
+ src/core/content_main_delegate_qt.cpp |    2 ++
+ src/core/web_engine_context.cpp       |    3 ++-
+ 3 files changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 789f15bc63..29c31b424b 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -69,7 +69,7 @@ if(QT_FEATURE_qtwebengine_build)
+ endif()
+ if(QT_FEATURE_qtwebengine_core_build)
+    add_subdirectory(core)
+-   add_subdirectory(process)
++   #add_subdirectory(process)
+ endif()
+ if(QT_FEATURE_qtwebengine_widgets_build)
+    add_subdirectory(webenginewidgets)
+diff --git a/src/core/content_main_delegate_qt.cpp b/src/core/content_main_delegate_qt.cpp
+index 148be4f1c9..f28d00f521 100644
+--- a/src/core/content_main_delegate_qt.cpp
++++ b/src/core/content_main_delegate_qt.cpp
+@@ -255,7 +255,9 @@ static void SafeOverridePathImpl(const char *keyName, int key, const base::FileP
+ 
+ absl::optional<int> ContentMainDelegateQt::BasicStartupComplete()
+ {
++#if 0
+     SafeOverridePath(base::FILE_EXE, WebEngineLibraryInfo::getPath(base::FILE_EXE));
++#endif
+     SafeOverridePath(base::DIR_QT_LIBRARY_DATA, WebEngineLibraryInfo::getPath(base::DIR_QT_LIBRARY_DATA));
+     SafeOverridePath(base::DIR_ASSETS, WebEngineLibraryInfo::getPath(base::DIR_ASSETS));
+     SafeOverridePath(base::DIR_EXE, WebEngineLibraryInfo::getPath(base::DIR_ASSETS));
+diff --git a/src/core/web_engine_context.cpp b/src/core/web_engine_context.cpp
+index 5eea0c4562..79f8e5b17a 100644
+--- a/src/core/web_engine_context.cpp
++++ b/src/core/web_engine_context.cpp
+@@ -901,8 +901,9 @@ WebEngineContext::WebEngineContext()
+             initCommandLine(useEmbeddedSwitches, enableGLSoftwareRendering);
+ 
+     setupProxyPac(parsedCommandLine);
++#if 0
+     parsedCommandLine->AppendSwitchPath(switches::kBrowserSubprocessPath, WebEngineLibraryInfo::getPath(content::CHILD_PROCESS_EXE));
+-
++#endif
+     parsedCommandLine->AppendSwitchASCII(switches::kApplicationName, QCoreApplication::applicationName().toUtf8().toPercentEncoding().toStdString());
+ 
+     // Enable sandboxing on OS X and Linux (Desktop / Embedded) by default.

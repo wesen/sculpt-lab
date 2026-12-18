@@ -1,0 +1,80 @@
+diff --git a/tool/build-sculpt-grub b/tool/build-sculpt-grub
+new file mode 100755
+index 0000000000000000000000000000000000000000..ea84bf7e7af516d76965a0a7823fbc870d2b3445
+--- /dev/null
++++ b/tool/build-sculpt-grub
+@@ -0,0 +1,15 @@
++#!/bin/bash
++# Build GRUB from the prepared checkout referenced by create_grub2_bootloader.
++set -eu
++cd "$(dirname "$0")/../build/boot"
++for target in i386-pc x86_64-efi i386-efi; do
++    mkdir -p "$target"
++    (
++        cd "$target"
++        if [ ! -f Makefile ]; then
++            ../grub/configure --quiet --prefix="$PWD/install" --disable-werror \
++                --disable-nls --with-platform="${target#*-}" --target="${target%-*}"
++        fi
++        make -j2 install
++    )
++done
+diff --git a/tool/build-sculpt-qt b/tool/build-sculpt-qt
+new file mode 100755
+index 0000000000000000000000000000000000000000..adc8f30188e9385d14bb6f245720f05625b9c9da
+--- /dev/null
++++ b/tool/build-sculpt-qt
+@@ -0,0 +1,25 @@
++#!/bin/bash
++# Run from a source-only depot with the Falkon binary closure in build/closure.
++set -euo pipefail
++cd "$(dirname "$0")/.."
++host="$PWD/build/tool/qt6.8.3/25.05/install"
++"$host/libexec/moc" -v
++"$host/libexec/gn" --version
++cross="$PWD/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-"
++jobs=${1:-$(nproc)}
++while IFS=/ read -r user kind arch component version; do
++    case "$component" in qt6_*|falkon_qt6) ;; *) continue ;; esac
++    output="depot/$user/$kind/$arch/$component/$version"
++    if [[ -f "$output.hash" && -d "$output" ]]; then continue; fi
++    # Keep the Ninja graph between retries with identical sources and flags.
++    flags=()
++    if [[ "$component" == qt6_webengine ]]; then
++        flags+=(KEEP_BUILD_DIR=1)
++        if [[ -f "$output.build/Makefile" ]]; then flags+=(-o wiped_build_dir); fi
++    fi
++    date -u
++    echo "Building $component/$version"
++    make -j"$jobs" -f tool/depot/mk/build_bin_archive "${flags[@]}" \
++        USER="$user" SPEC="$arch" CROSS_DEV_PREFIX="$cross" \
++        QT_TOOLS_DIR="$host" NINJAFLAGS="-j$jobs" "$component/$version"
++done <build/closure
+diff --git a/tool/prepare-sculpt-boot b/tool/prepare-sculpt-boot
+new file mode 100755
+index 0000000000000000000000000000000000000000..97c1600350f9a64e70e02b55541dee2ff1c07ad8
+--- /dev/null
++++ b/tool/prepare-sculpt-boot
+@@ -0,0 +1,22 @@
++#!/bin/bash
++set -eu
++cd "$(dirname "$0")/.."
++mkdir -p build/boot
++cd build/boot
++# See tool/boot/README and the grub2 port's create_grub2_bootloader.
++checkout() {
++    git init "$1"
++    git -C "$1" fetch --depth=1 "$2" "$3"
++    git -C "$1" checkout --detach "$3"
++}
++checkout morbo https://github.com/alex-ab/morbo.git 77a69185981de373905ae7e9c4ae24cd5cb1ac99
++(
++    cd morbo
++    # GCC 13 diagnoses the fixed physical addresses in the BIOS data area.
++    sed -i 's/-Werror -Wno-multichar/-Werror -Wno-error=array-bounds -Wno-multichar/;s/-Werror -Wno-address/-Werror -Wno-error=array-bounds -Wno-address/;s/-Werror -D/-Werror -Wno-error=array-bounds -D/' standalone/SConscript
++    scons standalone/bender
++)
++checkout grub https://github.com/alex-ab/grub.git c4cf2c1728b80a3bb37a4a68c38cc739d2894a8e
++cd grub
++checkout gnulib https://github.com/coreutils/gnulib.git 9f48fb992a3d7e96610c4ce8be969cff2d61a01b
++./bootstrap --gnulib-srcdir="$PWD/gnulib"

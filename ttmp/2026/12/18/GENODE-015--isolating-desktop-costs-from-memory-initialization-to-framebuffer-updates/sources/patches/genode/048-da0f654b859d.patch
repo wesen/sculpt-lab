@@ -1,0 +1,13 @@
+diff --git a/repos/gems/experiments/blink/patches/services/on_device_model/BUILD.gn.patch b/repos/gems/experiments/blink/patches/services/on_device_model/BUILD.gn.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..d1c240df824bf5af6e0da9175bed7e6d77112348
+--- /dev/null
++++ b/repos/gems/experiments/blink/patches/services/on_device_model/BUILD.gn.patch
+@@ -0,0 +1,7 @@
++--- a/services/on_device_model/BUILD.gn
+++++ b/services/on_device_model/BUILD.gn
++@@ -44 +44,3 @@
++-    if (is_linux || is_chromeos) {
+++    # pre_sandbox_init.cc uses Dawn only for C++ IS_LINUX or IS_CHROMEOS.
+++    # This branch of Chromium also sets GN is_linux on BSD.
+++    if ((is_linux && !is_bsd) || is_chromeos) {

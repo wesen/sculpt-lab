@@ -1,0 +1,57 @@
+diff --git a/repos/gems/src/app/sculpt_manager/main.cc b/repos/gems/src/app/sculpt_manager/main.cc
+index c117aa4093411b20990d073f1cc5e600688b51ff..5c4a837bba0b18922997174ba3cfee32a27f0937 100644
+--- a/repos/gems/src/app/sculpt_manager/main.cc
++++ b/repos/gems/src/app/sculpt_manager/main.cc
+@@ -2705,17 +2705,6 @@ void Sculpt::Main::_handle_runtime_state(Node const &state)
+ 
+ 			Storage_target const target { device.driver, device.port, partition.number };
+ 
+-			/* Storage generates this child outside the deploy and option models. */
+-			if (target == _storage._selected_target) {
+-				Start_name const fs { target.fs() };
+-				size_t const wanted = _runtime_state.info(fs).caps.wanted();
+-				if (wanted > partition.fs_caps && wanted <= 2*Partition::INITIAL_FS_CAPS) {
+-					log(fs, " raising filesystem caps from ", partition.fs_caps, " to ", wanted);
+-					partition.fs_caps = wanted;
+-					reconfigure_runtime = true;
+-				}
+-			}
+-
+ 			if (partition.check_in_progress) {
+ 				String<64> name(target.label(), ".e2fsck");
+ 				Child_exit_state exit_state(state, name);
+diff --git a/repos/gems/src/app/sculpt_manager/model/partition.h b/repos/gems/src/app/sculpt_manager/model/partition.h
+index 658f86d7feee657a12bb0d180d62f9e61ae371a7..6369e1edbed7fc05f5bccb938b83e0bd61efc219 100644
+--- a/repos/gems/src/app/sculpt_manager/model/partition.h
++++ b/repos/gems/src/app/sculpt_manager/model/partition.h
+@@ -59,8 +59,13 @@ struct Sculpt::Partition : List_model<Partition>::Element
+ 
+ 	File_system file_system;
+ 
+-	static constexpr size_t INITIAL_FS_CAPS = 400;
+-	size_t fs_caps = INITIAL_FS_CAPS;
++	static constexpr size_t FS_CAPS = 400;
++	/*
++	 * Loading a browser from the depot exhausts the seL4 mapping cache
++	 * before the disk file server requests an upgrade. Use its measured
++	 * 800-cap budget from startup on the selected volume only.
++	 */
++	static constexpr size_t SELECTED_FS_CAPS = 2*FS_CAPS;
+ 
+ 	bool check_in_progress      = false;
+ 	bool format_in_progress     = false;
+diff --git a/repos/gems/src/app/sculpt_manager/storage.cc b/repos/gems/src/app/sculpt_manager/storage.cc
+index 8054671cdbbaf8ec17bc03b63d5050814a5c71c4..38d8f9d828fbe66dab6681cdff8c2c5fcba73a9b 100644
+--- a/repos/gems/src/app/sculpt_manager/storage.cc
++++ b/repos/gems/src/app/sculpt_manager/storage.cc
+@@ -148,7 +148,9 @@ void Storage::gen_child_nodes(Generator &g) const
+ 				if (partition.file_system.inspected || target == _selected_target)
+ 					g.node("child", [&] {
+ 						gen_fs_child_content(g, target, partition.file_system.type,
+-						                     Cap_quota { partition.fs_caps }); });
++						                     Cap_quota { target == _selected_target
++						                               ? Partition::SELECTED_FS_CAPS
++						                               : Partition::FS_CAPS }); });
+ 
+ 				/*
+ 				 * Create alias so that the default file system can be referred

@@ -1,0 +1,13 @@
+diff --git a/repos/gems/sculpt/option/board-pc b/repos/gems/sculpt/option/board-pc
+index 1f2eab7dfed4bc59daf255cac4ebac93a2f098c2..87db4eb0984f25388aec5c73436aa9902d517276 100644
+--- a/repos/gems/sculpt/option/board-pc
++++ b/repos/gems/sculpt/option/board-pc
+@@ -111,7 +111,7 @@ option
+     + io_mem     | + parent
+     + io_port    | + parent
+ 
+-+ child ps2 | binary: ps2 | ram: 1M | caps: 100 | priority: media | enabled: discover
+++ child ps2 | binary: ps2 | ram: 2M | caps: 100 | priority: media | enabled: discover
+   + managed | disable: while_suspended
+   + config | capslock_led: rom | numlock_led: rom | system: yes
+   + connect

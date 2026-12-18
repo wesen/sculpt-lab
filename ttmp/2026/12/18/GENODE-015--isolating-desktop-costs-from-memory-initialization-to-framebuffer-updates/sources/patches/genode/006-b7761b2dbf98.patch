@@ -1,0 +1,13 @@
+diff --git a/repos/gems/sculpt/deploy/html_window b/repos/gems/sculpt/deploy/html_window
+index 5d98a22ec2cbf0c0fe25d2398367f233077b2631..8e985b5c51e4067e7f1e7fcb72de7fa32e267a13 100644
+--- a/repos/gems/sculpt/deploy/html_window
++++ b/repos/gems/sculpt/deploy/html_window
+@@ -28,7 +28,7 @@ deploy | info: local HTML window
+ + child html_window | pkg: lab/pkg/html_window/local
+   + connect
+     + rm                  | + parent
+-    + nic                 | + child black_hole
++    + nic                 | + child network
+     + rtc                 | + child system_clock
+     + play                | + child mixer
+     + record              | + child mixer

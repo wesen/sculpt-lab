@@ -1,0 +1,30 @@
+qtwebengine_freebsd_bundled_angle.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ .../angle/src/gpu_info_util/SystemInfo_linux.cpp   |    3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/src/3rdparty/chromium/third_party/angle/src/gpu_info_util/SystemInfo_linux.cpp b/src/3rdparty/chromium/third_party/angle/src/gpu_info_util/SystemInfo_linux.cpp
+index 3593b70adf..815fc6a821 100644
+--- a/src/3rdparty/chromium/third_party/angle/src/gpu_info_util/SystemInfo_linux.cpp
++++ b/src/3rdparty/chromium/third_party/angle/src/gpu_info_util/SystemInfo_linux.cpp
+@@ -71,6 +71,8 @@ bool GetPCIDevicesWithLibPCI(std::vector<GPUDeviceInfo> *devices)
+ 
+ bool GetSystemInfo(SystemInfo *info)
+ {
++	return false;
++#if 0
+ #if defined(__OpenBSD__) || defined(__FreeBSD__)
+     if (!CollectMesaCardInfo(&(info->gpus)))
+     {
+@@ -163,6 +165,7 @@ bool GetSystemInfo(SystemInfo *info)
+     }
+ 
+     return true;
++#endif
+ }
+ 
+ }  // namespace angle

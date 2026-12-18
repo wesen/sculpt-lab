@@ -1,0 +1,88 @@
+diff --git a/repos/gems/experiments/html_window/build b/repos/gems/experiments/html_window/build
+index 46cd6989350b64d04d76f4817afe83e147503192..eb05890444fc8c1206fb767b856debdacca0b1fb 100755
+--- a/repos/gems/experiments/html_window/build
++++ b/repos/gems/experiments/html_window/build
+@@ -30,6 +30,20 @@ install_counter() {
+         "$experiment/raw/index.html" >"$raw/index.html"
+ }
+ if [[ ${1:-html} == duo ]]; then
++    # The layouter, not QWidget, controls positions. Keep the default
++    # desktop unchanged by giving the duo option a private rules file.
++    pkg=depot/lab/pkg/duo_layouter/local
++    raw=depot/lab/raw/duo_layouter/local
++    base=depot/genodelabs/pkg/window_layouter/2026-10-26
++    mkdir -p "$pkg" "$raw"
++    cp "$base/runtime" "$pkg/"
++    sed 's|^genodelabs/raw/window_layouter/.*|lab/raw/duo_layouter/local|' \
++        "$base/archives" >"$pkg/archives"
++    sed '/^  + assign | label_prefix: |/i\
++  + assign | label_prefix: html_alpha | target: screen_1 | xpos: 24  | ypos: 140 | width: 464 | height: 480 | maximized: no\
++  + assign | label_prefix: html_beta  | target: screen_1 | xpos: 536 | ypos: 140 | width: 464 | height: 480 | maximized: no' \
++        depot/genodelabs/raw/window_layouter/2026-04-16/window_layouter.config >"$raw/window_layouter.config"
++
+     install_counter alpha 41 1 82ead4
+     install_counter beta 100 10 ffc765
+ fi
+diff --git a/repos/gems/sculpt/deploy/html_duo b/repos/gems/sculpt/deploy/html_duo
+index 8a8629e90fd5875a6e212dd7513cca95a0728694..8548eda690247a2a6d4b0f9327bd15f98f9d9aaf 100644
+--- a/repos/gems/sculpt/deploy/html_duo
++++ b/repos/gems/sculpt/deploy/html_duo
+@@ -5,7 +5,7 @@ deploy | info: independent HTML counters
+ + option managed | required: yes
+ 
+ + option recall_fs
+-+ option window_manager
+++ option duo_wm
+ + option black_hole
+ + option mixer
+ + option system_clock
+diff --git a/repos/gems/sculpt/option/duo_wm b/repos/gems/sculpt/option/duo_wm
+new file mode 100644
+index 0000000000000000000000000000000000000000..f062f348e33aac8511179c499d2b37aa8d357524
+--- /dev/null
++++ b/repos/gems/sculpt/option/duo_wm
+@@ -0,0 +1,27 @@
++option
++
+++ child window_layouter | priority: media | pkg: lab/pkg/duo_layouter/local
++  + connect
++    + gui                   | + child wm
++    + rom window_list       | + child wm
++    + rom focus_request     | + child wm
++    + rom hover             | + child wm
++    + rom decorator_margins | + child wm
++    + report                | + child wm
++    + fs recall             | + child recall_fs
++
+++ child themed_decorator | priority: media | pkg: themed_decorator
++  + connect
++    + gui               | + child wm
++    + rom window_layout | + child wm
++    + rom pointer       | + child wm
++    + report            | + child wm
++
+++ child wm | priority: media | pkg: wm
++  + connect
++    + gui focus                      | + child gui | label: focus
++    + gui                            | + child gui
++    + report | label_last: shape     | + child pointer
++    + report | label_last: clipboard | + child clipboard
++    + rom    | label_last: clipboard | + child clipboard
++-
+diff --git a/tool/check-sculpt-image b/tool/check-sculpt-image
+index 8f76553fb12de7add90ad2f4c6753f3d91279207..dd023561fc7494abfb6a7978431f42ef3c924d56 100755
+--- a/tool/check-sculpt-image
++++ b/tool/check-sculpt-image
+@@ -16,7 +16,11 @@ test -s "$tmp/$core"
+ if [[ -d "$tmp/depot/lab" ]]; then
+     app=depot/lab/bin/x86_64/html_window/local/html_window
+     packages=(html_window)
+-    if [[ ${2:-} == duo ]]; then packages=(html_alpha html_beta); fi
++    if [[ ${2:-} == duo || -d "$tmp/depot/lab/raw/html_alpha" ]]; then
++        packages=(html_alpha html_beta)
++        rules=depot/lab/raw/duo_layouter/local/window_layouter.config
++        cmp "$rules" "$tmp/$rules"
++    fi
+     for pkg in "${packages[@]}"; do
+         for file in depot/lab/raw/"$pkg"/local/{index.html,html_window.config}; do
+             cmp "$file" "$tmp/$file"

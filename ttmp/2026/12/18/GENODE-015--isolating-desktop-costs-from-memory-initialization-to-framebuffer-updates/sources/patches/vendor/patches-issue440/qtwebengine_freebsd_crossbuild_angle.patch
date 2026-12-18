@@ -1,0 +1,31 @@
+qtwebengine_freebsd_crossbuild_angle.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ .../angle/src/common/system_utils_linux.cpp        |    4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/3rdparty/chromium/third_party/angle/src/common/system_utils_linux.cpp b/src/3rdparty/chromium/third_party/angle/src/common/system_utils_linux.cpp
+index c64a05f79e..488e628f2c 100644
+--- a/src/3rdparty/chromium/third_party/angle/src/common/system_utils_linux.cpp
++++ b/src/3rdparty/chromium/third_party/angle/src/common/system_utils_linux.cpp
+@@ -15,7 +15,7 @@
+ 
+ #include <array>
+ 
+-#if ANGLE_PLATFORM_OPENBSD
++#if ANGLE_PLATFORM_OPENBSD || ANGLE_PLATFORM_FREEBSD
+ #include <pthread_np.h>
+ #endif
+ 
+@@ -62,7 +62,7 @@ void SetCurrentThreadName(const char *name)
+ {
+     // There's a 15-character (16 including '\0') limit.  If the name is too big (and ERANGE is
+     // returned), just ignore the name.
+-#if ANGLE_PLATFORM_OPENBSD
++#if ANGLE_PLATFORM_OPENBSD || ANGLE_PLATFORM_FREEBSD
+     pthread_set_name_np(pthread_self(), name);
+ #else
+     pthread_setname_np(pthread_self(), name);

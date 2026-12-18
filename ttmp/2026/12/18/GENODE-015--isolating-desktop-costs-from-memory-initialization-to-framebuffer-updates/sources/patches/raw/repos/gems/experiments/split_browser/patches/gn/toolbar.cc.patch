@@ -1,0 +1,11 @@
+--- a/gn/toolbar.cc
++++ b/gn/toolbar.cc
+@@ -54 +54 @@
+-  address_ = !committed.is_valid() || committed == GURL(kStart) || committed.IsAboutBlank()
++  address_ = !committed.is_valid() || committed.IsAboutBlank()
+@@ -283 +283 @@
+-  c.drawString("Single process", status_left, 26, font, p);
++  c.drawString("Separate renderer", status_left, 26, font, p);
+@@ -285 +285 @@
+-  const char* status = offer_status_.empty() ? "Temporary profile" : offer_status_.c_str();
++  const char* status = offer_status_.empty() ? "Public testing only" : offer_status_.c_str();

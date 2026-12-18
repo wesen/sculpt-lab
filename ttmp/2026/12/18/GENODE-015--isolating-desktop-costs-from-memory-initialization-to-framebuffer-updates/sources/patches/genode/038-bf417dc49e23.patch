@@ -1,0 +1,820 @@
+diff --git a/repos/gems/experiments/blink/raw/counter.html b/repos/gems/experiments/blink/raw/counter.html
+index b3baf3c583ec31622f1ff3a5919f7c1ee7c1aa5b..076a3302dc4e448071e407cc71571e6f2144e963 100644
+--- a/repos/gems/experiments/blink/raw/counter.html
++++ b/repos/gems/experiments/blink/raw/counter.html
+@@ -57,7 +57,7 @@ document.querySelector("form").addEventListener("submit", event => {
+   statusLabel.textContent = "Added " + delta
+   check("submit")
+ })
+-genode.onstate = text => check(JSON.parse(text).topic)
++genode.onstate = topic => check(topic)
+ amount.focus()
+ check("start")
+ </script>
+diff --git a/repos/gems/experiments/blink/renderer/document.cc b/repos/gems/experiments/blink/renderer/document.cc
+index 9ac442e6183a30206ce42808272afee000e79f7c..8b21549e05aa2d16e63fed6c159e7550434efcb8 100644
+--- a/repos/gems/experiments/blink/renderer/document.cc
++++ b/repos/gems/experiments/blink/renderer/document.cc
+@@ -440,8 +440,8 @@ extern "C" void blink_key(unsigned codepoint, int pressed) {
+   app->frame->GetEventHandler().KeyEvent(event);
+ }
+ 
+-extern "C" void blink_state(const char* text, size_t length) {
+-  if (!text || length > v8::String::kMaxLength || app->api.IsEmpty())
++extern "C" void blink_state(const char* topic, const char* text, size_t length) {
++  if (!topic || !text || length > v8::String::kMaxLength || app->api.IsEmpty())
+     return;
+   auto* script = ToScriptStateForMainWorld(app->frame.Get());
+   if (!script || !script->ContextIsValid())
+@@ -466,15 +466,16 @@ extern "C" void blink_state(const char* text, size_t length) {
+     app->Log("Blink state callback has a different context");
+     return;
+   }
+-  v8::Local<v8::String> value;
+-  if (!v8::String::NewFromUtf8(isolate, text, v8::NewStringType::kNormal,
++  v8::Local<v8::String> channel, value;
++  if (!v8::String::NewFromUtf8(isolate, topic).ToLocal(&channel) ||
++      !v8::String::NewFromUtf8(isolate, text, v8::NewStringType::kNormal,
+                                static_cast<int>(length))
+            .ToLocal(&value))
+     return;
+-  v8::Local<v8::Value> args[] = {value};
++  v8::Local<v8::Value> args[] = {channel, value};
+   auto result =
+       app->frame->DomWindow()->GetScriptController().EvaluateMethodInMainWorld(
+-          handler.As<v8::Function>(), api, 1, args);
++          handler.As<v8::Function>(), api, 2, args);
+   if (result.IsEmpty()) {
+     app->Log("Blink state callback failed");
+   } else if (app->first_state) {
+diff --git a/repos/gems/experiments/blink/renderer/document.h b/repos/gems/experiments/blink/renderer/document.h
+index 88a596c86d14c7437da134426f466acac3274187..6fd6e70b886df1f6ed7f6ae17cd7aa781c2c89bf 100644
+--- a/repos/gems/experiments/blink/renderer/document.h
++++ b/repos/gems/experiments/blink/renderer/document.h
+@@ -43,8 +43,9 @@ int blink_paint(void *pixels, size_t stride_bytes);
+ void blink_pointer(int x, int y, int pressed);
+ void blink_key(unsigned codepoint, int pressed);
+ void blink_focus(int focused);
+-/* Calls genode.onstate(text) in the document's main world. */
+-void blink_state(const char *text, size_t length);
++/* genode.onstate(topic, text) in the document's main world. The component
++ * provides the terminated ROM label, the publisher supplies only the value. */
++void blink_state(const char *topic, const char *text, size_t length);
+ void blink_stop(void);
+ 
+ #ifdef __cplusplus
+diff --git a/repos/gems/experiments/blink/src/app/blink_window/main.cc b/repos/gems/experiments/blink/src/app/blink_window/main.cc
+index 6b8bc0e8f566eef39a06ffd56b361c8a637f0bd6..52c39cf65bf5540e3b8ebaeefb7e5404fd4f99b8 100644
+--- a/repos/gems/experiments/blink/src/app/blink_window/main.cc
++++ b/repos/gems/experiments/blink/src/app/blink_window/main.cc
+@@ -48,10 +48,12 @@ static unsigned unicode(Input::Keycode key, Input::Codepoint cp)
+ 
+ struct Window {
+     Libc::Env &env;
++    bool const desktop;
+     std::string const role = read("/role");
+     bool const panel = role == "panel";
+-    // Match the client rectangles in the two Sculpt layouter profiles.
+-    Gui::Area const area = panel ? Gui::Area {1024,768} : Gui::Area {464,480};
++    // Each profile assigns the same rectangle in its Sculpt layouter.
++    Gui::Area const area = !panel ? Gui::Area {464,480}
++                         : desktop ? Gui::Area {800,992} : Gui::Area {1024,768};
+     Gui::Connection gui {env};
+     Genode::Dataspace_capability buffer() {
+         gui.buffer({.area = area, .alpha = false});
+@@ -87,18 +89,17 @@ struct Window {
+                     rom.update();
+                     if (!rom.valid()) return;
+                     auto data = rom.local_addr<char const>();
+-                    auto end = static_cast<char const *>(memchr(data, 0, rom.size()));
+-                    if (!end || size_t(end - data) >= report_bytes)
++                    auto limit = rom.size() < report_bytes ? rom.size() : report_bytes;
++                    auto end = static_cast<char const *>(memchr(data, 0, limit));
++                    if (!end) {
++                        // The networked child may submit arbitrary data.
++                        if (strcmp(label, "offer") == 0) return;
+                         throw Failure {"invalid report length"};
++                    }
+                     if (data == end) return;
+-                    // The label is fixed by the deployment. The payload is
+-                    // one JSON value and is parsed as data by the panel.
+-                    std::string text = "{\"topic\":\"";
+-                    text += label;
+-                    text += "\",\"value\":";
+-                    text.append(data, size_t(end - data));
+-                    text += "}";
+-                    blink_state(text.data(), text.size());
++                    // The ROM route selects the topic. Never let the browser's
++                    // JSON supply fields in the envelope for another service.
++                    blink_state(label, data, size_t(end - data));
+                     owner.paint();
+                 } catch (Failure const &f) { owner.fail(f); }
+             });
+@@ -109,7 +110,7 @@ struct Window {
+             signal.local_submit();
+         }
+     };
+-    Genode::Constructible<Subscription> state, metrics, notice, result;
++    Genode::Constructible<Subscription> state, metrics, notice, result, offer;
+     Genode::Constructible<Genode::Reporter> request, evaluate;
+ 
+     void send(Genode::Constructible<Genode::Reporter> &out, char const *s, size_t n) {
+@@ -192,7 +193,7 @@ struct Window {
+         });
+     }
+ 
+-    explicit Window(Libc::Env &e) : env(e) {
++    Window(Libc::Env &e, bool integrated) : env(e), desktop(integrated) {
+         Genode::log("blink starting ", role.c_str(), " ", area.w, "x", area.h);
+         if (fb.size() < size_t(area.w)*area.h*sizeof(uint32_t))
+             throw Failure {"short GUI mapping"};
+@@ -211,10 +212,10 @@ struct Window {
+             metrics.construct(*this, "metrics");
+             notice.construct(*this, "notice");
+             result.construct(*this, "result");
++            if (desktop) offer.construct(*this, "offer");
+         } else {
+             // A native-to-JS round trip also exercises the retained context.
+-            char const message[] = "{\"topic\":\"ready\"}";
+-            blink_state(message, sizeof(message)-1);
++            blink_state("ready", "null", 4);
+         }
+         gui.enqueue<Gui::Session::Command::Title>(view.id(),
+             Gui::Title(panel ? "Workspace" : "Counter ", panel ? "" : role.c_str()));
+@@ -229,7 +230,11 @@ struct Window {
+ void Libc::Component::construct(Libc::Env &env)
+ {
+     Libc::with_libc([&] {
+-        try { static Local::Window window(env); }
++        bool desktop = false;
++        env.with_config([&] (Genode::Node const &config) {
++            desktop = config.attribute_value("desktop", false);
++        });
++        try { static Local::Window window(env, desktop); }
+         catch (Local::Failure const &f) {
+             Genode::error("local document: ", f.what);
+             env.parent().exit(1);
+diff --git a/repos/gems/experiments/workspace/library.tsx b/repos/gems/experiments/workspace/library.tsx
+index bce294820c82abf593fd6b7d5fecb5e3ac3bee01..ef7fc98aec58d1db7336e0e679f25f81258b7965 100644
+--- a/repos/gems/experiments/workspace/library.tsx
++++ b/repos/gems/experiments/workspace/library.tsx
+@@ -1,15 +1,7 @@
+ import { useEffect, useRef, useState } from 'react'
+-import { Bookmark, Check, FileText, Globe2, Plus, Search, Trash2, X } from 'lucide-react'
++import { Bookmark, Check, FileText, Globe2, Inbox, Plus, Search, Trash2, X } from 'lucide-react'
+ import { Landscape, tone } from './art'
+-import { services, useLive, type Item } from './services'
+-
+-function cleanLink(value: string) {
+-  const url = new URL(value.trim())
+-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password)
+-    throw Error('Enter an HTTP or HTTPS address without credentials.')
+-  // Store the public location only. A query or fragment can include private state.
+-  return url.origin + url.pathname
+-}
++import { cleanLink, cleanTitle, consumeOffer, services, useLive, type Item, type Offer } from './services'
+ 
+ function host(item: Item) {
+   try {return new URL(item.url).hostname.replace(/^www\./, '')}
+@@ -24,13 +16,26 @@ function Bookshelf() {
+   </section>
+ }
+ 
+-type Modal = 'add' | 'remove'
++function OfferedAddress({url}: {url: string}) {
++  const {origin, pathname} = new URL(url)
++  return <>
++    <div className="offered-address" dir="ltr">
++      <Globe2/><div><strong>{origin}</strong><span className="mono" tabIndex={0}>{pathname}</span></div>
++    </div>
++    <small>Check the site and path. Query and fragment are omitted.</small>
++  </>
++}
++
++// An open review owns the displayed snapshot. Later reports can only
++// change the next Review button, never the address in this form.
++type Modal = 'add' | 'remove' | Offer
+ export function Library({active}: {active: boolean}) {
+-  const {state, children} = useLive()
++  const {state, children, offer} = useLive()
+   const [search, setSearch] = useState('')
+   const [selected, setSelected] = useState('')
+   const [drafts, setDrafts] = useState<Record<string, string>>({})
+   const [modal, setModal] = useState<Modal>()
++  const review = typeof modal === 'object' ? modal : undefined
+   const [error, fail] = useState('')
+   const [change, {isLoading}] = services.useChangeMutation()
+   const filter = useRef<HTMLInputElement>(null)
+@@ -43,7 +48,11 @@ export function Library({active}: {active: boolean}) {
+   const hasDraft = item && drafts[item.url] !== undefined && drafts[item.url] !== item.note
+   const live = !children || children.some(c => c.name === 'js_store' && c.status === 'running')
+   const canChange = !!state && !isLoading && live
+-  const prompt = (kind: Modal) => { fail(''); setModal(kind) }
++  const prompt = (kind: Modal) => {
++    if (typeof kind === 'object') consumeOffer(kind)
++    fail('')
++    setModal(kind)
++  }
+   const dismiss = () => {
+     if (isLoading) return
+     dialog.current?.close()
+@@ -69,11 +78,12 @@ export function Library({active}: {active: boolean}) {
+           (e.target as HTMLElement).matches('input,textarea')) return
+       if (e.key === '/') { e.preventDefault(); filter.current?.focus() }
+       if (e.key.toLowerCase() === 'n' && canChange) {e.preventDefault(); prompt('add')}
++      if (e.key.toLowerCase() === 'r' && offer && !isLoading) {e.preventDefault(); prompt(offer)}
+       if (e.key.toLowerCase() === 'e') {e.preventDefault(); note.current?.focus()}
+     }
+     window.addEventListener('keydown', onKey)
+     return () => window.removeEventListener('keydown', onKey)
+-  }, [active, canChange, modal])
++  }, [active, canChange, isLoading, modal, offer])
+ 
+   async function saveNote() {
+     if (!item || !hasDraft || !canChange) return
+@@ -89,13 +99,13 @@ export function Library({active}: {active: boolean}) {
+       const result = await change({action: 'remove', url: item.url})
+       if (result.error) return fail(String(result.error))
+       clearDraft(item.url)
+-    } else if (modal === 'add') {
++    } else if (modal === 'add' || review) {
+       const values = new FormData(form)
+       let url: string
+-      try { url = cleanLink(String(values.get('url'))) }
++      try { url = review?.url ?? cleanLink(String(values.get('url'))) }
+       catch {return fail('Use a public http:// or https:// address without credentials.')}
+       if (all.some(x => x.url === url)) return fail('This page is already in your library.')
+-      const title = String(values.get('title')).trim() || new URL(url).hostname
++      const title = cleanTitle(String(values.get('title'))) || new URL(url).hostname
+       const result = await change({action: 'save', url, title, note: String(values.get('note'))})
+       if (result.error) return fail(String(result.error))
+       setSearch('')
+@@ -107,8 +117,15 @@ export function Library({active}: {active: boolean}) {
+   return <div className="view" hidden={!active}>
+     <header className="page-head">
+       <h1>Library</h1>
+-      <button className="primary" disabled={!canChange} onClick={() => prompt('add')}>
+-        <Plus/> Add page</button>
++      <div className="library-actions">
++        {offer && !review && <button className="review" aria-label="Review" aria-describedby="offer-site"
++            title="Review browser page  ·  R" aria-keyshortcuts="r"
++            disabled={isLoading} onClick={() => prompt(offer)}>
++          <Inbox/>Review <span id="offer-site">{new URL(offer.url).host}</span><kbd>R</kbd>
++        </button>}
++        <button className="primary" disabled={!canChange} onClick={() => prompt('add')}>
++          <Plus/> Add page</button>
++      </div>
+     </header>
+     {!live && <p className="issue" role="status">The store is offline. Your drafts are still here.</p>}
+     {!state ? <p className="waiting">Connecting to your library…</p> :
+@@ -154,7 +171,7 @@ export function Library({active}: {active: boolean}) {
+             {hasDraft ? <button className="quiet" disabled={isLoading} onClick={() => {clearDraft(item.url); fail("")}}>Discard</button>
+               : <span className="hint"><Check/> Saved on disk</span>}
+             <button className="primary push" disabled={!hasDraft || !canChange}
+-              onClick={saveNote}>{isLoading ? 'Saving…' : 'Save note'}</button>
++              onClick={saveNote}>{isLoading && !modal ? 'Saving…' : 'Save note'}</button>
+           </div>
+           {error && !modal && <span className="issue" role="alert">{error}</span>}
+         </article> : <div className="nothing"><Search/><h2>No pages found</h2><p>Try another title, address or note.</p>
+@@ -163,20 +180,32 @@ export function Library({active}: {active: boolean}) {
+     <dialog ref={dialog} onCancel={e => {e.preventDefault(); dismiss()}} aria-labelledby="dialog-label">
+       {modal && <form onSubmit={e => {e.preventDefault(); void confirm(e.currentTarget)}}>
+         <div className="action-row">
+-          <h2 id="dialog-label">{modal === 'add' ? 'Add a page' : 'Remove this page?'}</h2>
+-          <button type="button" aria-label="Close" className="icon push" onClick={dismiss}><X/></button>
++          <h2 id="dialog-label">{review ? 'Review browser page' : modal === 'add' ? 'Add a page' : 'Remove this page?'}</h2>
++          <button type="button" aria-label="Close" className="icon push" onClick={dismiss} disabled={isLoading}><X/></button>
+         </div>
+-        {modal === 'add' ? <>
+-          <label>Web address<input name="url" type="text" required placeholder="https://example.org" autoComplete="off" spellCheck={false}/></label>
+-          <small>Only the site and path are saved. Query and fragment are omitted.</small>
+-          <label>Title<input name="title" placeholder="Use the site name" autoComplete="off"/></label>
+-          <label>Notes<textarea name="note" placeholder="What would you like to remember?" spellCheck={false}/></label>
++        {modal !== 'remove' ? <>
++          {review ? <OfferedAddress url={review.url}/> : <>
++            <label>Web address<input name="url" type="text" required placeholder="https://example.org"
++              readOnly={isLoading} autoComplete="off" spellCheck={false}/></label>
++            <small>Only the site and path are saved. Query and fragment are omitted.</small>
++          </>}
++          <label>Title<input name="title" defaultValue={review?.title} autoComplete="off"
++            placeholder="Use the site name" readOnly={isLoading} onKeyDown={e => {
++              if (review && e.key === 'Enter') {
++                e.preventDefault()
++                dialog.current?.querySelector('textarea')?.focus()
++              }
++            }}/></label>
++          <label>Notes<textarea name="note" placeholder="What would you like to remember?"
++            readOnly={isLoading} spellCheck={false}/></label>
+         </> : <p>“{item?.title}” and its note will be removed from your library.</p>}
++        {!live && <p role="status" className="issue">The store is offline. Keep this window open to save later.</p>}
++        {live && !state && <p role="status" className="waiting">Waiting for the store…</p>}
+         {error && <p role="alert" className="issue">{error}</p>}
+         <div className="action-row end">
+           <button type="button" className="quiet" onClick={dismiss} disabled={isLoading}>Cancel</button>
+-          <button type="submit" disabled={!canChange} className={modal === 'add' ? 'primary' : 'danger'}>
+-            {modal === 'add' ? <><Bookmark/>Save page</> : 'Remove'}</button>
++          <button type="submit" disabled={!canChange} className={modal === 'remove' ? 'danger' : 'primary'}>
++            {modal === 'remove' ? 'Remove' : <><Bookmark/>{isLoading ? 'Saving…' : 'Save page'}</>}</button>
+         </div>
+       </form>}
+     </dialog>
+diff --git a/repos/gems/experiments/workspace/main.tsx b/repos/gems/experiments/workspace/main.tsx
+index d70274cc84b734c42d363d5cf524d0f7ed8de9b8..d4ce345aeec62536ea866a8113675f11f02aabf9 100644
+--- a/repos/gems/experiments/workspace/main.tsx
++++ b/repos/gems/experiments/workspace/main.tsx
+@@ -132,7 +132,7 @@ function System({active}: {active: boolean}) {
+ }
+ 
+ function App() {
+-  const {children, state, notice} = useLive()
++  const {children, state, notice, offer} = useLive()
+   const [view, show] = useState<View>('Library')
+   const running = children?.filter(p => clientNames.includes(p.name) && p.status === 'running').length
+   const online = running === clientNames.length
+@@ -162,7 +162,10 @@ function App() {
+         {navigation.map(({title, icon: Icon}, i) =>
+           <button key={title} aria-current={view === title ? 'page' : undefined}
+             aria-keyshortcuts={String(i+1)} title={title + '  ·  ' + (i+1)}
+-            onClick={() => show(title)}><Icon/>{title}</button>)}
++            onClick={() => show(title)}><Icon/>{title}
++            {title === 'Library' && offer && view !== title &&
++              <i className="incoming" aria-hidden="true" title="Browser page to review"/>}
++          </button>)}
+       </nav>
+       <button className="health" onClick={() => show('System')} title="Inspect services">
+         <i className={online ? 'running' : 'pending'}/>
+diff --git a/repos/gems/experiments/workspace/services.ts b/repos/gems/experiments/workspace/services.ts
+index 4dec4003af44b2ba8e7ad1c1b8b1e5709a43d42b..5fa7ab99859fa4c0110df9b38a702ab707957427 100644
+--- a/repos/gems/experiments/workspace/services.ts
++++ b/repos/gems/experiments/workspace/services.ts
+@@ -3,6 +3,7 @@ import { createApi, fakeBaseQuery } from '@reduxjs/toolkit/query/react'
+ import { useSelector } from 'react-redux'
+ 
+ export type Item = { url: string; title: string; note: string }
++export type Offer = Pick<Item, 'url' | 'title'>
+ type Id = { generation: string; seq: number }
+ type Ack = Id & { error?: string }
+ export type Snapshot = { items: Item[]; revision: number; ack: Ack | null }
+@@ -19,18 +20,19 @@ type Envelope =
+   | {topic: 'metrics'; value: {children: Service[]}}
+   | {topic: 'notice'; value: Notice}
+   | {topic: 'result'; value: Evaluation}
++  | {topic: 'offer'; value: Offer}
+ 
+ declare global {
+   const genode: {
+     request(text: string): void
+     publish(text: string): void
+     identity(model: object, node: Element): boolean
+-    onstate?: (text: string) => void
++    onstate?: (topic: string, rawJSONtext: string) => void
+     log(text: string): void
+   }
+ }
+ 
+-type Live = { state?: Snapshot; notice?: Notice; children?: Service[] }
++type Live = { state?: Snapshot; notice?: Notice; children?: Service[]; offer?: Offer }
+ const live = createSlice({
+   name: 'live',
+   initialState: {} as Live,
+@@ -40,8 +42,10 @@ const live = createSlice({
+         case 'state': data.state = packet.value; break
+         case 'metrics': data.children = packet.value.children; break
+         case 'notice': data.notice = packet.value; break
++        case 'offer': data.offer = packet.value; break
+       }
+     },
++    reviewed(data) { delete data.offer },
+   },
+ })
+ 
+@@ -51,6 +55,56 @@ const generation = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+     b => b.toString(16).padStart(2, '0')).join('')
+ const encoder = new TextEncoder()
+ const reportBytes = 4096 // Genode::Reporter, including the final NUL
++
++// Use the same public address for duplicate checks, review and persistence.
++// Reject ambiguous authorities before URL can repair them (e.g. a backslash).
++export function cleanLink(value: string) {
++  const address = value.trim()
++  if (!/^https?:\/\/[^/?#@\s]+(?:[/?#]|$)/i.test(address) ||
++      /[\\\p{Cc}\p{Cf}\p{Cs}]/u.test(address)) throw Error('Invalid web address')
++  const url = new URL(address)
++  if (url.username || url.password) throw Error('Credentials in web address')
++  return url.origin + url.pathname
++}
++
++export function cleanTitle(value: string) {
++  return value.replace(/[\p{Cf}\p{Cs}]/gu, '').replace(/[\s\p{Cc}]+/gu, ' ').trim()
++}
++
++// Only native code provides the topic. In particular, parsing the external
++// browser's text must never select a state, result or command handler.
++function decode(topic: string, text: string): Envelope | undefined {
++  if (typeof text !== 'string' || text.length >= reportBytes ||
++      encoder.encode(text).length >= reportBytes) return
++  try {
++    const value = JSON.parse(text)
++    if (!value || typeof value !== 'object' || Array.isArray(value)) return
++    switch (topic) {
++      case 'offer': {
++        if (Object.keys(value).length !== 2 || typeof value.url !== 'string' ||
++            typeof value.title !== 'string') return
++        const url = cleanLink(value.url)
++        const title = cleanTitle(value.title) || new URL(url).hostname
++        return {topic, value: {url, title}}
++      }
++      case 'state':
++        if (Number.isSafeInteger(value.revision) && Array.isArray(value.items))
++          return {topic, value}
++        break
++      case 'metrics':
++        if (Array.isArray(value.children)) return {topic, value}
++        break
++      case 'notice':
++      case 'result':
++        if (typeof value.text === 'string') return {topic, value}
++        break
++    }
++  } catch {
++    // A malformed report or URL must leave the live editor untouched.
++    return
++  }
++}
++
+ const sequence = {request: 0, publish: 0}
+ type Response = {data: string} | {error: string}
+ type Channel = keyof typeof sequence
+@@ -91,10 +145,16 @@ export const store = configureStore({
+ })
+ export const useLive = () => useSelector((state: ReturnType<typeof store.getState>) => state.live)
+ 
++export function consumeOffer(displayed: Offer) {
++  // A second ROM update may already have replaced the displayed proposal.
++  if (store.getState().live.offer === displayed) store.dispatch(live.actions.reviewed())
++}
++
+ export function connect(root: Element) {
+   if (!genode.identity(store, root)) throw Error('Unexpected application context')
+-  genode.onstate = text => {
+-    const packet: Envelope = JSON.parse(text)
++  genode.onstate = (topic, text) => {
++    const packet = decode(topic, text)
++    if (!packet) return
+     store.dispatch(live.actions.receive(packet))
+     if (packet.topic === 'state') {
+       if (!genode.identity(store, root)) throw Error('Application context changed')
+diff --git a/repos/gems/experiments/workspace/test.mjs b/repos/gems/experiments/workspace/test.mjs
+index 4a77897d4eda81b46b5112247d841c8e580555a4..fe467ecf5ca0e279a6600cf31847b6d2a6314731 100644
+--- a/repos/gems/experiments/workspace/test.mjs
++++ b/repos/gems/experiments/workspace/test.mjs
+@@ -14,15 +14,18 @@ const service = role => runInNewContext((['console','store'].includes(role) ?
+ const store = service('store'), consoleService = service('console'), notices = service('notices')
+ const browser = await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true})
+ try {
+-  const page = await browser.newPage({viewport:{width:1024,height:768}})
++  const standalone = {width:1024,height:768}, paired = {width:800,height:992}
++  const page = await browser.newPage({viewport:standalone})
+   const errors = [], submits = []
+   page.on('pageerror', error => { console.error(error); errors.push(error) })
+   page.on('console', message => console.log('preview',message.text()))
+   await page.route(/^https?:/, route => { errors.push(route.request().url()); return route.abort() })
+   const deliver = async ([topic, bytes] = []) => {
+-    if (topic) await page.evaluate(text => genode.onstate(text), JSON.stringify({topic, value:JSON.parse(bytes)}))
++    if (topic) await page.evaluate(args => genode.onstate(...args), [topic,bytes])
+   }
++  let hold = false, held, lastState
+   async function update(response) {
++    lastState = response
+     consoleService('state',response[1])
+     await deliver(response)
+     await deliver(notices('state',response[1]))
+@@ -30,7 +33,11 @@ try {
+   await page.exposeFunction('writeToService', async (action, bytes) => {
+     assert.ok(Buffer.byteLength(bytes)<4096)
+     submits.push(JSON.parse(bytes))
+-    if (action==='request') await update(store('request',bytes))
++    if (action==='request') {
++      const result = store('request',bytes)
++      if (hold) held = result
++      else await update(result)
++    }
+     else await deliver(consoleService('evaluate',bytes))
+   })
+   await page.addInitScript(() => {
+@@ -52,7 +59,8 @@ try {
+   const expect = text => page.getByText(text,{exact:true}).first().waitFor()
+   const active = () => page.evaluate(() => [document.activeElement.nodeName,document.activeElement.name])
+   const shot = async name => {
+-    const overflow = await page.locator('main, .view:not([hidden]), .detail, .split, .collection, aside')
++    const overflow = await page.locator('#folio, main, .view:not([hidden]), .page-head, .detail, .split, ' +
++        '.collection, aside, nav, footer, dialog[open], .offered-address, .review, .action-row')
+       .evaluateAll(nodes => nodes.filter(n=>n.clientHeight && (n.scrollHeight>n.clientHeight ||
+         n.scrollWidth>n.clientWidth)).map(n=>[n.className,n.scrollHeight,n.clientHeight,n.scrollWidth,n.clientWidth]))
+     assert.deepEqual(overflow,[])
+@@ -60,6 +68,14 @@ try {
+     mkdirSync(root,{recursive:true})
+     await page.screenshot({path:resolve(root,'host-'+name+'.png')})
+   }
++  async function both(name) {
++    const previous = page.viewportSize()
++    await page.setViewportSize(standalone)
++    await shot(name)
++    await page.setViewportSize(paired)
++    await shot('paired-'+name)
++    await page.setViewportSize(previous)
++  }
+   const sample = ['js_console','js_monitor','js_notices','js_store','panel'].map((name,i) => ({
+     name, version:0, ram:[34299904,34586624,34279424,34000896,34586624][i], ramAssigned:67108864,
+     caps:[373,380,368,364,380][i], capsAssigned:1024, status:'running'
+@@ -68,7 +84,7 @@ try {
+   await report(sample)
+   await update(store('restore','null'))
+   await expect('Keep a page for later')
+-  await shot('empty')
++  await both('empty')
+   const key = k => page.keyboard.press(k)
+   await key('2')
+   await field('Expression').waitFor()
+@@ -106,9 +122,10 @@ try {
+   await expect('Revision 3')
+   await add('https://genode.org/documentation','Genode Foundations','Revisit the chapter on session interfaces. Compare the Report and ROM examples with the code in the store.')
+   await expect('Revision 4')
+-  await shot('library')
++  await both('library')
+   await field('Notes').fill('Keep this draft.')
+   await btn('System').click()
++  assert.equal(await page.getByText('browser', {exact:true}).count(),0)
+   await shot('system')
+   await btn('Library').click()
+   assert.equal(await field('Notes').inputValue(),'Keep this draft.')
+@@ -138,7 +155,7 @@ try {
+   await run('title + " / " + typeof fetch','Embedding V8 / undefined')
+   await run('edit(items[3].url, "Saved from the console.")','Note saved.')
+   await expect('Revision 6')
+-  await shot('console')
++  await both('console')
+   await btn('Library').click()
+   assert.equal(await field('Notes').inputValue(),'Saved from the console.')
+   await field('Notes').fill('λ'.repeat(2050))
+@@ -148,9 +165,11 @@ try {
+   await btn('Remove page').click()
+   await btn('Remove').click()
+   await expect('Revision 7')
+-  await add('https://genode.org/docs/','A long title · '.repeat(20),'A\nB\nC\nArchive')
++  await add('https://genode.org/docs/',
++    'Genode Foundations · System design and implementation of the Genode OS Framework · '.repeat(4),
++    'A\nB\nC\nArchive')
+   await expect('Revision 8')
+-  await shot('long')
++  await both('long')
+   await btn('Add page').click()
+   await url.fill('javascript:void(0)')
+   await btn('Save page').click()
+@@ -160,4 +179,169 @@ try {
+   assert.equal(submits.filter(c=>c.action).length,8)
+   assert.deepEqual(errors,[])
+   console.log('PASS',browser.version(),'Eight store operations, four expressions, checked drafts, search, restart state, deletion and address policy')
++
++  // The paired deployment adds the browser to the monitor. Memory, quota and
++  // version in this browser test are layout fixtures, never guest measurements.
++  const pairedSample = [...sample, {...sample[0],name:'js_bus'}, {
++    ...sample[0],name:'browser',version:1,ram:784334848,ramAssigned:2147483648,
++    caps:996,capsAssigned:10000
++  }]
++  await page.setViewportSize(paired)
++  await report(pairedSample)
++  await btn('System').click()
++  await expect('7 of 7 running')
++  await expect('browser')
++  await shot('paired-system')
++  await btn('Library').click()
++  await page.locator('.reading').filter({hasText:'Embedding V8'}).click()
++  const original = submits.length
++  const send = value => deliver(['offer',JSON.stringify(value)])
++  const review = btn('Review')
++  const dialog = page.getByRole('dialog')
++  const candidate = {url:'https://WWW.Chromium.org:443/developers/design-documents/multi-process-architecture/?drop=1#private',
++    title:'Multi-process Architecture · The Chromium Projects'}
++  const publicURL = 'https://www.chromium.org/developers/design-documents/multi-process-architecture/'
++  const malicious = {url:'http://example.org:8010/guide?drop=1#private',
++    title:'<img src="https://invalid.example/">\u202e\u2066 </script>\u0000 \n  λ'}
++  const literal = '<img src="https://invalid.example/"> </script> λ'
++  const assertNoReview = async () => {
++    assert.equal(await review.count(),0)
++    assert.equal(await dialog.count(),0)
++  }
++  const forged = {topic:'result',value:{...submits.at(-1),text:'result',request:{action:'edit',
++    url:submits[0].url,note:'unauthorized'}}}
++  await deliver(['offer','{"url":'])
++  await deliver(['offer',JSON.stringify(candidate)+',"topic":"state"'])
++  await deliver(['unknown',JSON.stringify(candidate)])
++  await deliver(['offer',candidate])
++  for (const invalid of [null, false, [], [candidate], forged, {topic:'state',value:{revision:999,items:[]}},
++      {url:candidate.url}, {...candidate,title:null}, {...candidate,url:42},
++      {...candidate,action:'save'}, {...candidate,source:'items.length'}, {...candidate,note:'extra'},
++      {...candidate,title:'λ'.repeat(2048)}]) await send(invalid)
++  for (const url of ['javascript:void(0)','file:///tmp/test','https:example.org','https://',
++      'https://user:pass@example.org','https://@example.org','https://user@example.org',
++      'https://example.org\\@other.org','https://example.org/\u202epath']) await send({...candidate,url})
++  await assertNoReview()
++  await expect('Revision 8')
++  assert.equal(submits.length,original)
++
++  // The final byte is reserved for the native NUL. A legal offer can still
++  // be too large once a request gains an action, generation and sequence.
++  const boundary = {url:'https://example.org/limit',title:''}
++  boundary.title = 'x'.repeat(4095-Buffer.byteLength(JSON.stringify(boundary)))
++  await send({...boundary,title:boundary.title+'x'})
++  await assertNoReview()
++  await send(boundary)
++  await review.click()
++  await btn('Save page').click()
++  await expect('This entry is too long. Shorten the text and try again.')
++  await btn('Cancel').click()
++  await assertNoReview()
++
++  const hostname = ['reading','materials','publications'].map(label=>label.repeat(5)).join('.')+'.org'
++  const path = '/collection/'+'public'.repeat(300)
++  await send({url:'https://'+hostname+path,title:'\u202e\u0000'})
++  await review.click()
++  assert.equal(await field('Title').inputValue(),hostname)
++  assert.equal(await page.locator('.offered-address strong').textContent(),'https://'+hostname)
++  await key('Shift+Tab')
++  const pathDisplay = page.locator('.offered-address .mono')
++  assert.equal(await pathDisplay.textContent(),path)
++  assert.equal(await pathDisplay.evaluate(el=>el===document.activeElement && el.scrollHeight>el.clientHeight),true)
++  await key('Escape')
++  await assertNoReview()
++
++  const draft = 'Keep this note while I review a page.'
++  await field('Notes').fill(draft)
++  await send(candidate)
++  assert.deepEqual(await active(),['TEXTAREA',''])
++  assert.equal(await field('Notes').inputValue(),draft)
++  await key('r')
++  assert.equal(await field('Notes').inputValue(),draft+'r')
++  await key('Backspace')
++  await btn('Add page').click()
++  await url.fill('https://example.org/manual')
++  await send(malicious) // latest pending offer wins, local form stays intact
++  assert.deepEqual(await active(),['INPUT','url'])
++  assert.equal(await url.inputValue(),'https://example.org/manual')
++  await btn('Cancel').click()
++  await key('r')
++  await expect('Review browser page')
++  assert.deepEqual(await active(),['INPUT','title'])
++  assert.equal(await field('Title').inputValue(),literal)
++  assert.equal(await page.locator('.offered-address').textContent(),'http://example.org:8010/guide')
++  await key('Enter')
++  assert.deepEqual(await active(),['TEXTAREA','note'])
++  await key('Escape')
++  await assertNoReview()
++  assert.equal(await field('Notes').inputValue(),draft)
++  assert.equal(submits.length,original)
++
++  await btn('Console').click()
++  const expression = 'items.map(page => page.title)'
++  await input.fill(expression)
++  await send(candidate)
++  assert.deepEqual(await active(),['INPUT',''])
++  assert.equal(await input.inputValue(),expression)
++  assert.equal(await page.locator('.incoming').count(),1)
++  await btn('Library').click()
++  await both('offer')
++  await review.click()
++  await expect('Review browser page')
++  assert.equal(await page.locator('.offered-address').textContent(),publicURL)
++  await key('Tab')
++  const draftReview = 'Compare the renderer process and the browser process with the two windows on this desktop.'
++  const note = dialog.getByRole('textbox',{name:'Notes'})
++  await note.fill(draftReview)
++  await send(malicious) // replacement cannot retarget an open review
++  assert.deepEqual(await active(),['TEXTAREA','note'])
++  assert.equal(await field('Title').inputValue(),candidate.title)
++  assert.equal(await page.locator('.offered-address').textContent(),publicURL)
++  await both('review')
++  await report(pairedSample.filter(p=>p.name!=='js_store'))
++  await expect('The store is offline. Keep this window open to save later.')
++  assert.equal(await btn('Save page').isDisabled(),true)
++  await report(pairedSample)
++  assert.equal(await note.inputValue(),draftReview)
++  assert.equal(submits.length,original)
++  await key('Tab')
++  await key('Tab')
++  assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Save page')
++  hold = true
++  await key('Enter')
++  await btn('Saving…').waitFor()
++  assert.equal(submits.length,original+1)
++  assert.equal(submits.at(-1).url,publicURL)
++  assert.equal(submits.at(-1).title,candidate.title)
++  assert.equal(submits.at(-1).note,draftReview)
++  await deliver(lastState) // an older acknowledgment cannot close this form
++  await expect('Revision 8')
++  assert.equal(await btn('Saving…').isDisabled(),true)
++  assert.equal(await btn('Cancel').isDisabled(),true)
++  hold = false
++  await update(held)
++  await expect('Revision 9')
++  await expect('Saved to collection')
++  await expect(candidate.title)
++  assert.equal(await field('Notes').inputValue(),draftReview)
++  await shot('paired-saved')
++  await review.click()
++  assert.equal(await field('Title').inputValue(),literal)
++  await btn('Save page').click()
++  await expect('Revision 10')
++  assert.equal(await page.locator('.detail h2').textContent(),literal)
++  assert.equal(await page.locator('img').count(),0)
++  await send(candidate)
++  await review.click()
++  await btn('Save page').click()
++  await expect('This page is already in your library.')
++  await key('Escape')
++  await assertNoReview()
++  await page.locator('.reading').filter({hasText:'Embedding V8'}).click()
++  assert.equal(await field('Notes').inputValue(),draft)
++  await btn('Console').click()
++  assert.equal(await input.inputValue(),expression)
++  assert.equal(submits.length,original+2)
++  assert.deepEqual(errors,[])
++  console.log('PASS offer policy, Report limits, independent drafts, explicit save, cancellation, acknowledgment and replacement at 800×992 and 1024×768')
+ } finally { await browser.close() }
+diff --git a/repos/gems/experiments/workspace/workspace.css b/repos/gems/experiments/workspace/workspace.css
+index 20eca215288c639fe89447a97518ce4b4fe2ce6f..a002261b8252425fba244ec5f608f2234ff8ed7e 100644
+--- a/repos/gems/experiments/workspace/workspace.css
++++ b/repos/gems/experiments/workspace/workspace.css
+@@ -24,19 +24,27 @@ aside { padding:36px 15px 21px; display:flex; flex-direction:column; background:
+ .brand { display:flex; gap:11px; align-items:center; padding-left:12px; font-size:29px;
+   line-height:36px; font-weight:900; letter-spacing:-1.1px; color:#103d34 }
+ nav { display:grid; gap:6px; margin-top:47px }
+-nav button { justify-content:flex-start; padding:13px 15px; gap:13px; color:#455c56; font-size:16px; line-height:20px }
++nav button { position:relative; justify-content:flex-start; padding:13px 15px; gap:13px; color:#455c56; font-size:16px; line-height:20px }
+ nav button svg.lucide { width:20px; height:20px }
+ nav button:hover,.health:hover { background:#e8eee9 }
+ nav button[aria-current] { color:#0b5547; background:#dbeae1 }
+ .health { margin-top:auto; align-self:flex-start; color:#466057; font-size:13px; padding:7px 10px; gap:9px }
+ i { display:inline-block; height:7px; width:7px; flex:none; border-radius:50%; background:#ca8439 }
+ .running { background:#24815f }
++.incoming { position:absolute; top:9px; left:31px; box-shadow:0 0 0 2px #f1f5f0 }
+ .exited,.unresponsive { background:#bb4b36 }
+ main,.view,.collection,.detail,.split,.session,.items,.transcript { min-height:0; min-width:0 }
+ main,.view,.collection,.detail,.session { display:flex; flex-direction:column }
+ main { padding:0 35px }
+ .view,.split,.session,.items,.transcript { flex:1 }
+ .page-head { display:flex; align-items:center; justify-content:space-between; min-height:108px }
++.library-actions { display:flex; align-items:center; gap:14px; min-width:0; margin-left:18px }
++.library-actions .primary { flex:none }
++.review { min-height:41px; padding:0 12px; min-width:0; font-size:15px; background:#f7ebda; color:#734518 }
++.review:hover:not(:disabled) { background:#f3dfc3 }
++.review:disabled { opacity:.65 }
++.review kbd { border-color:#dfc6a9; font-size:12px }
++#offer-site { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:195px; font-weight:400 }
+ h1 { font-size:32px; font-weight:900; letter-spacing:-1.1px; line-height:1.25 }
+ h2 { font-size:23px; font-weight:900; line-height:1.23; letter-spacing:-.45px }
+ .primary,.danger,.quiet { padding:0 16px; min-height:41px; font-size:15px }
+@@ -110,12 +118,17 @@ dialog { position:fixed; inset:0; max-width:calc(100% - 56px); width:468px; padd
+   background:var(--paper); color:var(--ink) }
+ dialog::backdrop { background:#102d2670 }
+ dialog label { display:block; font-weight:700; font-size:14px; margin-top:19px }
+-dialog .icon { margin-right:-6px }
+ dialog input, dialog textarea { display:block; margin-top:7px; font-weight:400 }
+ dialog textarea { height:102px }
+ dialog input { padding:9px 12px }
+ dialog small { display:block; font-size:12px; margin-top:6px }
+ dialog p { margin-top:18px; overflow-wrap:anywhere; max-height:30vh; overflow:auto }
++.offered-address { display:flex; gap:12px; margin-top:22px; padding:15px 16px;
++  color:var(--fern); background:#eaf3ed; border-radius:9px; overflow-wrap:anywhere }
++.offered-address svg { margin-top:3px }
++.offered-address strong { display:block; font-size:17px; font-weight:900; line-height:1.35 }
++.offered-address .mono { display:block; margin-top:5px; color:#466057;
++  font-size:13px; overflow:auto; max-height:4.35em }
+ .end { justify-content:flex-end; margin-top:24px }
+ .mono,pre,code,.command input { font-family:var(--mono) }
+ .session { border-radius:12px; overflow:hidden; background:#132e2c; color:#ddede6 }
+@@ -163,6 +176,24 @@ td:last-child,th:last-child { text-align:right }
+   .collection { padding-right:14px }
+   .detail { padding-left:20px }
+ }
++/* In the side-by-side deployment, trade some of the taller window's
++   height for a labeled navigation bar and both full-width reading panes. */
++@media (max-width:900px) and (orientation:portrait) {
++  #folio { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) }
++  aside { flex-direction:row; align-items:center; justify-content:space-between; gap:12px;
++    padding:21px 26px; border:0; border-bottom:1px solid var(--soft) }
++  .brand { gap:10px; font-size:27px }
++  nav { display:flex; gap:5px; margin-top:0 }
++  nav button { gap:10px; padding:12px 15px; font-size:16px }
++  .health { margin-top:0; gap:9px; font-size:13px; padding:7px 5px }
++  main { padding:0 30px }
++  .page-head { min-height:98px }
++  .collection { padding-right:22px }
++  .detail { padding-left:26px }
++  .detail h2 { -webkit-line-clamp:3; max-height:3.69em }
++  .detail .landscape { height:192px }
++  td { padding-block:16px }
++}
+ @media (max-height: 710px) {
+   .page-head { min-height:79px }
+   .detail .landscape { height:16vh }

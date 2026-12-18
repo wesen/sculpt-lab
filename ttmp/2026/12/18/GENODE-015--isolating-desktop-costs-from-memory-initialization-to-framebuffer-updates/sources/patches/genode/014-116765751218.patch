@@ -1,0 +1,145 @@
+diff --git a/repos/gems/sculpt/deploy/native_duo b/repos/gems/sculpt/deploy/native_duo
+new file mode 100644
+index 0000000000000000000000000000000000000000..e01da706026694c99a429ad30e58a15cd80f8597
+--- /dev/null
++++ b/repos/gems/sculpt/deploy/native_duo
+@@ -0,0 +1,35 @@
++deploy | info: independent HTML counters
++
+++ option board   | required: yes
+++ option sculpt  | required: yes
+++ option managed | required: yes
++
+++ option recall_fs
+++ option duo_wm
+++ option black_hole
+++ option system_clock
++
+++ child html_backdrop | pkg: sticks_blue_backdrop | priority: bg
++  + connect | + gui | + child gui | label: backdrop
++  + config
++    + libc
++    + vfs
++      + rom genode_logo.png
++      + rom grid.png
++    + fill | color: #0e1624
++    + image | png: grid.png        | alpha: 100 | tiled: yes
++    + image | png: genode_logo.png | alpha:  50 | anchor: bottom_right
++                                     xpos:  -20 | ypos:  -20
++
+++ child html_alpha | pkg: lab/pkg/native_alpha/local
++  + connect
++    + rm  | + parent
++    + rtc | + child system_clock
++    + gui | + child wm
++
+++ child html_beta | pkg: lab/pkg/native_beta/local
++  + connect
++    + rm  | + parent
++    + rtc | + child system_clock
++    + gui | + child wm
++-
+diff --git a/repos/gems/sculpt/native-pc.sculpt b/repos/gems/sculpt/native-pc.sculpt
+new file mode 100644
+index 0000000000000000000000000000000000000000..132d0a0e40c781b3c72f463fb56a0b2efbcfbaaa
+--- /dev/null
++++ b/repos/gems/sculpt/native-pc.sculpt
+@@ -0,0 +1,9 @@
++platform: pc
++system: pc
++gpu: intel
++import: pkg/sculpt_drivers-pc
++deploy: native_duo
++depot_on_disk: yes
++depot: genodelabs cproc
++presets: empty native_duo
++build: app/pc_discover app/sculpt_manager
+diff --git a/tool/build-sculpt-source b/tool/build-sculpt-source
+index 0450a89f0355f7ec0bdc9bb51d93cd2f52a38176..2bd3f41c37211a406caf632304422462d8946136 100755
+--- a/tool/build-sculpt-source
++++ b/tool/build-sculpt-source
+@@ -6,16 +6,21 @@ manifest=${1:-build}
+ profile=${2:-falkon}
+ case "$profile" in
+     falkon) prefix=source ;;
+-    html|duo)
++    html|duo|native)
+         prefix=source-$profile
+-        ./repos/gems/experiments/html_window/build "$profile"
+-        packages=(html_window)
+-        if [[ $profile == duo ]]; then packages=(html_alpha html_beta); fi
++        if [[ $profile == native ]]; then
++            ./repos/gems/experiments/native_html/build
++            packages=(native_alpha native_beta)
++        else
++            ./repos/gems/experiments/html_window/build "$profile"
++            packages=(html_window)
++            if [[ $profile == duo ]]; then packages=(html_alpha html_beta); fi
++        fi
+         for pkg in "${packages[@]}"; do
+             ./tool/depot/dependencies lab/pkg/x86_64/"$pkg"/local >/dev/null
+         done
+         ;;
+-    *) echo "Expected falkon, html or duo" >&2; exit 1 ;;
++    *) echo "Expected falkon, html, duo or native" >&2; exit 1 ;;
+ esac
+ for user in cproc genodelabs; do
+     test ! -L "depot/$user/bin"
+diff --git a/tool/check-sculpt-image b/tool/check-sculpt-image
+index dd023561fc7494abfb6a7978431f42ef3c924d56..f93bd1e9501c39f7eb5c1963db179734ea215f44 100755
+--- a/tool/check-sculpt-image
++++ b/tool/check-sculpt-image
+@@ -12,8 +12,43 @@ dd if="$image" of="$tmp/volume" bs=1M iflag=skip_bytes,count_bytes \
+     skip=$((512*start)) count=$((512*length)) status=none
+ debugfs -R "rdump /depot $tmp" "$tmp/volume"
+ core=depot/cproc/bin/x86_64/qt6_webengine/2026-10-27-a/libQt6WebEngineCore.lib.so
+-test -s "$tmp/$core"
+-if [[ -d "$tmp/depot/lab" ]]; then
++if [[ ${2:-} == native || -d "$tmp/depot/lab/raw/native_alpha" ]]; then
++    app=depot/lab/bin/x86_64/native_html/local/native_html
++    for name in native_alpha native_beta native_html duo_layouter; do
++        for file in depot/lab/raw/"$name"/local/*; do cmp "$file" "$tmp/$file"; done
++    done
++    # Check all files, including late-loaded plugins outside the app's ELF graph.
++    python3 - "$tmp" "$app" <<'END_AUDIT'
++from pathlib import Path
++import re, subprocess, sys
++
++root = Path(sys.argv[1])
++app = root / sys.argv[2]
++qt = re.compile(r'(^|/)(lib)?(qt|qgenode|qweb)|qtwebengine|falkon', re.I)
++checked = 0
++for f in sorted((root / "depot").rglob("*")):
++    if qt.search(str(f.relative_to(root))):
++        raise SystemExit(f"Qt archive or plugin in native deployment: {f}")
++    if not f.is_file():
++        continue
++    with f.open("rb") as stream:
++        if stream.read(4) != b"\x7fELF":
++            continue
++    checked += 1
++    dynamic = subprocess.check_output(["readelf","-d",f], text=True)
++    deps = re.findall(r"\(NEEDED\).*?\[(.*?)\]", dynamic)
++    if any(qt.search(name) for name in deps):
++        raise SystemExit(f"Qt dependency in {f}: {deps}")
++    if f == app:
++        print("native_html NEEDED", *deps)
++        if set(deps) != {"ld.lib.so","libc.lib.so","libm.lib.so","stdcxx.lib.so"}:
++            raise SystemExit("Unexpected native_html dependencies")
++with app.open("rb") as stream:
++    if stream.read(4) != b"\x7fELF":
++        raise SystemExit("native_html is not an ELF file")
++print(f"Checked {checked} ELF files and all depot paths for Qt")
++END_AUDIT
++elif [[ -d "$tmp/depot/lab" ]]; then
+     app=depot/lab/bin/x86_64/html_window/local/html_window
+     packages=(html_window)
+     if [[ ${2:-} == duo || -d "$tmp/depot/lab/raw/html_alpha" ]]; then
+@@ -29,6 +64,7 @@ if [[ -d "$tmp/depot/lab" ]]; then
+ else
+     app=depot/cproc/bin/x86_64/falkon_qt6/2026-10-27/falkon
+ fi
++if [[ $app != */native_html ]]; then test -s "$tmp/$core"; fi
+ test -s "$tmp/$app"
+ # Enumerate files on the actual ext2 volume. Require matching build output for each.
+ (cd "$tmp"; find depot/*/bin/x86_64 -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) >"$image.sha256"

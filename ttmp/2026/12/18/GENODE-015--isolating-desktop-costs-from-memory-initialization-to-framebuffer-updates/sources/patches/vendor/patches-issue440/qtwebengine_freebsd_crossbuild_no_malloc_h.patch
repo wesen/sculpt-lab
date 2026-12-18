@@ -1,0 +1,67 @@
+qtwebengine_freebsd_crossbuild_no_malloc_h.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ .../chromium/base/process/process_metrics_posix.cc |    2 +-
+ .../chromium/config/Chromium/linux/arm64/config.h  |    2 +-
+ .../chromium/config/Chromium/linux/x64/config.h    |    2 +-
+ .../third_party/skia/src/base/SkContainers.cpp     |    4 ++++
+ 4 files changed, 7 insertions(+), 3 deletions(-)
+
+diff --git a/src/3rdparty/chromium/base/process/process_metrics_posix.cc b/src/3rdparty/chromium/base/process/process_metrics_posix.cc
+index bdef95e4cc..d59c2bad50 100644
+--- a/src/3rdparty/chromium/base/process/process_metrics_posix.cc
++++ b/src/3rdparty/chromium/base/process/process_metrics_posix.cc
+@@ -21,7 +21,7 @@
+ 
+ #if BUILDFLAG(IS_APPLE)
+ #include <malloc/malloc.h>
+-#elif BUILDFLAG(IS_OPENBSD)
++#elif BUILDFLAG(IS_OPENBSD) || 1
+ #include <stdlib.h>
+ #else
+ #include <malloc.h>
+diff --git a/src/3rdparty/chromium/third_party/ffmpeg/chromium/config/Chromium/linux/arm64/config.h b/src/3rdparty/chromium/third_party/ffmpeg/chromium/config/Chromium/linux/arm64/config.h
+index a78b68845e..4636fac450 100644
+--- a/src/3rdparty/chromium/third_party/ffmpeg/chromium/config/Chromium/linux/arm64/config.h
++++ b/src/3rdparty/chromium/third_party/ffmpeg/chromium/config/Chromium/linux/arm64/config.h
+@@ -239,7 +239,7 @@
+ #define HAVE_LINUX_PERF_EVENT_H 1
+ #define HAVE_MACHINE_IOCTL_BT848_H 0
+ #define HAVE_MACHINE_IOCTL_METEOR_H 0
+-#define HAVE_MALLOC_H 1
++/*#define HAVE_MALLOC_H 1*/
+ #define HAVE_OPENCV2_CORE_CORE_C_H 0
+ #define HAVE_OPENGL_GL3_H 0
+ #define HAVE_POLL_H 1
+diff --git a/src/3rdparty/chromium/third_party/ffmpeg/chromium/config/Chromium/linux/x64/config.h b/src/3rdparty/chromium/third_party/ffmpeg/chromium/config/Chromium/linux/x64/config.h
+index 2bea00c451..180bab208e 100644
+--- a/src/3rdparty/chromium/third_party/ffmpeg/chromium/config/Chromium/linux/x64/config.h
++++ b/src/3rdparty/chromium/third_party/ffmpeg/chromium/config/Chromium/linux/x64/config.h
+@@ -238,7 +238,7 @@
+ #define HAVE_LINUX_PERF_EVENT_H 1
+ #define HAVE_MACHINE_IOCTL_BT848_H 0
+ #define HAVE_MACHINE_IOCTL_METEOR_H 0
+-#define HAVE_MALLOC_H 1
++/*#define HAVE_MALLOC_H 1*/
+ #define HAVE_OPENCV2_CORE_CORE_C_H 0
+ #define HAVE_OPENGL_GL3_H 0
+ #define HAVE_POLL_H 1
+diff --git a/src/3rdparty/chromium/third_party/skia/src/base/SkContainers.cpp b/src/3rdparty/chromium/third_party/skia/src/base/SkContainers.cpp
+index e499a96a50..2699cb18b1 100644
+--- a/src/3rdparty/chromium/third_party/skia/src/base/SkContainers.cpp
++++ b/src/3rdparty/chromium/third_party/skia/src/base/SkContainers.cpp
+@@ -15,7 +15,11 @@
+ #if defined(SK_BUILD_FOR_MAC) || defined(SK_BUILD_FOR_IOS)
+ #include <malloc/malloc.h>
+ #elif defined(SK_BUILD_FOR_ANDROID) || defined(SK_BUILD_FOR_UNIX) && !defined(__OpenBSD__)
++#if 0
+ #include <malloc.h>
++#else
++#include <malloc_np.h>
++#endif
+ #elif defined(SK_BUILD_FOR_WIN)
+ #include <malloc.h>
+ #endif

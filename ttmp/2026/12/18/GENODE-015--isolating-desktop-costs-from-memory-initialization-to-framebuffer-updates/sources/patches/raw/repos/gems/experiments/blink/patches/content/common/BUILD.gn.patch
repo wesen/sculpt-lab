@@ -1,0 +1,4 @@
+--- a/content/common/BUILD.gn
++++ b/content/common/BUILD.gn
+@@ -50,0 +51 @@
++      ":buildflags",

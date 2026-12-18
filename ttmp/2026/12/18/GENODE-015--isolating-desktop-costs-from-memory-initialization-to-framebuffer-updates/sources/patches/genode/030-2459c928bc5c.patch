@@ -1,0 +1,26 @@
+diff --git a/repos/gems/experiments/blink/patches/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h.patch b/repos/gems/experiments/blink/patches/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..8c312b8a1026f4ce64faa5ef47286361e3bfbc32
+--- /dev/null
++++ b/repos/gems/experiments/blink/patches/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h.patch
+@@ -0,0 +1,20 @@
++--- a/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
+++++ b/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
++@@ -9,0 +10 @@
+++#include <bit>
++@@ -19,0 +21,3 @@
+++#if defined(OS_GENODE)
+++#include "partition_alloc/partition_address_space.h"
+++#endif
++@@ -203,0 +208,11 @@
+++#if BUILDFLAG(HAS_64_BIT_POINTERS) && BUILDFLAG(GLUE_CORE_POOLS)
+++  // PartitionAddressSpace::Init reserves the adjacent core pools at an
+++  // alignment equal to their combined size. Genode cannot release prefix
+++  // and suffix fragments of an oversized allocation. Request the exact
+++  // alignment from libc for this reservation, retaining the PA checks.
+++  if (!hint && fd == -1 && page_tag == PageTag::kPartitionAlloc &&
+++      accessibility.permissions == PageAccessibilityConfiguration::kInaccessible &&
+++      length == PartitionAddressSpace::CorePoolsSize()) {
+++    map_flags |= MAP_ALIGNED(std::countr_zero(length));
+++  }
+++#endif

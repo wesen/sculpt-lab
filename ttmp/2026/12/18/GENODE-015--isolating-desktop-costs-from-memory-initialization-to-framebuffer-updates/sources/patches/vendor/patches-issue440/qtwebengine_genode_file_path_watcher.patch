@@ -1,0 +1,29 @@
+qtwebengine_genode_file_path_watcher.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+Fix the following error:
+
+Error: LD: jump slot relocation failed for symbol: 'kqueue'
+---
+ src/3rdparty/chromium/base/BUILD.gn |    7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/src/3rdparty/chromium/base/BUILD.gn b/src/3rdparty/chromium/base/BUILD.gn
+index 2a169a5b74..741b88bf92 100644
+--- a/src/3rdparty/chromium/base/BUILD.gn
++++ b/src/3rdparty/chromium/base/BUILD.gn
+@@ -2277,9 +2277,10 @@ jumbo_component("base") {
+       "stack_canary_linux.h",
+     ]
+     sources += [
+-      "files/file_path_watcher_kqueue.cc",
+-      "files/file_path_watcher_kqueue.h",
+-      "files/file_path_watcher_bsd.cc",
++#      "files/file_path_watcher_kqueue.cc",
++#      "files/file_path_watcher_kqueue.h",
++#      "files/file_path_watcher_bsd.cc",
++      "files/file_path_watcher_stub.cc",
+       "threading/platform_thread_bsd.cc",
+     ]
+   }

@@ -1,0 +1,22 @@
+qtwebengine_freebsd_bundled_opus.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/chromium/third_party/opus/BUILD.gn |    2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/3rdparty/chromium/third_party/opus/BUILD.gn b/src/3rdparty/chromium/third_party/opus/BUILD.gn
+index 2219d164f8..d331597236 100644
+--- a/src/3rdparty/chromium/third_party/opus/BUILD.gn
++++ b/src/3rdparty/chromium/third_party/opus/BUILD.gn
+@@ -41,7 +41,7 @@ config("opus_private_config") {
+     # Prefer alloca() over variable length arrays which are often inefficient;
+     # the opus code will automatically handle this correctly per-platform.
+     "USE_ALLOCA",
+-    "HAVE_ALLOCA_H",
++    #"HAVE_ALLOCA_H",
+   ]
+ 
+   include_dirs = [

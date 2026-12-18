@@ -1,0 +1,199 @@
+diff --git a/repos/gems/experiments/html_window/counters.inc b/repos/gems/experiments/html_window/counters.inc
+index fe87fd669a583682043dcf4a0bda03c9c8036f98..1b28f1012dbb7d3c944c7cd0ef46579156a691d5 100644
+--- a/repos/gems/experiments/html_window/counters.inc
++++ b/repos/gems/experiments/html_window/counters.inc
+@@ -1,8 +1,9 @@
+ # Shared by both HTML hosts. Run from the Genode source root.
+ install_layout() {
+     local pkg raw base
+-    # The layouter, not QWidget, controls positions. Keep the default
+-    # desktop unchanged by giving the duo option a private rules file.
++    # These private rules leave Sculpt's default layout unchanged. On the
++    # 1920x1080 desktop allow 32 pixels at each edge and between windows.
++    # The two client widths are 1024 and 800. The panel and titles fit above.
+     pkg=depot/lab/pkg/duo_layouter/local
+     raw=depot/lab/raw/duo_layouter/local
+     base=depot/genodelabs/pkg/window_layouter/2026-10-26
+@@ -11,6 +12,8 @@ install_layout() {
+     sed 's|^genodelabs/raw/window_layouter/.*|lab/raw/duo_layouter/local|' \
+         "$base/archives" >"$pkg/archives"
+     sed '/^  + assign | label_prefix: |/i\
++  + assign | label_prefix: browser    | target: screen_1 | xpos: 32   | ypos: 54 | width: 1024 | height: 992 | maximized: no\
++  + assign | label_prefix: panel      | target: screen_1 | xpos: 1088 | ypos: 54 | width: 800  | height: 992 | maximized: no\
+   + assign | label_prefix: html_alpha | target: screen_1 | xpos: 24  | ypos: 140 | width: 464 | height: 480 | maximized: no\
+   + assign | label_prefix: html_beta  | target: screen_1 | xpos: 536 | ypos: 140 | width: 464 | height: 480 | maximized: no' \
+         depot/genodelabs/raw/window_layouter/2026-04-16/window_layouter.config >"$raw/window_layouter.config"
+diff --git a/repos/gems/experiments/workspace/stage-desktop b/repos/gems/experiments/workspace/stage-desktop
+new file mode 100755
+index 0000000000000000000000000000000000000000..c0dcce84aecf5777de30a244d6cb9dacf57cb36f
+--- /dev/null
++++ b/repos/gems/experiments/workspace/stage-desktop
+@@ -0,0 +1,26 @@
++#!/bin/bash
++# Compose existing, staged Folio and Web packages with a single offer route.
++set -euo pipefail
++cd "$(dirname "$0")/../../../.."
++source repos/gems/experiments/html_window/counters.inc
++install_layout
++
++desktop_package() {
++    local source=$1 target=$2 service=$3
++    local pkg=depot/lab/pkg/$target/local raw=depot/lab/raw/$target/local
++    local base=depot/lab/pkg/$source/local
++    mkdir -p "$pkg" "$raw"
++    cp "$base/archives" "$pkg/"
++    echo "lab/raw/$target/local" >>"$pkg/archives"
++    sed -e "s/$source[.]config/$target.config/g" \
++        -e "/^+ requires$/a\\  + $service offer" "$base/runtime" >"$pkg/runtime"
++    sed '1s/^config$/config | desktop: yes/' \
++        "depot/lab/raw/$source/local/$source.config" >"$raw/$target.config"
++    tool/hid check "$pkg/runtime"
++    tool/hid check "$raw/$target.config"
++    test "$(tool/hid get 'config | : desktop' "$raw/$target.config")" = yes
++    tool/depot/dependencies "lab/pkg/x86_64/$target/local" >/dev/null
++}
++
++desktop_package web_browser desk_browser report
++desktop_package folio desk_folio rom
+diff --git a/repos/gems/sculpt/deploy/desktop b/repos/gems/sculpt/deploy/desktop
+new file mode 100644
+index 0000000000000000000000000000000000000000..b738b6e094b16e33f8a9e968ef1f103bdffe90fb
+--- /dev/null
++++ b/repos/gems/sculpt/deploy/desktop
+@@ -0,0 +1,42 @@
++deploy | info: Folio and Web
++
+++ option board   | required: yes
+++ option sculpt  | required: yes
+++ option managed | required: yes
++
+++ option recall_fs
+++ option duo_wm
+++ option black_hole
+++ option system_clock
+++ option js_services
++
+++ child html_backdrop | pkg: sticks_blue_backdrop | priority: bg
++  + connect | + gui | + child gui | label: backdrop
++  + config
++    + libc
++    + vfs
++      + rom genode_logo.png
++      + rom grid.png
++    + fill | color: #142d32
++
+++ child browser | pkg: lab/pkg/desk_browser/local
++  + connect
++    + gui          | + child wm
++    + nic          | + child network
++    + rtc          | + child system_clock
++    + rm           | + parent
++    + report offer | + child js_bus
++
+++ child panel | pkg: lab/pkg/desk_folio/local
++  + connect
++    + gui             | + child wm
++    + rtc             | + child system_clock
++    + rm              | + parent
++    + report request  | + child js_bus
++    + report evaluate | + child js_bus
++    + rom offer       | + child js_bus
++    + rom state       | + child js_bus
++    + rom notice      | + child js_bus
++    + rom metrics     | + child js_bus
++    + rom result      | + child js_bus
++-
+diff --git a/repos/gems/sculpt/desktop-pc.sculpt b/repos/gems/sculpt/desktop-pc.sculpt
+new file mode 100644
+index 0000000000000000000000000000000000000000..c2a8777f901525daefbbdbbcf87492f9c0f91219
+--- /dev/null
++++ b/repos/gems/sculpt/desktop-pc.sculpt
+@@ -0,0 +1,9 @@
++platform: pc
++system: pc
++gpu: intel
++import: pkg/sculpt_drivers-pc
++deploy: desktop
++depot_on_disk: yes
++depot: genodelabs cproc
++presets: empty desktop
++build: app/pc_discover app/sculpt_manager lib/sandbox
+diff --git a/repos/gems/sculpt/option/js_services b/repos/gems/sculpt/option/js_services
+index decb1c7815f32e5c24e30728caa977ad83023f65..0f3119e0224b52d8004a8cad541eabad2aa01464 100644
+--- a/repos/gems/sculpt/option/js_services
++++ b/repos/gems/sculpt/option/js_services
+@@ -13,6 +13,7 @@ option
+     + policy | label: panel -> notice        | report: js_notices -> notice
+     + policy | label: panel -> metrics       | report: js_monitor -> metrics
+     + policy | label: panel -> result        | report: js_console -> result
++    + policy | label: panel -> offer         | report: browser -> offer
+ 
+ + child js_store | pkg: lab/pkg/js_store/local
+   + connect
+diff --git a/tool/check-sculpt-image b/tool/check-sculpt-image
+index 0a22ff07167cb1a45e507a19590d7a7a4efa9656..5e4bf98a7a1b19e14b5d600c0673a75ad844eeb6 100755
+--- a/tool/check-sculpt-image
++++ b/tool/check-sculpt-image
+@@ -13,11 +13,15 @@ dd if="$image" of="$tmp/volume" bs=1M iflag=skip_bytes,count_bytes \
+ debugfs -R "rdump /depot $tmp" "$tmp/volume"
+ core=depot/cproc/bin/x86_64/qt6_webengine/2026-10-27-a/libQt6WebEngineCore.lib.so
+ if [[ ${2:-} == native || -d "$tmp/depot/lab/raw/native_alpha" ||
+-      ${2:-} == web-browser || -d "$tmp/depot/lab/raw/web_browser" ||
++      ${2:-} == desktop || ${2:-} == web-browser || -d "$tmp/depot/lab/raw/web_browser" ||
+       ${2:-} == workspace || ${2:-} == blink || -d "$tmp/depot/lab/raw/blink_window" ]]; then
+     app=depot/lab/bin/x86_64/native_html/local/native_html
+     packages=(native_alpha native_beta native_html duo_layouter)
+-    if [[ ${2:-} == web-browser || -d "$tmp/depot/lab/raw/web_browser" ]]; then
++    if [[ ${2:-} == desktop || -d "$tmp/depot/lab/raw/desk_browser" ]]; then
++        app=depot/lab/bin/x86_64/web_browser/local/web_browser
++        packages=(web_browser desk_browser blink_window folio desk_folio duo_layouter
++                  js_service js_store js_console js_monitor js_notices)
++    elif [[ ${2:-} == web-browser || -d "$tmp/depot/lab/raw/web_browser" ]]; then
+         app=depot/lab/bin/x86_64/web_browser/local/web_browser
+         packages=(web_browser)
+     elif [[ ${2:-} == blink || -d "$tmp/depot/lab/raw/blink_window" ]]; then
+@@ -25,19 +29,22 @@ if [[ ${2:-} == native || -d "$tmp/depot/lab/raw/native_alpha" ||
+         packages=(blink_alpha blink_beta blink_window duo_layouter)
+         if [[ ${2:-} == workspace || -d "$tmp/depot/lab/raw/folio" ]]; then
+             packages=(blink_window folio js_service js_store js_console js_monitor js_notices)
+-            test -s "$tmp/depot/lab/bin/x86_64/js_service/local/js_service"
+         fi
+     fi
+     for name in "${packages[@]}"; do
+         for file in depot/lab/raw/"$name"/local/*; do cmp "$file" "$tmp/$file"; done
+     done
+     # Check all files, including late-loaded plugins outside the app's ELF graph.
+-    python3 - "$tmp" "$app" <<'END_AUDIT'
++    python3 - "$tmp" "$app" "${packages[@]}" <<'END_AUDIT'
+ from pathlib import Path
+ import re, subprocess, sys
+ 
+ root = Path(sys.argv[1])
+ app = root / sys.argv[2]
++required_apps = {app}
++for target in ("js_service", "blink_window"):
++    if target in sys.argv[3:]:
++        required_apps.add(root / f"depot/lab/bin/x86_64/{target}/local/{target}")
+ qt = re.compile(r'(^|[/_.-])(lib)?(qt|qgenode|qweb|qml|qquick|falkon)', re.I)
+ # Genode's VFS plug-in is named for its first consumer. The browser uses
+ # its dataspace-backed files without a Qt runtime. Accept only the exact
+@@ -68,15 +75,15 @@ for f in sorted((root / "depot").rglob("*")):
+         if deps:
+             raise SystemExit(f"Unexpected VFS dependencies: {deps}")
+         print(f.name, "Genode shared-memory VFS, no NEEDED entries")
+-    if f == app or f.name in {"js_service", "blink_window"}:
++    if f in required_apps:
++        required_apps.remove(f)
+         print(f.name, "NEEDED", *deps)
+         required = {"ld.lib.so","libc.lib.so","libm.lib.so","stdcxx.lib.so"}
+         allowed = required | ({"expat.lib.so","nss3.lib.so"} if f.name in {"blink_window", "web_browser"} else set())
+         if not required <= set(deps) <= allowed:
+             raise SystemExit(f"Unexpected {f.name} dependencies: {deps}")
+-with app.open("rb") as stream:
+-    if stream.read(4) != b"\x7fELF":
+-        raise SystemExit(f"{app.name} is not an ELF file")
++if required_apps:
++    raise SystemExit(f"Missing application or invalid ELF: {required_apps}")
+ print(f"Checked {checked} ELF files and all depot paths for Qt")
+ END_AUDIT
+ elif [[ -d "$tmp/depot/lab" ]]; then

@@ -1,0 +1,38 @@
+build { test/rpc15 }
+create_boot_directory
+import_from_depot [depot_user]/src/[base_src] [depot_user]/src/init
+if {[file exists rpc15_pager]} {
+    foreach file [glob [run_dir]/genode/core-*.a] {
+        set kernel [expr {[string match "*hw*" $file] ? "hw" : "sel4"}]
+        set private [file join /dev/shm/genode15-rpc/pager-$kernel [file tail $file]]
+        puts "RPC15 instrument $file from $private"
+        file copy $private $file.new
+        file rename -force $file.new $file
+    }
+}
+if {[file exists rpc15_clock]} {
+    set kernel [run_dir]/genode/sel4-pc
+    file copy rpc15_clock $kernel.new
+    file rename -force $kernel.new $kernel
+}
+install_config {
+config
++ parent-provides
+  + service LOG
+  + service CPU
+  + service ROM
+  + service PD
++ affinity-space | width: 2 | height: 1
++ default-route | + any-service | + parent
++ default | caps: 200 | ram: 10M
++ start rpc15_server
+  + affinity | xpos: 0 | width: 1
+  + provides | + service Rpc15
++ start rpc15_client
+  + affinity | xpos: 0 | width: 1
+  + route
+    + service Rpc15 | + child rpc15_server
+    + any-service | + parent
+-
+}
+build_boot_image [build_artifacts]

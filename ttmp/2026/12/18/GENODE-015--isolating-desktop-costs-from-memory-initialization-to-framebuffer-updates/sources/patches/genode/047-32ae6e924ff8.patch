@@ -1,0 +1,1946 @@
+diff --git a/repos/gems/experiments/mojo_renderer/abi.cc b/repos/gems/experiments/mojo_renderer/abi.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..d1d6952942d90c361c405a54cd8b775d59e88e91
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/abi.cc
+@@ -0,0 +1,18 @@
++// Read sizes from the cross-compiled ELF without running it on the host.
++#include "base/memory/platform_shared_memory_region.h"
++#include "mojo/public/cpp/platform/platform_channel_endpoint.h"
++
++using Region = base::subtle::PlatformSharedMemoryRegion;
++using ScopedRegionHandle = base::subtle::ScopedPlatformSharedMemoryHandle;
++using Endpoint = mojo::PlatformChannelEndpoint;
++using Handle = mojo::PlatformHandle;
++extern "C" {
++char abi_platform_handle_size[sizeof(Handle)];
++char abi_platform_handle_align[alignof(Handle)];
++char abi_endpoint_size[sizeof(Endpoint)];
++char abi_endpoint_align[alignof(Endpoint)];
++char abi_region_size[sizeof(Region)];
++char abi_region_align[alignof(Region)];
++char abi_region_handle_size[sizeof(ScopedRegionHandle)];
++char abi_region_handle_align[alignof(ScopedRegionHandle)];
++}
+diff --git a/repos/gems/experiments/mojo_renderer/bender b/repos/gems/experiments/mojo_renderer/bender
+new file mode 100755
+index 0000000000000000000000000000000000000000..f14f990306d28aa3ea92abf8f9ade749abfede92
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/bender
+@@ -0,0 +1,23 @@
++#!/bin/bash
++# Build exactly the Bender used in the prepared boot tree, then add a
++# relocation ceiling between its existing 256 MiB and 2 GiB settings.
++set -euo pipefail
++cd "$(dirname "$0")/../../../../build/boot/morbo/standalone"
++private="../../../mojo-renderer"
++sed -e '/reserve PT_LOAD/d' -e '/  \.cpu_ap AP_CODE/,/} : reserve/d' \
++    -e 's/\. = 0x100000;/. = 0x180000;/' bender.ld > "$private/bender.ld"
++build_bender() {
++    gcc -I. -I../include -Iinclude -Os -minline-all-stringops -m32 \
++        -march=pentium -mtune=core2 -pipe -ffreestanding -nostdlib \
++        -Wno-multichar -Wall -Werror -Wno-error=array-bounds \
++        -Wno-address-of-packed-member -ffunction-sections -fomit-frame-pointer \
++        -fno-stack-protector -mregparm=3 -DAP_CODE=0x1000 -c "$1" -o "$private/bender.o"
++    ld -m elf_i386 -gc-sections -N -T "$private/bender.ld" -L. -o "$2" \
++        "$private/bender.o" smp.o intel_hwp.o -lstand -ltinf -lmicrocode -lplugins
++}
++build_bender bender.c "$private/bender"
++cmp bender "$private/bender"
++sed '/if (strcmp(token, "phys_max=256M") == 0)/i\    if (strcmp(token, "phys_max=1G") == 0)\n      phys_max_relocate = 1ULL << 30;\n    else' \
++    bender.c > "$private/bender.c"
++grep -q 'phys_max=1G' "$private/bender.c"
++build_bender "$private/bender.c" "$private/x86_64/grub/boot/bender"
+diff --git a/repos/gems/experiments/mojo_renderer/board/pc/qemu_args b/repos/gems/experiments/mojo_renderer/board/pc/qemu_args
+new file mode 100644
+index 0000000000000000000000000000000000000000..eed5f2521ba4fb77f6fe6a14e78350cdc7f5d4cd
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/board/pc/qemu_args
+@@ -0,0 +1,4 @@
++-machine q35
++-cpu max
++-nic none
++-no-reboot
+diff --git a/repos/gems/experiments/mojo_renderer/channel_genode.cc b/repos/gems/experiments/mojo_renderer/channel_genode.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..61514ee19fa4ea2316260e3a6fb48cb13e9fb24a
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/channel_genode.cc
+@@ -0,0 +1,279 @@
++// The Genode entrypoint moves packet-stream data and delegates capabilities.
++// Chromium's I/O runner owns delivery and ipcz callbacks.
++#include "mojo/core/channel.h"
++
++#include <atomic>
++#include <deque>
++#include <sys/stat.h>
++
++#include "base/functional/bind.h"
++#include "base/task/single_thread_task_runner.h"
++#include "mojo/core/configuration.h"
++#include "mojo/core/platform_handle_in_transit.h"
++#include "mojo/public/cpp/platform/platform_channel_endpoint.h"
++#include "transport/ipcz.h"
++
++namespace mojo::core {
++
++class GenodeChannel final : public Channel {
++ public:
++  GenodeChannel(Delegate* delegate, base::ScopedGenodeHandle endpoint,
++                scoped_refptr<base::SingleThreadTaskRunner> runner)
++      : Channel(delegate, HandlePolicy::kAcceptHandles,
++                DispatchBufferPolicy::kUnmanaged),
++        endpoint_(std::move(endpoint)),
++        link_(endpoint_.get()->link),
++        runner_(std::move(runner)) {
++    CHECK(is_for_ipcz() && runner_ && !endpoint_.get()->dataspace.valid());
++  }
++
++  void Start() override {
++    Genode::Mutex::Guard guard(link_.driver_mutex);
++    CHECK(!link_.driver);
++    link_.driver = this;
++    link_.schedule();
++  }
++
++  void Write(MessagePtr message) override {
++    {
++      Genode::Mutex::Guard guard(mutex_);
++      const size_t size = message->data_num_bytes();
++      if (size > GetConfiguration().max_message_num_bytes - queued_bytes_) {
++        overflow_ = true;
++      } else {
++        queued_bytes_ += size;
++        queue_.push_back(std::move(message));
++      }
++    }
++    link_.schedule();
++  }
++
++  void ShutDownImpl() override {
++    Genode::Mutex::Guard guard(link_.driver_mutex);
++    stopped_ = true;
++    link_.driver = nullptr;
++    if (leak_)
++      std::ignore = endpoint_.release();
++  }
++
++  void LeakHandle() override { leak_ = true; }
++
++  void Disconnect(Error error) {
++    if (failed_.exchange(true))
++      return;
++    runner_->PostTask(FROM_HERE, base::BindOnce(
++        &GenodeChannel::FailOnIO, base::WrapRefCounted(this), error));
++  }
++
++  void Pump() {
++    if (stopped_ || failed_)
++      return;
++    auto& channel = link_.channel;
++    try {
++      channel.retire();
++      for (const auto& bundle : link_.outgoing)
++        ::Transport::require(!bundle.staged || bundle.serial >= channel.acked,
++                             "peer acknowledged uncollected capabilities");
++      while (channel.readable()) {
++        ::Transport::Message frame;
++        channel.receive(frame, [&](auto& message) { return Collect(message); });
++        Append(frame);
++      }
++      while (channel.writable() && Pending())
++        SendFragment();
++      channel.wakeup();
++    } catch (::Transport::Failed const&) {
++      Disconnect(Error::kReceivedMalformedData);
++    }
++  }
++
++ private:
++  struct Received {
++    std::vector<char> bytes;
++    std::vector<PlatformHandle> handles;
++    size_t expected = 0;
++  };
++
++  bool Collect(::Transport::Message& frame) {
++    const auto& h = frame.wire.header;
++    auto& slot = link_.incoming[h.serial % ::Transport::WINDOW];
++    if (link_.broker && slot.staged != h.count)
++      return false;
++    for (unsigned i = 0; i < h.count; ++i) {
++      auto cap = link_.broker ? slot.take(h.serial, i)
++                              : link_.session.take(h.serial, i);
++      if (!cap.valid() || !link_.session.describe(cap).size)
++        return false;
++      frame.caps[i] = cap;
++    }
++    return true;
++  }
++
++  // One ipcz message may span multiple bounded packet-stream slots. Its
++  // header already supplies the total length. Only the first slot carries
++  // capabilities. Grow from bytes actually received, never from a length
++  // taken on trust from a remote process.
++  void Append(const ::Transport::Message& frame) {
++    const auto& h = frame.wire.header;
++    const auto* bytes = frame.wire.data;
++    if (pending_.bytes.empty()) {
++      Message::IpczHeader header;
++      ::Transport::require(h.length >= sizeof(header), "short ipcz header");
++      Genode::memcpy(&header, bytes, sizeof(header));
++      ::Transport::require(header.num_handles == h.count &&
++                            header.size >= sizeof(header) &&
++                            header.num_bytes >= header.size &&
++                            header.num_bytes <= GetConfiguration().max_message_num_bytes,
++                            "invalid ipcz header");
++      pending_.expected = header.num_bytes;
++      for (unsigned i = 0; i < h.count; ++i)
++        pending_.handles.emplace_back(base::ScopedGenodeHandle(
++            new base::GenodeHandle{link_, frame.caps[i]}));
++    } else {
++      ::Transport::require(!h.count, "unexpected continuation handles");
++    }
++    ::Transport::require(h.length && h.length <= pending_.expected - pending_.bytes.size(),
++                         "invalid ipcz fragment extent");
++    pending_.bytes.insert(pending_.bytes.end(), bytes, bytes + h.length);
++    if (pending_.bytes.size() != pending_.expected)
++      return;
++    {
++      Genode::Mutex::Guard guard(mutex_);
++      ::Transport::require(pending_.expected <=
++                               GetConfiguration().max_message_num_bytes - posted_bytes_,
++                           "input queue limit");
++      posted_bytes_ += pending_.expected;
++    }
++    runner_->PostTask(FROM_HERE, base::BindOnce(
++        &GenodeChannel::Dispatch, base::WrapRefCounted(this), std::move(pending_)));
++    pending_ = {};
++  }
++
++  void FailOnIO(Error error) {
++    if (!stopped_)
++      OnError(error);
++  }
++
++  void Dispatch(Received frame) {
++    {
++      Genode::Mutex::Guard guard(mutex_);
++      posted_bytes_ -= frame.expected;
++    }
++    if (stopped_ || failed_)
++      return;
++    received_ = std::move(frame.handles);
++    size_t used = 0;
++    auto result = TryDispatchMessage(base::make_span(frame.bytes), &used);
++    if (result != DispatchResult::kOK || used != frame.expected || !received_.empty())
++      Disconnect(Error::kReceivedMalformedData);
++  }
++
++  bool GetReadPlatformHandlesForIpcz(
++      size_t count, std::vector<PlatformHandle>& handles) override {
++    if (received_.size() != count)
++      return false;
++    handles.swap(received_);
++    return true;
++  }
++
++  bool GetReadPlatformHandles(const void*, size_t, size_t, const void*, size_t,
++                              std::vector<PlatformHandle>*, bool*) override {
++    return false;
++  }
++
++  bool Pending() {
++    if (sending_)
++      return true;
++    Genode::Mutex::Guard guard(mutex_);
++    ::Transport::require(!overflow_, "output queue limit");
++    if (queue_.empty())
++      return false;
++    sending_ = std::move(queue_.front());
++    queue_.pop_front();
++    queued_bytes_ -= sending_->data_num_bytes();
++    offset_ = 0;
++    return true;
++  }
++
++  void SendFragment() {
++    auto& channel = link_.channel;
++    const size_t total = sending_->data_num_bytes();
++    const size_t count = std::min(total - offset_, ::Transport::MAX_BYTES);
++    ::Transport::Message frame;
++    frame.wire.header = {channel.sent, static_cast<uint32_t>(count), 0};
++    Genode::memcpy(frame.wire.data,
++                   static_cast<const char*>(sending_->data()) + offset_, count);
++    if (!offset_) {
++      auto handles = sending_->TakeHandles();
++      ::Transport::require(handles.size() <= ::Transport::MAX_HANDLES,
++                           "too many ipcz attachments");
++      frame.wire.header.count = handles.size();
++      for (size_t i = 0; i < handles.size(); ++i) {
++        auto attachment = handles[i].TakeHandle();
++        if (attachment.is_valid_fd()) {
++          struct stat file = {};
++          const int rc = fstat(attachment.GetFD().get(), &file);
++          Genode::error("Content rejected POSIX attachment, frame bytes=", total,
++                        " index=", i, " stat=", rc, " size=", file.st_size);
++        }
++        auto handle = attachment.TakeGenode();
++        ::Transport::require(handle.is_valid() && &handle.get()->link == &link_ &&
++                             handle.get()->dataspace.valid(), "unsupported Mojo attachment");
++        frame.caps[i] = handle.get()->dataspace;
++      }
++      if (!channel.sent || total > ::Transport::MAX_BYTES)
++        Genode::log("Content ipcz send bytes=", total, " caps=", handles.size());
++    }
++    ::Transport::require(channel.send(frame, [&](uint64_t seq, unsigned i, auto cap) {
++      if (!link_.broker)
++        return link_.session.offer(seq, i, cap);
++      return link_.outgoing[seq % ::Transport::WINDOW].stage(seq, i, cap);
++    }), "packet backpressure changed while sending");
++    offset_ += count;
++    if (offset_ == total)
++      sending_.reset();
++  }
++
++  base::ScopedGenodeHandle endpoint_;
++  ::Transport::Link& link_;
++  scoped_refptr<base::SingleThreadTaskRunner> runner_;
++  Genode::Mutex mutex_;
++  std::deque<MessagePtr> queue_;
++  size_t queued_bytes_ = 0, posted_bytes_ = 0;
++  bool overflow_ = false;
++  std::atomic<bool> stopped_{false}, failed_{false}, leak_{false};
++  MessagePtr sending_;
++  size_t offset_ = 0;
++  Received pending_;
++  std::vector<PlatformHandle> received_;
++};
++
++scoped_refptr<Channel> CreateGenodeChannel(
++    Channel::Delegate* delegate, PlatformChannelEndpoint endpoint,
++    scoped_refptr<base::SingleThreadTaskRunner> io_task_runner) {
++  auto handle = endpoint.TakePlatformHandle().TakeGenode();
++  CHECK(handle.is_valid());
++  return base::MakeRefCounted<GenodeChannel>(
++      delegate, std::move(handle), std::move(io_task_runner));
++}
++
++}  // namespace mojo::core
++
++namespace Transport {
++
++static scoped_refptr<mojo::core::GenodeChannel> current(Link& link) {
++  Genode::Mutex::Guard guard(link.driver_mutex);
++  return link.driver;
++}
++
++void Link::pump() {
++  if (auto channel = current(*this))
++    channel->Pump();
++}
++
++void Link::disconnect() {
++  if (auto channel = current(*this))
++    channel->Disconnect(mojo::core::Channel::Error::kDisconnected);
++}
++
++}  // namespace Transport
+diff --git a/repos/gems/experiments/mojo_renderer/check b/repos/gems/experiments/mojo_renderer/check
+new file mode 100755
+index 0000000000000000000000000000000000000000..1b73c442d14514f54ab50cc467afc72298127380
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/check
+@@ -0,0 +1,46 @@
++#!/bin/bash
++set -euo pipefail
++cd "$(dirname "$0")/../../../.."
++root=$(pwd -P)
++out="$root/build/mojo-renderer/x86_64"
++toolchain="$root/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-"
++export PATH="$root/build/utils/usr/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
++if [[ ${1:-} != boot ]]; then
++    python3 repos/gems/experiments/mojo_renderer/compile.py --objects
++fi
++if [[ ! -e "$out/Makefile" ]]; then
++    tool/create_builddir x86_64 BUILD_DIR="$out"
++fi
++if [[ ! -d "$out/grub" ]]; then
++    cp -a build/boot/disk "$out/grub"
++fi
++symbols="$out/abi/lib/symbols"
++mkdir -p "$symbols"
++for lib in libc libm; do
++    ln -sfn "$root/depot/cproc/api/libc/2026-10-27/lib/symbols/$lib" "$symbols/$lib"
++done
++ln -sfn "$root/depot/cproc/api/stdcxx/2026-09-28/lib/symbols/stdcxx" "$symbols/stdcxx"
++ln -sfn "$root/depot/cproc/api/expat/2026-10-13/lib/symbols/expat" "$symbols/expat"
++ln -sfn "$root/depot/cproc/api/nss3/2025-05-26/lib/symbols/nss3" "$symbols/nss3"
++cat > "$out/etc/build.conf" <<'EOF'
++GENODE_DIR := $(abspath ../../..)
++BASE_DIR := $(GENODE_DIR)/repos/base
++CONTRIB_DIR := $(GENODE_DIR)/contrib
++BOARD := pc
++KERNEL := sel4
++REPOSITORIES := $(GENODE_DIR)/repos/gems/experiments/mojo_renderer \
++                $(GENODE_DIR)/repos/base-sel4 $(BASE_DIR) $(GENODE_DIR)/repos/os \
++                $(GENODE_DIR)/build/mojo-renderer/x86_64/abi
++RUN_OPT := --include power_on/qemu --include log/qemu --include image/disk \
++           --include boot_dir/sel4 --image-grub2-dir $(CURDIR)/grub \
++           --image-bender $(CURDIR)/grub/boot/bender
++QEMU_OPT := -display none -accel tcg -m 6144
++EOF
++if [[ ${1:-} != boot ]]; then
++    make -C "$out" -j1 CROSS_DEV_PREFIX="$toolchain" test/mojo_renderer
++fi
++readelf -d "$out/test/mojo_renderer/mojo_renderer" | grep NEEDED
++if [[ ${1:-} != link ]]; then
++    repos/gems/experiments/mojo_renderer/bender
++    make -C "$out" -j1 CROSS_DEV_PREFIX="$toolchain" run/mojo_renderer
++fi
+diff --git a/repos/gems/experiments/mojo_renderer/compile.py b/repos/gems/experiments/mojo_renderer/compile.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..cf29e64c7a56d7fe2378950fcb2a93c89a32ef5e
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/compile.py
+@@ -0,0 +1,242 @@
++"""Build the Genode Content process experiment using existing GN inputs."""
++from pathlib import Path
++import re
++import shlex
++import subprocess
++import sys
++
++
++HERE = Path(__file__).resolve().parent
++ROOT = HERE.parents[3]
++WORK = ROOT / 'build/mojo-renderer'
++EARLY = ROOT / 'build/headless-lab/early'
++LEGACY = ROOT / ('depot/cproc/bin/x86_64/qt6_webengine/2026-10-27-a.build/'
++                 'qt6/webengine/spec/x86_64/src/core/RelWithDebInfo/x86_64')
++SOURCE = ROOT / 'depot/cproc/src/qt6_webengine/2026-10-27-a/src/lib/qt6_webengine/src/3rdparty/chromium'
++TRANSPORT = HERE.parent / 'mojo_transport'
++OVERLAY = WORK / 'overlay'
++TOOL = ROOT / 'build/utils/usr/local/genode/tool/25.05/bin'
++
++
++def write_changed(path, source):
++    if not path.is_file() or path.read_text() != source:
++        path.parent.mkdir(parents=True, exist_ok=True)
++        path.write_text(source)
++
++
++def overlay():
++    # Reuse the tested transport port, then apply Content-specific edits.
++    patched = {}
++    for folder in (TRANSPORT / 'patches', HERE / 'patches'):
++        for patch in sorted(folder.rglob('*.patch')):
++            name = patch.relative_to(folder).with_suffix('')
++            if name not in patched:
++                root = TRANSPORT if name.parts[0] in ('include', 'platform') else SOURCE
++                patched[name] = (root / name).read_text()
++            temporary = WORK / 'patch-input'
++            temporary.write_text(patched[name])
++            result = subprocess.run(
++                ['patch', '-s', '--batch', '--fuzz=0', '-o', '-', temporary, patch],
++                cwd=WORK, text=True, capture_output=True)
++            if result.returncode:
++                raise RuntimeError(f'{patch}: {result.stderr}')
++            patched[name] = result.stdout
++    for name, text in patched.items():
++        write_changed(OVERLAY / name, text)
++
++
++def includes():
++    return ['-I' + str(p) for p in (OVERLAY, OVERLAY / 'include',
++                                    HERE / 'include', TRANSPORT / 'include')]
++
++
++def flags(target):
++    rules = (LEGACY / 'toolchain.ninja').read_text()
++    command = re.search(r'^rule cxx\n  command = (.*)$', rules, re.M)[1]
++    ninja = (LEGACY / 'obj' / (target + '.ninja')).read_text()
++    for key in ('defines', 'include_dirs', 'cflags', 'cflags_cc'):
++        value = re.search('^' + key + ' = (.*)$', ninja, re.M)[1]
++        command = command.replace('${' + key + '}', value)
++    args = shlex.split(command)
++    if args[1:4] != ['-MMD', '-MF', '${out}.d'] or args[-4:] != ['-c', '${in}', '-o', '${out}']:
++        raise ValueError(f'Unexpected GN compiler recipe for {target}')
++    if '-D__GENODE__' not in args or '-DTOOLKIT_QT' not in args:
++        raise ValueError('The diagnostic must use the same ABI as its source objects')
++    return [args[0]] + [
++        '-I' + str((LEGACY / arg[2:]).resolve()) if arg.startswith('-I') else arg
++        for arg in args[4:-4]] + ['-g0', '-O1']
++
++
++def probe(extra, output):
++    source = HERE / 'abi.cc'
++    args = flags('mojo/core/impl_for_embedder')
++    subprocess.run([args[0], *extra, *args[1:], '-c', source, '-o', output], check=True)
++    symbols = subprocess.check_output([TOOL / 'genode-x86-nm', '-S', output], text=True)
++    sizes = {s[3]: int(s[1], 16) for line in symbols.splitlines()
++             if len(s := line.split()) == 4 and s[3].startswith('abi_')}
++    print(output.name, sizes, flush=True)
++    return sizes
++
++
++def headless_flags():
++    args = shlex.split((EARLY / 'headless.flags').read_text())
++    assert args[1:3] == ['-MMD', '-MF'] and args[-4] == '-c'
++    assert '-DTOOLKIT_QT' in args and '-D__GENODE__' in args
++    ignored = {'-DHEADLESS_USE_PREFS', '-DHEADLESS_USE_POLICY', '-DHEADLESS_ENABLE_COMMANDS'}
++    return [args[0], '-I' + str(EARLY / 'gen'), '-I' + str(EARLY / 'snapshot')] + [
++        '-I' + str((LEGACY / arg[2:]).resolve()) if arg.startswith('-I') else arg
++        for arg in args[4:-4] if arg not in ignored] + [
++        '-I' + str(SOURCE / 'third_party/fontconfig/src'),
++        '-I' + str(EARLY.parent / 'tree'), '-O1', '-g0']
++
++
++def private_source(path):
++    src = (LEGACY / path).resolve(strict=True)
++    if '_jumbo_' in src.name:
++        lines = []
++        for line in src.read_text().splitlines():
++            match = re.match(r'#include ".*?/chromium/(.+)"', line)
++            if match:
++                rel = Path(match[1])
++                if rel.name in ('platform_shared_memory_mapper_posix.cc',
++                                'platform_shared_memory_region_posix.cc'):
++                    continue
++                chosen = OVERLAY / rel
++                if not chosen.is_file():
++                    chosen = SOURCE / rel
++                line = f'#include "{chosen}"'
++            lines.append(line)
++        write_changed(OVERLAY / path, '\n'.join(lines) + '\n')
++        return OVERLAY / path
++    rel = src.relative_to(SOURCE.resolve())
++    return OVERLAY / rel if (OVERLAY / rel).is_file() else src
++
++
++def build():
++    # Only the OS-sensitive source sets and translation units are rebuilt.
++    targets = {
++        'mojo/public/cpp/platform/platform': {'platform_handle', 'platform_channel_endpoint'},
++        'mojo/public/cpp/system/system': {'platform_handle', 'invitation'},
++        'mojo/core/impl_for_embedder': {
++            'channel', 'core_ipcz', 'platform_handle_in_transit',
++            'platform_handle_utils', 'connection_params', 'broker_host',
++            'broker_posix', 'core', 'data_pipe_consumer_dispatcher',
++            'data_pipe_producer_dispatcher', 'shared_buffer_dispatcher'},
++        'ipc/ipc': {'ipc_message_utils'},
++        'base/base': {'base_jumbo_8', 'base_jumbo_9', 'base_jumbo_10',
++                      'base_jumbo_11', 'base_jumbo_46'},
++        'content/app/app': {'initialize_mojo_core'},
++        'content/child/child': {'child_jumbo_1'},
++        'content/renderer/renderer': {'renderer_jumbo_6'},
++        'content/browser/browser': {'child_process_launcher_helper'},
++    }
++    graph = []
++    objects = []
++
++    def rule(name, args):
++        command = shlex.join([args[0], *includes(), *args[1:]])
++        graph.extend([f'rule {name}',
++                      f'  command = {command} -MMD -MF $out.d -c $in -o $out',
++                      '  description = CXX $out', '  depfile = $out.d',
++                      '  deps = gcc'])
++
++    for i, (target, selected) in enumerate(targets.items()):
++        name = f'compile_{i}'
++        rule(name, flags(target))
++        compiled = set()
++        path = LEGACY / 'obj' / (target + '.ninja')
++        for line in path.read_text().splitlines():
++            if not line.startswith('build obj/') or ': cxx ' not in line:
++                continue
++            output, src = line[6:].split(': cxx ', 1)
++            src = src.split()[0]
++            if Path(src).stem not in selected and '/ipcz_driver/' not in src:
++                continue
++            compiled.add(Path(src).stem)
++            graph.append(f'build {output}: {name} {private_source(src)}')
++            objects.append(output)
++        if missing := selected - compiled:
++            raise ValueError(f'Expected {missing} in {target}')
++
++    native = flags('mojo/core/impl_for_embedder') + ['-fexceptions', '-fvisibility=default']
++    native += ['-I' + str(ROOT / 'repos' / p) for p in (
++        'base/include/spec/x86_64', 'base/include/spec/x86', 'base/include/spec/64bit',
++        'base/include', 'os/include', 'libports/include')]
++    rule('genode', native)
++    for src in (HERE / 'channel_genode.cc',
++                OVERLAY / 'platform/base/memory/platform_shared_memory_genode.cc'):
++        output = f'obj/genode/{src.stem}.o'
++        graph.append(f'build {output}: genode {src}')
++        objects.append(output)
++    rule('headless', headless_flags())
++    graph.append(f'build obj/genode/content_main.o: headless {HERE / "content_main.cc"}')
++    objects.append('obj/genode/content_main.o')
++    rule('entry', native + ['-frtti'])
++    graph.append(f'build obj/genode/main.o: entry {HERE / "main.cc"}')
++    objects.append('obj/genode/main.o')
++    graph.append('build renderer_objects: phony ' + ' '.join(objects))
++    write_changed(WORK / 'build.ninja', '\n'.join(graph) + '\n')
++    subprocess.run(['ninja', '-C', WORK, '-j1', '-k0', 'renderer_objects'], check=True)
++    return objects
++
++
++def response(objects):
++    # GNU ld may extract the old jumbo object to satisfy any single reference
++    # to a former OS primitive. Omit the entire replaced member in each
++    # affected thin archive. All unchanged files stay in their original tree.
++    unchanged = shlex.split((EARLY / 'browser.rsp').read_text())
++    omit = {LEGACY / name for name in objects}
++    omit.update(EARLY / 'obj/genode_browser' / name
++                for name in ('browser.cc.o', 'toolbar.cc.o'))
++    own = [WORK / name for name in objects if name != 'obj/genode/main.o']
++    paths = [Path(p) for p in unchanged]
++    archives = {LEGACY / f for f in (
++        'obj/base/libbase.a', 'obj/content/child/libchild.a', 'obj/ipc/libipc.a',
++        'obj/content/renderer/librenderer.a',
++        'obj/mojo/public/cpp/platform/libmojo_cpp_platform.a',
++        'obj/mojo/public/cpp/system/libmojo_public_system_cpp.a')}
++    external = []
++    replaced = set()
++    ar = TOOL / 'genode-x86-ar'
++    for p in paths:
++        if p in omit:
++            replaced.add(p)
++            continue
++        if p not in archives:
++            external.append(p)
++            continue
++        thin = WORK / p.relative_to(LEGACY)
++        members = [Path(x) for x in subprocess.check_output(
++            [ar, 't', p], text=True).splitlines()]
++        replaced.update(omit.intersection(members))
++        keep = [m for m in members if m not in omit]
++        assert keep and len(keep) < len(members)
++        if not thin.exists() or thin.stat().st_mtime_ns < max(
++                p.stat().st_mtime_ns, Path(__file__).stat().st_mtime_ns):
++            thin.parent.mkdir(parents=True, exist_ok=True)
++            tmp = thin.with_suffix('.new')
++            tmp.unlink(missing_ok=True)
++            subprocess.run([ar, 'crsT', tmp, *keep], check=True)
++            tmp.replace(thin)
++        external.append(thin)
++    assert omit - replaced == {p for p in omit if p.parent == LEGACY / 'obj/genode'}
++    assert not any(p.parent.name == 'genode_browser' for p in external)
++    assert len(external) < len(paths)
++    output = WORK / 'renderer.rsp'
++    write_changed(output, ''.join(shlex.quote(str(p)) + '\n' for p in own + external))
++    if any(p.stat().st_mtime_ns > output.stat().st_mtime_ns for p in own + external
++           if p.is_relative_to(WORK)):
++        output.touch()
++    print('Private link inputs', len(own), 'unchanged', len(external), flush=True)
++
++
++if __name__ == '__main__':
++    WORK.mkdir(parents=True, exist_ok=True)
++    overlay()
++    if '--objects' in sys.argv:
++        response(build())
++    else:
++        baseline = probe([], WORK / 'stock.o')
++        candidate = probe(includes(), WORK / 'native.o')
++        if candidate != baseline:
++            raise RuntimeError('Content and native handle layouts differ')
+diff --git a/repos/gems/experiments/mojo_renderer/content_main.cc b/repos/gems/experiments/mojo_renderer/content_main.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..a88f5bc202b0b4e695a9bc54dfbdfe6528738dc1
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/content_main.cc
+@@ -0,0 +1,196 @@
++// Both Genode components enter upstream ContentMain. Only the browser
++// creates a Headless browsing context and a WebContents.
++#include "native_launch.h"
++
++#include <cstdio>
++#include <memory>
++#include <unistd.h>
++
++#include "base/functional/bind.h"
++#include "base/memory/weak_ptr.h"
++#include "base/path_service.h"
++#include "components/viz/common/frame_sinks/begin_frame_args.h"
++#include "content/browser/devtools/devtools_video_consumer.h"
++#include "content/public/app/content_main.h"
++#include "content/public/browser/navigation_entry.h"
++#include "content/public/browser/navigation_handle.h"
++#include "content/public/browser/network_service_util.h"
++#include "content/public/browser/render_frame_host.h"
++#include "content/public/browser/render_process_host.h"
++#include "content/public/browser/render_widget_host.h"
++#include "content/public/browser/render_widget_host_view.h"
++#include "content/public/browser/web_contents.h"
++#include "content/public/browser/web_contents_observer.h"
++#include "headless/lib/browser/headless_browser_impl.h"
++#include "headless/lib/browser/headless_web_contents_impl.h"
++#include "headless/lib/headless_content_main_delegate.h"
++#include "media/base/video_frame.h"
++#include "mojo/core/embedder/embedder.h"
++#include "third_party/blink/public/common/input/web_mouse_event.h"
++
++namespace genode_renderer {
++namespace {
++
++// The CSS content box has a one-pixel border on each side. The first
++// quadrant of the viewport holds the element, the rest stays white.
++constexpr int kSide = 135 + 2;
++constexpr gfx::Size kViewport(2 * kSide, 2 * kSide);
++
++// Force a layout flush and a script-generated title. The expected title
++// does not appear in the source. No browser-side script injection.
++constexpr char kDocument[] =
++    "data:text/html;charset=utf-8,<!doctype html>"
++    "<body style='margin:0;background:white'>"
++    "<div style='width:135px;height:135px;border:1px solid;background:red'>"
++    "Genode</div>"
++    "<script>const d=document.querySelector('div');"
++    "d.onclick=()=>{d.style.background='blue'};"
++    "document.title=d.textContent%2B' split '%2Bd.getBoundingClientRect().width"
++    "</script>";
++
++class Probe final : public content::WebContentsObserver {
++ public:
++  void Start(headless::HeadlessBrowser* browser) {
++    CHECK(mojo::core::IsMojoIpczEnabled());
++    auto* context = browser->CreateBrowserContextBuilder()
++                        .SetIncognitoMode(true)
++                        .SetBlockNewWebContents(true)
++                        .SetUserDataDir(base::FilePath("/tmp/browser"))
++                        .Build();
++    CHECK(context);
++    browser->SetDefaultBrowserContext(context);
++    auto* tab = context->CreateWebContentsBuilder()
++                    .SetWindowSize(kViewport)
++                    .SetInitialURL(GURL(kDocument)).Build();
++    CHECK(tab);
++    Observe(headless::HeadlessWebContentsImpl::From(tab)->web_contents());
++    std::fprintf(stderr, "Content browser created local tab using ipcz\n");
++  }
++
++ private:
++  void DidFinishNavigation(content::NavigationHandle* handle) override {
++    if (!handle->IsInPrimaryMainFrame() || !handle->HasCommitted())
++      return;
++    committed_ = !handle->IsErrorPage() && handle->GetURL() == GURL(kDocument);
++    std::fprintf(stderr, "Content browser committed expected document=%d\n",
++                 committed_);
++    if (!committed_)
++      return;
++    auto* view = web_contents()->GetRenderWidgetHostView();
++    CHECK(view);
++    frames_ = std::make_unique<content::DevToolsVideoConsumer>(
++        base::BindRepeating(&Probe::Frame, weak_.GetWeakPtr()));
++    frames_->SetFormat(media::PIXEL_FORMAT_ARGB);
++    frames_->SetMinCapturePeriod(viz::BeginFrameArgs::DefaultInterval());
++    frames_->SetMinAndMaxFrameSize(kViewport, kViewport);
++    frames_->SetFrameSinkId(view->GetRenderWidgetHost()->GetFrameSinkId());
++    frames_->StartCapture();
++  }
++
++  void TitleWasSet(content::NavigationEntry* entry) override {
++    if (!committed_ || !entry || entry->GetURL() != GURL(kDocument) ||
++        entry->GetTitle() != u"Genode split 137")
++      return;
++    auto* renderer = web_contents()->GetPrimaryMainFrame()->GetProcess();
++    const auto pid = renderer->GetProcess().Pid();
++    CHECK(pid == kRendererPid && pid != getpid());
++    std::fprintf(stderr, "Content browser pid=%d renderer pid=%d title=Genode split 137\n",
++                 getpid(), pid);
++    have_title_ = true;
++    ClickWhenReady();
++  }
++
++  void Frame(scoped_refptr<media::VideoFrame> frame) {
++    CHECK(frame && frame->IsMappable() && frame->format() == media::PIXEL_FORMAT_ARGB);
++    CHECK(frame->visible_rect().size() == kViewport);
++    CHECK(frame->stride(0) >= kViewport.width() * 4);
++    // The x86_64 ARGB plane is laid out in BGRA byte order. Compare
++    // opaque primary colors in a flat area unaffected by font rasterization.
++    const auto* row = frame->visible_data(0) + frame->stride(0) * (kSide / 2);
++    const auto* square = row + 4 * (kSide / 2);
++    const auto* control = square + 4 * kSide;
++    if (!first_frame_seen_) {
++      first_frame_seen_ = true;
++      std::fprintf(stderr, "Content Viz ARGB frame=%dx%d stride=%d pixel=%u,%u,%u,%u\n",
++                   kViewport.width(), kViewport.height(), frame->stride(0),
++                   square[0], square[1], square[2], square[3]);
++    }
++    if (control[0] != 255 || control[1] != 255 || control[2] != 255 ||
++        control[3] != 255 || square[1] || square[3] != 255)
++      return;
++    if (!clicked_ && !square[0] && square[2] == 255) {
++      have_red_ = true;
++      ClickWhenReady();
++    } else if (clicked_ && square[0] == 255 && !square[2]) {
++      std::fprintf(stderr, "Content Viz repaint blue control white after click\n");
++    }
++  }
++
++  void ClickWhenReady() {
++    if (!have_title_ || !have_red_ || clicked_)
++      return;
++    clicked_ = true;
++    web_contents()->Focus();
++    auto* view = web_contents()->GetRenderWidgetHostView();
++    CHECK(view);
++    const gfx::PointF center(kSide / 2, kSide / 2);
++    using Event = blink::WebInputEvent;
++    std::fprintf(stderr, "Content Viz initial red control white sending click\n");
++    for (bool down : {true, false}) {
++      blink::WebMouseEvent event(
++          down ? Event::Type::kMouseDown : Event::Type::kMouseUp,
++          center, center, blink::WebMouseEvent::Button::kLeft, 1,
++          down ? Event::kLeftButtonDown : 0, base::TimeTicks::Now());
++      view->GetRenderWidgetHost()->ForwardMouseEvent(event);
++    }
++  }
++
++  bool committed_ = false;
++  bool have_title_ = false;
++  bool first_frame_seen_ = false;
++  bool have_red_ = false;
++  bool clicked_ = false;
++  std::unique_ptr<content::DevToolsVideoConsumer> frames_;
++  base::WeakPtrFactory<Probe> weak_{this};
++};
++
++}  // namespace
++
++int Run(bool browser, std::vector<std::string> args) {
++  if (browser) {
++    content::ForceInProcessNetworkService();
++    args = {"mojo_renderer", "--no-sandbox", "--no-zygote", "--use-gl=disabled",
++            "--disable-gpu", "--disable-gpu-compositing", "--in-process-gpu",
++            "--no-system-proxy-config-service", "--lang=en-US",
++            "--renderer-process-limit=1", "--disable-site-isolation-trials",
++            "--window-size=" + std::to_string(kViewport.width()) + "," +
++                std::to_string(kViewport.height())};
++  }
++  std::vector<const char*> argv;
++  for (const auto& arg : args)
++    argv.push_back(arg.c_str());
++  argv.push_back(nullptr);
++  base::CommandLine::Init(args.size(), argv.data());
++  const auto& command = *base::CommandLine::ForCurrentProcess();
++  CHECK(!command.HasSwitch("single-process"));
++  CHECK(command.GetSwitchValueASCII("type") == (browser ? "" : "renderer"));
++  const base::FilePath assets("/assets");
++  // The read-only VFS already contains the asset directory.
++  for (int key : std::initializer_list<int>{
++           base::DIR_QT_LIBRARY_DATA, base::DIR_ASSETS, base::DIR_EXE}) {
++    CHECK(base::PathService::OverrideAndCreateIfNeeded(
++        key, assets, /*is_absolute=*/true, /*create=*/false));
++  }
++  Probe host;
++  auto headless = std::make_unique<headless::HeadlessBrowserImpl>(
++      base::BindOnce(&Probe::Start, base::Unretained(&host)));
++  headless::HeadlessContentMainDelegate delegate(std::move(headless));
++  content::ContentMainParams params(&delegate);
++  params.argc = args.size();
++  params.argv = argv.data();
++  std::fprintf(stderr, "ContentMain role=%s pid=%d argc=%d\n",
++               browser ? "browser" : "renderer", getpid(), params.argc);
++  return content::ContentMain(std::move(params));
++}
++
++}  // namespace genode_renderer
+diff --git a/repos/gems/experiments/mojo_renderer/include/native_launch.h b/repos/gems/experiments/mojo_renderer/include/native_launch.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..17ec72afbe51dc21b6715444727be034a555c3f7
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/include/native_launch.h
+@@ -0,0 +1,17 @@
++#ifndef _GENODE_RENDERER_NATIVE_LAUNCH_H_
++#define _GENODE_RENDERER_NATIVE_LAUNCH_H_
++
++#include "base/command_line.h"
++#include "base/process/process.h"
++#include "mojo/public/cpp/platform/platform_channel_endpoint.h"
++
++namespace genode_renderer {
++
++constexpr int kRendererPid = 2;  // Genode init supplies this libc PID.
++int Run(bool browser, std::vector<std::string> args);
++base::Process Launch(const base::CommandLine& command);
++mojo::PlatformChannelEndpoint Endpoint();
++
++}  // namespace genode_renderer
++
++#endif
+diff --git a/repos/gems/experiments/mojo_renderer/include/transport/ipcz.h b/repos/gems/experiments/mojo_renderer/include/transport/ipcz.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..060c61776bc25cc335c8a35925b4b1666934d95c
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/include/transport/ipcz.h
+@@ -0,0 +1,75 @@
++/* Single renderer per browser in this process-launch experiment. */
++#ifndef _GENODE_RENDERER_IPCZ_H_
++#define _GENODE_RENDERER_IPCZ_H_
++
++#include <base/env.h>
++#include <base/genode_handle.h>
++#include <base/mutex.h>
++#include <transport/channel.h>
++
++namespace mojo::core { class GenodeChannel; }
++
++namespace Transport {
++
++struct Region_info
++{
++	uint64_t size = 0, high = 0, low = 0, mode = 0;
++};
++
++/* Capabilities stay on the Genode RPC path. The sealed argument dataspace
++   contains command-line strings only. */
++struct Ipcz_session : Session
++{
++	virtual Region_info describe(Dataspace_capability) = 0;
++	virtual Dataspace_capability allocate(Region_info) = 0;
++	virtual bool convert(Dataspace_capability, uint64_t) = 0;
++	virtual bool ready(int, Genode::Signal_context_capability) = 0;
++	virtual Dataspace_capability launch_args() = 0;
++
++	GENODE_RPC(Rpc_describe, Region_info, describe, Dataspace_capability);
++	GENODE_RPC(Rpc_allocate, Dataspace_capability, allocate, Region_info);
++	GENODE_RPC(Rpc_convert, bool, convert, Dataspace_capability, uint64_t);
++	GENODE_RPC(Rpc_ready, bool, ready, int, Genode::Signal_context_capability);
++	GENODE_RPC(Rpc_launch_args, Dataspace_capability, launch_args);
++	GENODE_RPC_INTERFACE_INHERIT(Session, Rpc_describe, Rpc_allocate, Rpc_convert,
++	                             Rpc_ready, Rpc_launch_args);
++};
++
++struct Link : Genode::Noncopyable
++{
++	Genode::Env &env;
++	Ipcz_session &session;
++	bool const broker;
++	Genode::Signal_context_capability const progress;
++	Channel channel;
++	Bundle incoming[WINDOW] { }, outgoing[WINDOW] { };
++	Genode::Mutex driver_mutex { };
++	mojo::core::GenodeChannel *driver = nullptr;
++
++	Link(Genode::Env &env, Ipcz_session &session, bool broker,
++	     Genode::Signal_context_capability progress,
++	     Tx::Source &source, Rx::Sink &sink)
++	:
++		env(env), session(session), broker(broker), progress(progress),
++		channel(source, sink)
++	{ }
++
++	void schedule() { Genode::Signal_transmitter(progress).submit(); }
++	void pump();
++	void disconnect();
++};
++
++extern Link *active_link;
++
++}
++
++namespace base {
++
++struct GenodeHandle {
++  Transport::Link& link;
++  Genode::Dataspace_capability dataspace;
++};
++
++}
++
++#endif
+diff --git a/repos/gems/experiments/mojo_renderer/main.cc b/repos/gems/experiments/mojo_renderer/main.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..52cd5411086a94cf17e0a35e95df8bb434dd50c0
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/main.cc
+@@ -0,0 +1,356 @@
++/* Genode provisioned the two protection domains. Content supplies the
++   renderer command line and the Mojo invitation once the browser is ready. */
++#include <base/allocator_avl.h>
++#include <base/attached_ram_dataspace.h>
++#include <base/connection.h>
++#include <base/heap.h>
++#include <base/thread.h>
++#include <libc/component.h>
++#include <packet_stream_rx/client.h>
++#include <packet_stream_rx/rpc_object.h>
++#include <packet_stream_tx/client.h>
++#include <packet_stream_tx/rpc_object.h>
++#include <root/component.h>
++#include <transport/ipcz.h>
++
++#include <limits.h>
++#include <pthread.h>
++#include <unistd.h>
++
++#include "base/memory/platform_shared_memory_region.h"
++#include "mojo/core/configuration.h"
++#include "native_launch.h"
++
++namespace Transport {
++
++/* Keep the Genode entrypoint free to dispatch session calls and stream
++   notifications while ContentMain owns the browser or renderer main loop. */
++struct Worker
++{
++	Link &link;
++	std::vector<std::string> args { };
++
++	static void *run(void *data)
++	{
++		auto &worker = *static_cast<Worker *>(data);
++		int const result = genode_renderer::Run(worker.link.broker, std::move(worker.args));
++		Genode::log("ContentMain returned ", result);
++		worker.link.env.parent().exit(result);
++		return nullptr;
++	}
++
++	void start()
++	{
++		active_link = &link;
++		pthread_t id;
++		pthread_attr_t attr;
++		require(!pthread_attr_init(&attr), "thread attributes");
++		/* Same limit as libc's pthread_attr_setstacksize in pthread.cc. */
++		require(!pthread_attr_setstacksize(&attr, Genode::Thread::stack_virtual_size() -
++		                                           4 * PAGE), "ContentMain stack");
++		require(!pthread_create(&id, &attr, run, this), "ContentMain thread");
++		pthread_attr_destroy(&attr);
++	}
++};
++
++struct Broker;
++static Broker *broker = nullptr;
++
++struct Broker : Genode::Rpc_object<Ipcz_session>
++{
++	Genode::Env &env;
++	Genode::Attached_ram_dataspace tx_ds { env.ram(), env.rm(), PAGE };
++	Genode::Attached_ram_dataspace rx_ds { env.ram(), env.rm(), PAGE };
++	Genode::Allocator_avl allocator;
++	Packet_stream_tx::Rpc_object<Tx> requests { tx_ds.cap(), env.rm(), env.ep().rpc_ep() };
++	Packet_stream_rx::Rpc_object<Rx> replies  { rx_ds.cap(), env.rm(), allocator,
++	                                           env.ep().rpc_ep() };
++	Genode::Signal_handler<Broker> initialize { env.ep(), *this, &Broker::start };
++	Genode::Signal_handler<Broker> progress { env.ep(), *this, &Broker::pump };
++	Link link { env, *this, true, progress, *replies.source(), *requests.sink() };
++	Worker worker { link };
++	Genode::Signal_context_capability launch { };
++	Genode::Mutex args_mutex { };
++	Genode::Constructible<Genode::Attached_ram_dataspace> args { };
++
++	Broker(Genode::Env &env, Genode::Allocator &heap) : env(env), allocator(&heap)
++	{
++		requests.sigh_packet_avail(progress);
++		requests.sigh_ready_to_ack(progress);
++		replies.sigh_ready_to_submit(progress);
++		replies.sigh_ack_avail(progress);
++	}
++
++	Genode::Capability<Tx> tx() override { return requests.cap(); }
++	Genode::Capability<Rx> rx() override { return replies.cap(); }
++
++	bool ready(int pid, Genode::Signal_context_capability signal) override
++	{
++		if (launch.valid() || !signal.valid() || pid != genode_renderer::kRendererPid)
++			return false;
++		launch = signal;
++		Genode::Signal_transmitter(initialize).submit();
++		return true;
++	}
++
++	void start()
++	{
++		Libc::with_libc([&] {
++			broker = this;
++			try { worker.start(); }
++			catch (Failed const &) { env.parent().exit(1); }
++		});
++	}
++
++	/* Exactly one launch. Serialize the generated argv strings in order,
++	   prefixed with the number of payload bytes in the page-rounded grant. */
++	bool launch_renderer(base::CommandLine const &command)
++	{
++		Genode::Mutex::Guard guard(args_mutex);
++		if (args.constructed() || !launch.valid() || command.argv().empty()) return false;
++		size_t bytes = 0;
++		for (auto const &arg : command.argv()) {
++			if (arg.size() >= ARG_MAX - bytes) return false;
++			bytes += arg.size() + 1;
++		}
++		args.construct(env.ram(), env.rm(), bytes + sizeof(size_t));
++		*args->local_addr<size_t>() = bytes;
++		char *out = args->local_addr<char>() + sizeof(size_t);
++		for (auto const &arg : command.argv()) {
++			Genode::memcpy(out, arg.c_str(), arg.size() + 1);
++			out += arg.size() + 1;
++		}
++		env.pd().seal_ram(args->cap());
++		Genode::log("Content dispatching renderer argc=", command.argv().size(),
++		            " bytes=", bytes);
++		Genode::Signal_transmitter(launch).submit();
++		return true;
++	}
++
++	Dataspace_capability launch_args() override
++	{
++		Genode::Mutex::Guard guard(args_mutex);
++		if (args.constructed()) return args->cap();
++		return { };
++	}
++
++	/* The broker holds the backing RAM for this one-document session.
++	   Bound aggregate retention to the configured maximum Mojo message.
++	   Capability equality identifies a grant in this PD. */
++	using Mode = base::subtle::PlatformSharedMemoryRegion::Mode;
++	struct Region {
++		Genode::Ram_dataspace_capability cap;
++		Region_info info;
++		Region *next;
++	};
++	Genode::Heap heap { env.ram(), env.rm() };
++	Genode::Mutex regions_mutex { };
++	Region *regions = nullptr;
++	size_t allocated = 0;
++
++	Region *lookup(Dataspace_capability cap)
++	{
++		if (cap.valid())
++			for (auto *item = regions; item; item = item->next)
++				if (item->cap == cap) return item;
++		return nullptr;
++	}
++
++	Region_info describe(Dataspace_capability cap) override
++	{
++		Genode::Mutex::Guard guard(regions_mutex);
++		auto *region = lookup(cap);
++		return region ? region->info : Region_info { };
++	}
++
++	Dataspace_capability allocate(Region_info info) override
++	{
++		Genode::Mutex::Guard guard(regions_mutex);
++		const auto limit = mojo::core::GetConfiguration().max_message_num_bytes;
++		if (!info.size || info.size > limit - allocated || !(info.high || info.low) ||
++		    (info.mode != uint64_t(Mode::kWritable) && info.mode != uint64_t(Mode::kUnsafe)))
++			return { };
++		size_t const bytes = Genode::align_addr(info.size, Genode::AT_PAGE);
++		if (bytes > limit - allocated) return { };
++		Dataspace_capability result { };
++		env.ram().try_alloc(bytes).with_result([&] (auto &a) {
++			try { regions = new (heap) Region { a.cap, info, regions }; }
++			catch (...) { return; }
++			allocated += bytes;
++			a.deallocate = false;
++			result = a.cap;
++		}, [] (auto) { });
++		return result;
++	}
++
++	bool convert(Dataspace_capability cap, uint64_t mode) override
++	{
++		Genode::Mutex::Guard guard(regions_mutex);
++		auto *region = lookup(cap);
++		if (!region || region->info.mode != uint64_t(Mode::kWritable)) return false;
++		if (mode == uint64_t(Mode::kReadOnly)) env.pd().seal_ram(region->cap);
++		else if (mode != uint64_t(Mode::kUnsafe)) return false;
++		region->info.mode = mode;
++		return true;
++	}
++
++	bool offer(uint64_t seq, unsigned i, Dataspace_capability cap) override
++	{
++		auto const received = link.channel.received;
++		if (!launch.valid() || seq < received || seq - received >= WINDOW ||
++		    !describe(cap).size) return false;
++		return link.incoming[seq % WINDOW].stage(seq, i, cap);
++	}
++
++	Dataspace_capability take(uint64_t seq, unsigned i) override
++	{
++		if (seq < link.channel.acked || seq >= link.channel.sent) return { };
++		return link.outgoing[seq % WINDOW].take(seq, i);
++	}
++
++	void pump() { Libc::with_libc([&] { link.pump(); }); }
++	bool finish() override { return link.channel.idle(); }
++};
++
++struct Root : Genode::Root_component<Broker, Genode::Single_client>
++{
++	Genode::Env &env;
++	Genode::Constructible<Broker> session { };
++
++	Root(Genode::Env &env, Genode::Allocator &heap)
++	: Root_component(env.ep(), heap), env(env)
++	{
++		env.parent().announce(env.ep().manage(*this));
++	}
++
++	Create_result _create_session(char const *) override
++	{
++		if (session.constructed()) return Create_error::DENIED;
++		session.construct(env, *md_alloc());
++		return *session;
++	}
++
++	void _destroy_session(Broker &s) override
++	{
++		/* Keep the endpoint and allocations alive while outstanding I/O
++		   tasks unwind. Genode reclaims all grants at PD teardown. */
++		Libc::with_libc([&] { s.link.disconnect(); });
++	}
++};
++
++struct Peer : Genode::Connection<Ipcz_session>, Genode::Rpc_client<Ipcz_session>
++{
++	Genode::Capability<Tx> tx() override { return call<Rpc_tx>(); }
++	Genode::Capability<Rx> rx() override { return call<Rpc_rx>(); }
++
++	bool offer(uint64_t seq, unsigned index, Dataspace_capability cap) override
++	{
++		return call<Rpc_offer>(seq, index, cap);
++	}
++
++	Dataspace_capability take(uint64_t seq, unsigned index) override
++	{
++		return call<Rpc_take>(seq, index);
++	}
++
++	bool ready(int pid, Genode::Signal_context_capability signal) override
++	{
++		return call<Rpc_ready>(pid, signal);
++	}
++
++	bool finish() override { return call<Rpc_finish>(); }
++	Dataspace_capability launch_args() override { return call<Rpc_launch_args>(); }
++	Region_info describe(Dataspace_capability cap) override { return call<Rpc_describe>(cap); }
++	Dataspace_capability allocate(Region_info i) override { return call<Rpc_allocate>(i); }
++
++	bool convert(Dataspace_capability cap, uint64_t mode) override
++	{
++		return call<Rpc_convert>(cap, mode);
++	}
++
++	Genode::Allocator_avl allocator;
++	Packet_stream_tx::Client<Tx> requests { tx(), _env.rm(), allocator };
++	Packet_stream_rx::Client<Rx> replies  { rx(), _env.rm() };
++	Genode::Signal_handler<Peer> initialize { _env.ep(), *this, &Peer::start };
++	Genode::Signal_handler<Peer> progress { _env.ep(), *this, &Peer::pump };
++	Link link { _env, *this, false, progress, *requests.source(), *replies.sink() };
++	Worker worker { link };
++	bool started = false;
++
++	Peer(Genode::Env &env, Genode::Allocator &heap)
++	:
++		Connection(env, Label(), Genode::Ram_quota { Session::RAM_QUOTA }, Args()),
++		Rpc_client(Connection::cap()), allocator(&heap)
++	{
++		requests.sigh_ack_avail(progress);
++		requests.sigh_ready_to_submit(progress);
++		replies.sigh_packet_avail(progress);
++		replies.sigh_ready_to_ack(progress);
++		require(ready(getpid(), initialize), "renderer registration refused");
++	}
++
++	void start()
++	{
++		if (started) return;
++		started = true;
++		Libc::with_libc([&] {
++			try {
++				_env.rm().attach(launch_args(), { .writeable = false }).with_result(
++					[&] (auto &a) {
++						require(a.num_bytes >= sizeof(size_t), "missing argument length");
++						auto const *in = reinterpret_cast<size_t const *>(a.ptr);
++						size_t const n = *in;
++						require(n > 0 && n <= ARG_MAX && n <= a.num_bytes - sizeof(size_t),
++						        "invalid renderer argument length");
++						char const *data = reinterpret_cast<char const *>(in + 1);
++						size_t start = 0;
++						for (size_t i = 0; i < n; ++i)
++							if (!data[i]) {
++								worker.args.emplace_back(data + start, i - start);
++								start = i + 1;
++							}
++						require(start == n, "incomplete renderer argument");
++					}, [] (auto) { require(false, "missing argument dataspace"); });
++				worker.start();
++			} catch (Failed const &) { _env.parent().exit(1); }
++		});
++	}
++
++	void pump() { Libc::with_libc([&] { link.pump(); }); }
++};
++
++}  // namespace Transport
++
++namespace genode_renderer {
++
++base::Process Launch(base::CommandLine const &command)
++{
++	if (!Transport::broker || !Transport::broker->launch_renderer(command))
++		return base::Process();
++	return base::Process(kRendererPid);
++}
++
++mojo::PlatformChannelEndpoint Endpoint()
++{
++	auto *handle = new base::GenodeHandle { *Transport::active_link, { } };
++	return mojo::PlatformChannelEndpoint(mojo::PlatformHandle(base::ScopedGenodeHandle(handle)));
++}
++
++}  // namespace genode_renderer
++
++void Libc::Component::construct(Libc::Env &env)
++{
++	static Genode::Sliced_heap heap(env.ram(), env.rm());
++	bool browser = false;
++	env.with_config([&] (Genode::Node const &config) {
++		browser = config.attribute_value("browser", false);
++	});
++	Libc::with_libc([&] {
++		Genode::log("Content native endpoint pid=", getpid());
++		if (browser) {
++			static Transport::Root root(env, heap);
++		} else {
++			static Transport::Peer peer(env, heap);
++		}
++	});
++}
+diff --git a/repos/gems/experiments/mojo_renderer/patches/content/app/initialize_mojo_core.cc.patch b/repos/gems/experiments/mojo_renderer/patches/content/app/initialize_mojo_core.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..c00a4a1b743d3bb3be06f02e3f8663ed2400fcc9
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/patches/content/app/initialize_mojo_core.cc.patch
+@@ -0,0 +1,7 @@
++--- a/content/app/initialize_mojo_core.cc
+++++ b/content/app/initialize_mojo_core.cc
++@@ -60,0 +61,4 @@
+++#if BUILDFLAG(IS_GENODE)
+++  // The native mapper delegates allocations directly to the Genode session.
+++  config.force_direct_shared_memory_allocation = true;
+++#endif
+diff --git a/repos/gems/experiments/mojo_renderer/patches/content/browser/child_process_launcher_helper.cc.patch b/repos/gems/experiments/mojo_renderer/patches/content/browser/child_process_launcher_helper.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..d4c61a3722a35472f166ed240acec68edd9eec0d
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/patches/content/browser/child_process_launcher_helper.cc.patch
+@@ -0,0 +1,30 @@
++--- a/content/browser/child_process_launcher_helper.cc
+++++ b/content/browser/child_process_launcher_helper.cc
++@@ -33,0 +34,4 @@
+++#if BUILDFLAG(IS_GENODE)
+++#include "native_launch.h"
+++#endif
+++
++@@ -124,0 +129,14 @@
+++#if BUILDFLAG(IS_GENODE)
+++  // Genode init provisioned the renderer PD. Deliver Content's actual
+++  // command line to that PD and retain the normal launch callback.
+++  begin_launch_time_ = base::TimeTicks::Now();
+++  Process child;
+++  if (GetProcessType() == switches::kRendererProcess)
+++    child.process = genode_renderer::Launch(*command_line());
+++  else
+++    LOG(ERROR) << "No Genode component for child type " << GetProcessType();
+++  const int result = child.process.IsValid() ? LAUNCH_RESULT_SUCCESS
+++                                             : LAUNCH_RESULT_FAILURE;
+++  PostLaunchOnLauncherThread(std::move(child), result);
+++  return;
+++#endif
++@@ -219,0 +238,5 @@
+++#if BUILDFLAG(IS_GENODE)
+++      mojo::OutgoingInvitation::Send(
+++          std::move(invitation), process.process.Handle(),
+++          genode_renderer::Endpoint(), process_error_callback_);
+++#else
++@@ -224,0 +248 @@
+++#endif
+diff --git a/repos/gems/experiments/mojo_renderer/patches/content/child/child_thread_impl.cc.patch b/repos/gems/experiments/mojo_renderer/patches/content/child/child_thread_impl.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..14eb5383c02c19e481fb803a99a570f4ba0c7c41
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/patches/content/child/child_thread_impl.cc.patch
+@@ -0,0 +1,18 @@
++--- a/content/child/child_thread_impl.cc
+++++ b/content/child/child_thread_impl.cc
++@@ -108,0 +109,5 @@
+++#if BUILDFLAG(IS_GENODE)
+++#include <cstdio>
+++#include "native_launch.h"
+++#endif
+++
++@@ -240,0 +246,2 @@
+++#elif BUILDFLAG(IS_GENODE)
+++  endpoint = genode_renderer::Endpoint();
++@@ -655,0 +663,6 @@
+++#if BUILDFLAG(IS_GENODE)
+++    CHECK(child_process_pipe_for_receiver && child_process_host_pipe_for_remote);
+++    CHECK(!options.with_legacy_ipc_channel || legacy_ipc_bootstrap_pipe);
+++    std::fprintf(stderr, "Genode ChildThreadImpl accepted Content invitation pipes=%d\n",
+++                 options.with_legacy_ipc_channel ? 3 : 2);
+++#endif
+diff --git a/repos/gems/experiments/mojo_renderer/patches/content/renderer/renderer_blink_platform_impl.cc.patch b/repos/gems/experiments/mojo_renderer/patches/content/renderer/renderer_blink_platform_impl.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..546fec85aff7c9e89557094c9c47a9a7ef983ff0
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/patches/content/renderer/renderer_blink_platform_impl.cc.patch
+@@ -0,0 +1,10 @@
++--- a/content/renderer/renderer_blink_platform_impl.cc
+++++ b/content/renderer/renderer_blink_platform_impl.cc
++@@ -186,0 +187,4 @@
+++#if !BUILDFLAG(IS_GENODE)
+++  // Genode supplies the same read-only font ROMs in the renderer's VFS.
+++  // Keep Skia's direct Fontconfig default. FontService::OpenStream would
+++  // otherwise send a browser-local file descriptor over the transport.
++@@ -212,0 +217,2 @@
+++
+++#endif  // !BUILDFLAG(IS_GENODE)
+diff --git a/repos/gems/experiments/mojo_renderer/patches/include/base/genode_handle.h.patch b/repos/gems/experiments/mojo_renderer/patches/include/base/genode_handle.h.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..019a107877cf0e60bb868774eccc476885d4c983
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/patches/include/base/genode_handle.h.patch
+@@ -0,0 +1,13 @@
++--- a/include/base/genode_handle.h
+++++ b/include/base/genode_handle.h
++@@ -17 +17,9 @@
++-using ScopedGenodeHandle = ScopedGeneric<GenodeHandle*, GenodeHandleTraits>;
+++class ScopedGenodeHandle final
+++    : public ScopedGeneric<GenodeHandle*, GenodeHandleTraits> {
+++ public:
+++  using ScopedGeneric<GenodeHandle*, GenodeHandleTraits>::ScopedGeneric;
+++
+++  // Granted extent of a region, or zero for a channel endpoint. Revalidate
+++  // it with the issuing session when a region crosses a process boundary.
+++  size_t extent = 0;
+++};
+diff --git a/repos/gems/experiments/mojo_renderer/patches/include/transport/session.h.patch b/repos/gems/experiments/mojo_renderer/patches/include/transport/session.h.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..f3bc31f4869b90f9c80c209ff22ef3a15456f80b
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/patches/include/transport/session.h.patch
+@@ -0,0 +1,7 @@
++--- a/include/transport/session.h
+++++ b/include/transport/session.h
++@@ -25,2 +25,2 @@
++-	/* The pinned Mojo driver sends a pair for a writable shared region. */
++-	static constexpr unsigned MAX_HANDLES = 2;
+++	/* Chromium's channel.cc sets kMaxAttachedHandles to 64. */
+++	static constexpr unsigned MAX_HANDLES = 64;
+diff --git a/repos/gems/experiments/mojo_renderer/patches/ipc/ipc_message_utils.cc.patch b/repos/gems/experiments/mojo_renderer/patches/ipc/ipc_message_utils.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..c77f6c112593fecae7a9441435beb346675570f5
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/patches/ipc/ipc_message_utils.cc.patch
+@@ -0,0 +1,30 @@
++--- a/ipc/ipc_message_utils.cc
+++++ b/ipc/ipc_message_utils.cc
++@@ -55,0 +56,5 @@
+++#if BUILDFLAG(IS_GENODE)
+++#include "ipc/ipc_mojo_handle_attachment.h"
+++#include "mojo/public/cpp/system/platform_handle.h"
+++#endif
+++
++@@ -966,0 +972,5 @@
+++#elif BUILDFLAG(IS_GENODE)
+++  auto buffer = mojo::WrapPlatformSharedMemoryRegion(
+++      std::move(const_cast<param_type&>(p)));
+++  m->WriteAttachment(new internal::MojoHandleAttachment(
+++      mojo::ScopedHandle(std::move(buffer))));
++@@ -1019,0 +1030,12 @@
+++#elif BUILDFLAG(IS_GENODE)
+++  scoped_refptr<base::Pickle::Attachment> attachment;
+++  if (!m->ReadAttachment(iter, &attachment) ||
+++      static_cast<MessageAttachment*>(attachment.get())->GetType() !=
+++          MessageAttachment::Type::MOJO_HANDLE)
+++    return false;
+++  auto handle =
+++      static_cast<internal::MojoHandleAttachment*>(attachment.get())->TakeHandle();
+++  *r = mojo::UnwrapPlatformSharedMemoryRegion(
+++      mojo::ScopedSharedBufferHandle::From(std::move(handle)));
+++  return r->IsValid() && r->GetMode() == mode && r->GetSize() == size &&
+++         r->GetGUID() == guid;
++@@ -1078,0 +1101,2 @@
+++#elif BUILDFLAG(IS_GENODE)
+++  l->append("Genode RAM region ");
+diff --git a/repos/gems/experiments/mojo_renderer/patches/mojo/core/broker_host.cc.patch b/repos/gems/experiments/mojo_renderer/patches/mojo/core/broker_host.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..fd3fbf75090265eb2255eb7db75243f159168cfb
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/patches/mojo/core/broker_host.cc.patch
+@@ -0,0 +1,5 @@
++--- a/mojo/core/broker_host.cc
+++++ b/mojo/core/broker_host.cc
++@@ -128 +128 @@
++-    BUILDFLAG(MOJO_USE_APPLE_CHANNEL)
+++    BUILDFLAG(MOJO_USE_APPLE_CHANNEL) || BUILDFLAG(IS_GENODE)
+diff --git a/repos/gems/experiments/mojo_renderer/patches/mojo/core/broker_posix.cc.patch b/repos/gems/experiments/mojo_renderer/patches/mojo/core/broker_posix.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..f775dfd46bca08ab998fc75fe10dcebc9cf5de56
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/patches/mojo/core/broker_posix.cc.patch
+@@ -0,0 +1,5 @@
++--- a/mojo/core/broker_posix.cc
+++++ b/mojo/core/broker_posix.cc
++@@ -120 +120 @@
++-    BUILDFLAG(MOJO_USE_APPLE_CHANNEL)
+++    BUILDFLAG(MOJO_USE_APPLE_CHANNEL) || BUILDFLAG(IS_GENODE)
+diff --git a/repos/gems/experiments/mojo_renderer/patches/mojo/core/channel.cc.patch b/repos/gems/experiments/mojo_renderer/patches/mojo/core/channel.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..bd6362715ee86ac2a11fee9dbf89d464086c6739
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/patches/mojo/core/channel.cc.patch
+@@ -0,0 +1,12 @@
++--- a/mojo/core/channel.cc
+++++ b/mojo/core/channel.cc
++@@ -902,0 +903,9 @@
+++#if BUILDFLAG(IS_GENODE)
+++  if (endpoint.platform_handle().is_genode()) {
+++    scoped_refptr<Channel> CreateGenodeChannel(
+++        Channel::Delegate*, PlatformChannelEndpoint,
+++        scoped_refptr<base::SingleThreadTaskRunner>);
+++    return CreateGenodeChannel(delegate, std::move(endpoint),
+++                               std::move(io_task_runner));
+++  }
+++#endif
+diff --git a/repos/gems/experiments/mojo_renderer/patches/mojo/core/core.cc.patch b/repos/gems/experiments/mojo_renderer/patches/mojo/core/core.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..695f3f7b91b08511ddc44e569dbe998d8d820801
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/patches/mojo/core/core.cc.patch
+@@ -0,0 +1,17 @@
++--- a/mojo/core/core.cc
+++++ b/mojo/core/core.cc
++@@ -662,0 +663,6 @@
+++#if BUILDFLAG(IS_GENODE)
+++  if (!ring_buffer_region.ConvertToUnsafe())
+++    return MOJO_RESULT_RESOURCE_EXHAUSTED;
+++  auto producer_region = base::UnsafeSharedMemoryRegion::Deserialize(
+++      std::move(ring_buffer_region));
+++#else
++@@ -674,0 +681 @@
+++#endif
++@@ -1029 +1036 @@
++-    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL)
+++    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL) && !BUILDFLAG(IS_GENODE)
++@@ -1153 +1160 @@
++-    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL)
+++    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL) && !BUILDFLAG(IS_GENODE)
+diff --git a/repos/gems/experiments/mojo_renderer/patches/mojo/core/shared_buffer_dispatcher.cc.patch b/repos/gems/experiments/mojo_renderer/patches/mojo/core/shared_buffer_dispatcher.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..0a8d97327b7bbf277728f219dbd39e97da21b026
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/patches/mojo/core/shared_buffer_dispatcher.cc.patch
+@@ -0,0 +1,18 @@
++--- a/mojo/core/shared_buffer_dispatcher.cc
+++++ b/mojo/core/shared_buffer_dispatcher.cc
++@@ -150 +150 @@
++-    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL)
+++    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL) && !BUILDFLAG(IS_GENODE)
++@@ -266,0 +267,4 @@
+++#if BUILDFLAG(IS_GENODE)
+++      if (!region_.ConvertToUnsafe())
+++        return MOJO_RESULT_RESOURCE_EXHAUSTED;
+++#else
++@@ -277,0 +282 @@
+++#endif
++@@ -329 +334 @@
++-    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL)
+++    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL) && !BUILDFLAG(IS_GENODE)
++@@ -369 +374 @@
++-    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL)
+++    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL) && !BUILDFLAG(IS_GENODE)
+diff --git a/repos/gems/experiments/mojo_renderer/patches/mojo/public/cpp/platform/platform_handle.cc.patch b/repos/gems/experiments/mojo_renderer/patches/mojo/public/cpp/platform/platform_handle.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..135edf39b9c0378b5889e73706aac0585cf4921d
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/patches/mojo/public/cpp/platform/platform_handle.cc.patch
+@@ -0,0 +1,56 @@
++--- a/mojo/public/cpp/platform/platform_handle.cc
+++++ b/mojo/public/cpp/platform/platform_handle.cc
++@@ -125,0 +126,9 @@
+++#if BUILDFLAG(IS_GENODE)
+++PlatformHandle::~PlatformHandle() {
+++  if (is_genode()) {
+++    base::GenodeHandleTraits::Free(genode_);
+++  } else {
+++    std::destroy_at(&fd_);
+++  }
+++}
+++#else
++@@ -126,0 +136 @@
+++#endif
++@@ -129,2 +138,0 @@
++-  type_ = other.type_;
++-  other.type_ = Type::kNone;
++@@ -132 +140,9 @@
++-  genode_ = std::move(other.genode_);
+++  if (this == &other)
+++    return *this;
+++  if (other.is_genode()) {
+++    this->~PlatformHandle();
+++    std::construct_at(this, other.TakeGenode());
+++    return *this;
+++  }
+++  if (is_genode())
+++    reset();
++@@ -133,0 +150,2 @@
+++  type_ = other.type_;
+++  other.type_ = Type::kNone;
++@@ -243,0 +262,6 @@
+++#if BUILDFLAG(IS_GENODE)
+++  if (is_genode()) {
+++    std::ignore = TakeGenode();
+++    return;
+++  }
+++#endif
++@@ -258,3 +281,0 @@
++-#if BUILDFLAG(IS_GENODE)
++-  genode_.reset();
++-#endif
++@@ -263,0 +285,6 @@
+++#if BUILDFLAG(IS_GENODE)
+++  if (is_genode()) {
+++    std::ignore = TakeGenode().release();
+++    return;
+++  }
+++#endif
++@@ -278,3 +304,0 @@
++-#if BUILDFLAG(IS_GENODE)
++-  std::ignore = genode_.release();
++-#endif
++@@ -286 +310 @@
++-    return PlatformHandle(base::CloneGenodeHandle(genode_.get()));
+++    return PlatformHandle(base::CloneGenodeHandle(genode_));
+diff --git a/repos/gems/experiments/mojo_renderer/patches/mojo/public/cpp/platform/platform_handle.h.patch b/repos/gems/experiments/mojo_renderer/patches/mojo/public/cpp/platform/platform_handle.h.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..560ca950870438513c9d012d62be87f242998886
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/patches/mojo/public/cpp/platform/platform_handle.h.patch
+@@ -0,0 +1,51 @@
++--- a/mojo/public/cpp/platform/platform_handle.h
+++++ b/mojo/public/cpp/platform/platform_handle.h
++@@ -26,0 +27 @@
+++#include <memory>
++@@ -50,3 +50,0 @@
++-#if BUILDFLAG(IS_GENODE)
++-    kGenode,
++-#endif
++@@ -61,0 +60,3 @@
+++#if BUILDFLAG(IS_GENODE)
+++    kGenode,
+++#endif
++@@ -66 +67 @@
++-      : type_(Type::kGenode), genode_(std::move(handle)) {}
+++      : type_(Type::kGenode), genode_(handle.release()) {}
++@@ -69,3 +70,6 @@
++-    if (is_genode())
++-      type_ = Type::kNone;
++-    return std::move(genode_);
+++    if (!is_genode())
+++      return {};
+++    base::ScopedGenodeHandle cap(genode_);
+++    std::construct_at(&fd_);
+++    type_ = Type::kNone;
+++    return cap;
++@@ -187 +191 @@
++-  bool is_valid() const { return genode_.is_valid() || is_valid_fd(); }
+++  bool is_valid() const { return is_genode() ? genode_ != nullptr : is_valid_fd(); }
++@@ -195 +199,7 @@
++-  bool is_valid_fd() const { return fd_.is_valid(); }
+++  bool is_valid_fd() const {
+++#if BUILDFLAG(IS_GENODE)
+++    if (is_genode())
+++      return false;
+++#endif
+++    return fd_.is_valid();
+++  }
++@@ -240,3 +249,0 @@
++-#if BUILDFLAG(IS_GENODE)
++-  base::ScopedGenodeHandle genode_;
++-#endif
++@@ -253 +260,8 @@
++-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+++#if BUILDFLAG(IS_GENODE)
+++  // Only one resource is present. Retain the existing FD tag and field
+++  // offset for ordinary platform files; a native endpoint owns no FD.
+++  union {
+++    base::ScopedFD fd_{};
+++    base::GenodeHandle* genode_;
+++  };
+++#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+diff --git a/repos/gems/experiments/mojo_renderer/patches/mojo/public/cpp/system/platform_handle.cc.patch b/repos/gems/experiments/mojo_renderer/patches/mojo/public/cpp/system/platform_handle.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..2af44a580be41a6dcf1b2b4eb6b13529a03d6fbd
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/patches/mojo/public/cpp/system/platform_handle.cc.patch
+@@ -0,0 +1,18 @@
++--- a/mojo/public/cpp/system/platform_handle.cc
+++++ b/mojo/public/cpp/system/platform_handle.cc
++@@ -63 +63,4 @@
++-#if BUILDFLAG(IS_WIN)
+++#if BUILDFLAG(IS_GENODE)
+++  PlatformHandle::ToMojoPlatformHandle(PlatformHandle(std::move(handle)),
+++                                       &platform_handles[0]);
+++#elif BUILDFLAG(IS_WIN)
++@@ -119 +122,8 @@
++-#if BUILDFLAG(IS_WIN)
+++#if BUILDFLAG(IS_GENODE)
+++  if (num_platform_handles != 1 ||
+++      platform_handles[0].type != MOJO_PLATFORM_HANDLE_TYPE_GENODE) {
+++    return {};
+++  }
+++  region_handle =
+++      PlatformHandle::FromMojoPlatformHandle(&platform_handles[0]).TakeGenode();
+++#elif BUILDFLAG(IS_WIN)
+diff --git a/repos/gems/experiments/mojo_renderer/patches/platform/base/memory/platform_shared_memory_genode.cc.patch b/repos/gems/experiments/mojo_renderer/patches/platform/base/memory/platform_shared_memory_genode.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..55f373be0c07f21956b3345864f700e1feadd820
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/patches/platform/base/memory/platform_shared_memory_genode.cc.patch
+@@ -0,0 +1,62 @@
++--- a/platform/base/memory/platform_shared_memory_genode.cc
+++++ b/platform/base/memory/platform_shared_memory_genode.cc
++@@ -29 +29,3 @@
++-    : handle_(std::move(handle)), mode_(mode), size_(size), guid_(guid) {}
+++    : handle_(std::move(handle)), mode_(mode), size_(size), guid_(guid) {
+++  handle_.extent = size;
+++}
++@@ -36,2 +38 @@
++-  if (!link || !link->broker || !size || mode == Mode::kReadOnly || executable ||
++-      size > link->LIMIT - link->allocated)
+++  if (!link || !size || mode == Mode::kReadOnly || executable)
++@@ -39,22 +40,8 @@
++-
++-  for (auto& region : link->regions) {
++-    if (region.cap.valid())
++-      continue;
++-    const auto bytes = Genode::align_addr(size, Genode::AT_PAGE);
++-    link->env.ram().try_alloc(bytes).with_result(
++-        [&](auto& allocation) {
++-          region.cap = allocation.cap;
++-          allocation.deallocate = false;
++-        },
++-        [](auto) {});
++-    if (!region.cap.valid())
++-      return {};
++-    link->allocated += bytes;
++-    const auto guid = UnguessableToken::Create();
++-    region.info = {size, guid.GetHighForSerialization(), guid.GetLowForSerialization(),
++-                   static_cast<uint64_t>(mode)};
++-    Genode::log("Mojo broker allocated ", bytes, " bytes mode=", region.info.mode);
++-    return PlatformSharedMemoryRegion(
++-        ScopedGenodeHandle(new GenodeHandle{*link, region.cap}), mode, size, guid);
++-  }
++-  return {};
+++  const auto guid = UnguessableToken::Create();
+++  auto cap = link->session.allocate({
+++      size, guid.GetHighForSerialization(), guid.GetLowForSerialization(),
+++      static_cast<uint64_t>(mode)});
+++  if (!cap.valid())
+++    return {};
+++  return PlatformSharedMemoryRegion(
+++      ScopedGenodeHandle(new GenodeHandle{*link, cap}), mode, size, guid);
++@@ -90 +77,2 @@
++-  return handle_.is_valid() && handle_.get()->dataspace.valid();
+++  return handle_.is_valid() && handle_.extent == size_ &&
+++         handle_.get()->dataspace.valid();
++@@ -105,2 +93,2 @@
++-  auto* region = handle.link.lookup(handle.dataspace);
++-  if (!region)
+++  if (!handle.link.session.convert(handle.dataspace,
+++                                   static_cast<uint64_t>(Mode::kReadOnly)))
++@@ -108 +95,0 @@
++-  handle.link.env.pd().seal_ram(region->cap);
++@@ -110 +96,0 @@
++-  region->info.mode = static_cast<uint64_t>(mode_);
++@@ -118,2 +104,2 @@
++-  auto* region = handle.link.lookup(handle.dataspace);
++-  if (!region)
+++  if (!handle.link.session.convert(handle.dataspace,
+++                                   static_cast<uint64_t>(Mode::kUnsafe)))
++@@ -122 +107,0 @@
++-  region->info.mode = static_cast<uint64_t>(mode_);
+diff --git a/repos/gems/experiments/mojo_renderer/run/mojo_renderer.run b/repos/gems/experiments/mojo_renderer/run/mojo_renderer.run
+new file mode 100644
+index 0000000000000000000000000000000000000000..c133e50406aa633d530056bcbc69e9a2e00f7343
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/run/mojo_renderer.run
+@@ -0,0 +1,148 @@
++# One shared executable, two distinct Genode protection domains.
++create_boot_directory
++set program test/mojo_renderer/mojo_renderer
++file link -hard [run_dir]/genode/mojo_renderer [file normalize $program]
++
++set depot [genode_dir]/depot/genodelabs/bin/x86_64
++foreach binary { core-sel4.a ld.lib.so sel4-pc timer } {
++    copy_file $depot/base-sel4-x86/2026-12-16/$binary [run_dir]/genode/$binary
++}
++copy_file $depot/init/2026-10-26/init [run_dir]/genode/init
++copy_file $depot/pc_rtc/2026-10-22/pc_rtc [run_dir]/genode/pc_rtc
++set libs [genode_dir]/depot/cproc/bin/x86_64
++set modules { }
++foreach file {
++    libc/2026-10-27-a/libc.lib.so
++    libc/2026-10-27-a/libm.lib.so
++    stdcxx/2026-10-27/stdcxx.lib.so
++    vfs/2026-10-22/vfs.lib.so
++    vfs_pipe/2026-10-27/vfs_pipe.lib.so
++    vfs_xoroshiro/2026-10-22/vfs_xoroshiro.lib.so
++    vfs_jitterentropy/2026-10-22/vfs_jitterentropy.lib.so
++    expat/2026-10-27/expat.lib.so
++    nss3/2026-10-27/freebl3.lib.so
++    nss3/2026-10-27/nss3.lib.so
++    nss3/2026-10-27/nssckbi.lib.so
++    nss3/2026-10-27/softokn3.lib.so
++} {
++    copy_file $libs/$file [run_dir]/genode/[file tail $file]
++    lappend modules [file tail $file]
++}
++set assets [genode_dir]/build/headless-lab/early/browser-depot/lab/raw/web_browser/local
++foreach file { icudtl.dat headless_lib_data.pak headless_lib_strings.pak fonts.conf } {
++    copy_file $assets/$file [run_dir]/genode/$file
++    lappend modules $file
++}
++set fonts [genode_dir]/depot/genodelabs/raw/ttf-bitstream-vera-minimal/2019-02-25
++foreach file { Vera.ttf VeraMono.ttf } {
++    copy_file $fonts/$file [run_dir]/genode/$file
++    lappend modules $file
++}
++
++set config {
++config
+++ parent-provides
++  + service ROM
++  + service IRQ
++  + service IO_MEM
++  + service IO_PORT
++  + service PD
++  + service RM
++  + service CPU
++  + service LOG
+++ default | caps: 100 | ram: 1M
+++ start timer
++  + provides | + service Timer
++  + route | + any-service | + parent
+++ start pc_rtc
++  + provides | + service Rtc
++  + config
++  + route
++    + service Timer | + child timer
++    + any-service | + parent
++}
++# Start with the web_browser runtime reservation and account for the
++# additional seL4 mappings, one capability per 4 KiB page of ROM inputs.
++set caps 10000
++foreach binary [concat {mojo_renderer ld.lib.so} $modules] {
++    incr caps [expr {([file size [run_dir]/genode/$binary] + 4095) / 4096}]
++}
++puts "Content receives $caps capabilities per protection domain"
++foreach {name browser pid} {browser yes 1 renderer no 2} {
++    append config "
+++ start content_$name | caps: $caps | ram: 2G
++  + binary mojo_renderer
++  + config | browser: $browser
++    + vfs
++      + dir dev
++        + dir pipe | + pipe
++        + device log | + log
++        + device entropy | + jitterentropy
++        + device random | + xoroshiro | seed_path: /dev/entropy
++        + device urandom | + xoroshiro | seed_path: /dev/entropy
++        + device rtc | + rtc
++      + dir tmp | + ram
++      + dir assets
++        + rom icudtl.dat
++        + rom headless_lib_data.pak
++        + rom headless_lib_strings.pak
++      + dir fonts
++        + rom Vera.ttf
++        + rom VeraMono.ttf
++      + dir etc
++        + dir fonts
++          + rom fonts.conf | binary: no
++    + libc | stdout: /dev/log | stderr: /dev/log | pipe: /dev/pipe
++           | rng: /dev/urandom | rtc: /dev/rtc | pid: $pid
++      + mmap | align_log2: 21
++"
++    if {$name eq "browser"} { append config "  + provides | + service Transport\n" }
++    append config {
++  + route
++    + service ROM | unscoped_label: mojo_renderer | + parent
++    + service ROM | unscoped_label: ld.lib.so | + parent
++    + service PD  | + parent
++    + service CPU | + parent
++    + service RM  | + parent
++    + service LOG | + parent
++    + service Timer | + child timer
++    + service Rtc | + child pc_rtc
++}
++    if {$name eq "renderer"} { append config "    + service Transport | + child content_browser\n" }
++    foreach file $modules { append config "    + service ROM | label: $file | + parent\n" }
++}
++append config "-\n"
++install_config $config
++
++# The aggregate object is only needed until build_core links image.elf.
++# Do not retain it or the previous private disk across image generation.
++file delete -force [run_dir].img
++rename run_image pack_disk
++proc run_image { } {
++    file delete -force [run_dir].boot_modules.o
++    # Q35 places the first 2 GiB of guest RAM below the PCI hole. Leave
++    # half for GRUB and Bender, half for seL4's temporary ELF expansion.
++    set grub [run_dir]/boot/grub/grub.cfg
++    set fh [open $grub r]
++    set text [read $fh]
++    close $fh
++    set fh [open $grub w]
++    puts -nonewline $fh [string map [list "phys_max=256M" "phys_max=1G"] $text]
++    close $fh
++    pack_disk
++}
++build_boot_image { }
++set start [clock milliseconds]
++# The script-and-layout smoke test took 343 s on TCG under build load.
++# Allow one 360 s startup budget for the initial paint and another for
++# the round trip through input, layout and capture.
++run_genode_until {.*Content Viz repaint blue control white after click.*\n} 720
++assert {[regexp {ContentMain role=browser pid=1} $output]}
++assert {[regexp {Content dispatching renderer argc=} $output]}
++assert {[regexp {ContentMain role=renderer pid=2} $output]}
++assert {[regexp {Genode ChildThreadImpl accepted Content invitation pipes=3} $output]}
++assert {[regexp {Content browser committed expected document=1} $output]}
++assert {[regexp {Content browser pid=1 renderer pid=2 title=Genode split 137} $output]}
++assert {[regexp {Content Viz ARGB frame=274x274} $output]}
++assert {[regexp {Content Viz initial red control white sending click} $output]}
++puts "Content interactive document smoke test took [expr {[clock milliseconds] - $start}] ms"
+diff --git a/repos/gems/experiments/mojo_renderer/src/test/mojo_renderer/target.mk b/repos/gems/experiments/mojo_renderer/src/test/mojo_renderer/target.mk
+new file mode 100644
+index 0000000000000000000000000000000000000000..4a1c58b6c8dd1e59bf4e3819386adfb17bf5735b
+--- /dev/null
++++ b/repos/gems/experiments/mojo_renderer/src/test/mojo_renderer/target.mk
+@@ -0,0 +1,15 @@
++TARGET = mojo_renderer
++REQUIRES = x86_64
++LIBS = base libc libm stdcxx expat nss3
++
++# The private boot script links the stripped image directly into the ROM set.
++# Avoid materializing a second copy of Chromium in the debug directory.
++override DEBUG_DIR :=
++PRIVATE := $(abspath $(BUILD_BASE_DIR)/..)
++SRC_O := entry.o
++entry.o: $(PRIVATE)/obj/genode/main.o
++	$(VERBOSE)ln -sf $< $@
++
++EXT_OBJECTS += -Wl,--no-whole-archive -Wl,-s -Wl,--no-keep-memory \
++               -Wl,--gc-sections -Wl,@$(PRIVATE)/renderer.rsp
++$(TARGET): $(PRIVATE)/renderer.rsp $(PRG_DIR)/target.mk

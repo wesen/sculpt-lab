@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Chromium on seL4 · Browser comparison</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:3vw;font:16px/1.5 system-ui;color:#163334;background:#f6f8f6}
+h1,h2{line-height:1.1;letter-spacing:-.04em}h1{font-size:clamp(30px,4vw,56px);margin:12px 0}h2{margin:0}
+p{max-width:78ch;margin:12px 0 20px}section{margin:34px 0;padding-top:24px;border-top:1px solid #becdc9}
+header,article{display:flex;align-items:center;justify-content:space-between;gap:16px}
+small,figcaption,strong{font:bold 14px system-ui;color:#146759}input{accent-color:#00695d}label{cursor:pointer;margin-right:20px}
+.scroll{overflow:auto;margin-top:10px}article{position:relative}figure{margin:0;flex:1;min-width:0}
+figure div{overflow:hidden;position:relative;background:white}img{display:block;position:absolute}figcaption{padding:6px 0}
+.full:checked~.scroll article{width:calc(2 * var(--width) + 16px)}
+section>input:first-of-type:checked~.scroll article{display:block}
+section>input:first-of-type:checked~.scroll article figure+figure{position:absolute;inset:0}
+section>input:first-of-type:checked~.scroll article figure+figure div{opacity:.5}
+section>input:first-of-type:checked~.scroll article figure+figure figcaption{text-align:right}
+section>input:first-of-type:checked~.full:checked~.scroll article{width:var(--width)}
+@media(max-width:700px){article{display:block}header{align-items:start}small{flex:none}figcaption{font-size:12px}
+section>input:first-of-type:checked~.scroll article figure+figure figcaption{visibility:hidden}}
+</style>
+<main><strong>GENODE-010 &nbsp; / &nbsp; 17 December 2026</strong>
+<h1>Chromium on seL4</h1><p>Each pair uses the same content dimensions. The guest view excludes window decorations. Overlay uses 50% opacity so that both captures remain visible. Select original size to compare one image pixel per CSS pixel at 100% browser zoom.</p>
+<section id="pair1" style="--width:1024px">
+    <header><h2>Local test · Web</h2> <small>1024 × 932 px</small></header>
+    <p>The button occupies x 552–945 and y 402–447 in both images. Heading ink spans 426 and 434 pixels. Reply counters change on each visit.</p>
+    <input type="checkbox" id="overlay1"><label for="overlay1">Overlay guest on host</label>
+    <input type="checkbox" id="full1" class="full"><label for="full1">Original size</label>
+    <div class="scroll"><article><figure><figcaption>Chrome 138 · Linux</figcaption>
+      <div style="aspect-ratio:1024/932"><img style="width:100.0%;left:0.0%;top:0.0%" src="screenshots/chrome01-control-home.png" alt="chrome01-control-home"></div>
+    </figure><figure><figcaption>Web · Chromium without Qt · seL4</figcaption>
+      <div style="aspect-ratio:1024/932"><img style="width:187.5%;left:-3.125%;top:-12.231759656652361%" src="screenshots/stream-live.png" alt="stream-live"></div>
+    </figure></article></div></section>
+<section id="pair2" style="--width:1476px">
+    <header><h2>Local test · Falkon</h2> <small>1476 × 768 px</small></header>
+    <p>The button occupies x 778–1184 and y 402–447 in both images. Heading ink spans 426 and 435 pixels.</p>
+    <input type="checkbox" id="overlay2"><label for="overlay2">Overlay guest on host</label>
+    <input type="checkbox" id="full2" class="full"><label for="full2">Original size</label>
+    <div class="scroll"><article><figure><figcaption>Chrome 138 · Linux</figcaption>
+      <div style="aspect-ratio:1476/768"><img style="width:100.0%;left:0.0%;top:0.0%" src="screenshots/wide01-control-home.png" alt="wide01-control-home"></div>
+    </figure><figure><figcaption>Falkon · QtWebEngine · seL4</figcaption>
+      <div style="aspect-ratio:1476/768"><img style="width:130.08130081300814%;left:-10.16260162601626%;top:-25.0%" src="screenshots/qt-local-ready.png" alt="qt-local-ready"></div>
+    </figure></article></div></section>
+<section id="pair3" style="--width:1024px">
+    <header><h2>Amazon · Homepage</h2> <small>1024 × 932 px</small></header>
+    <p>Different visits. Both rendered the promotional strip and the category cards. The native guest reserves space for a scrollbar. Compare the header and the right edge.</p>
+    <input type="checkbox" id="overlay3"><label for="overlay3">Overlay guest on host</label>
+    <input type="checkbox" id="full3" class="full"><label for="full3">Original size</label>
+    <div class="scroll"><article><figure><figcaption>Chrome 138 · Linux</figcaption>
+      <div style="aspect-ratio:1024/932"><img style="width:100.0%;left:0.0%;top:0.0%" src="screenshots/chrome01-amazon-home.png" alt="chrome01-amazon-home"></div>
+    </figure><figure><figcaption>Web · Chromium without Qt · seL4</figcaption>
+      <div style="aspect-ratio:1024/932"><img style="width:187.5%;left:-3.125%;top:-12.231759656652361%" src="screenshots/heap-ps2-storefront.png" alt="heap-ps2-storefront"></div>
+    </figure></article></div></section>
+<section id="pair4" style="--width:1024px">
+    <header><h2>Amazon · Search results</h2> <small>1024 × 932 px</small></header>
+    <p>The query was raspberry pi pico. The host DOM contained 16 results. The guest painted the 1–16 range, filters, product photos, ratings and prices.</p>
+    <input type="checkbox" id="overlay4"><label for="overlay4">Overlay guest on host</label>
+    <input type="checkbox" id="full4" class="full"><label for="full4">Original size</label>
+    <div class="scroll"><article><figure><figcaption>Chrome 138 · Linux</figcaption>
+      <div style="aspect-ratio:1024/932"><img style="width:100.0%;left:0.0%;top:0.0%" src="screenshots/chrome01-amazon-submitted.png" alt="chrome01-amazon-submitted"></div>
+    </figure><figure><figcaption>Web · Chromium without Qt · seL4</figcaption>
+      <div style="aspect-ratio:1024/932"><img style="width:187.5%;left:-3.125%;top:-12.231759656652361%" src="screenshots/heap-search-first-link.png" alt="heap-search-first-link"></div>
+    </figure></article></div></section>
+<section id="pair5" style="--width:1476px">
+    <header><h2>Amazon · Different responses</h2> <small>1476 × 768 px</small></header>
+    <p>Host Chrome received a continuation screen. Falkon timed out first, then painted the storefront on reload. A pixel difference here cannot establish a CSS defect.</p>
+    <input type="checkbox" id="overlay5"><label for="overlay5">Overlay guest on host</label>
+    <input type="checkbox" id="full5" class="full"><label for="full5">Original size</label>
+    <div class="scroll"><article><figure><figcaption>Chrome 138 · Linux</figcaption>
+      <div style="aspect-ratio:1476/768"><img style="width:100.0%;left:0.0%;top:0.0%" src="screenshots/wide01-amazon-home.png" alt="wide01-amazon-home"></div>
+    </figure><figure><figcaption>Falkon · QtWebEngine · seL4</figcaption>
+      <div style="aspect-ratio:1476/768"><img style="width:130.08130081300814%;left:-10.16260162601626%;top:-25.0%" src="screenshots/qt-public2.png" alt="qt-public2"></div>
+    </figure></article></div></section>
+<section id="pair6" style="--width:1024px">
+    <header><h2>Wikipedia · Microkernel</h2> <small>1024 × 932 px</small></header>
+    <p>Compare the article heading, paragraph wrapping and diagram. Remote pages can vary between visits.</p>
+    <input type="checkbox" id="overlay6"><label for="overlay6">Overlay guest on host</label>
+    <input type="checkbox" id="full6" class="full"><label for="full6">Original size</label>
+    <div class="scroll"><article><figure><figcaption>Chrome 138 · Linux</figcaption>
+      <div style="aspect-ratio:1024/932"><img style="width:100.0%;left:0.0%;top:0.0%" src="screenshots/chrome01-wiki-home.png" alt="chrome01-wiki-home"></div>
+    </figure><figure><figcaption>Web · Chromium without Qt · seL4</figcaption>
+      <div style="aspect-ratio:1024/932"><img style="width:187.5%;left:-3.125%;top:-12.231759656652361%" src="screenshots/microkernel-settled.png" alt="microkernel-settled"></div>
+    </figure></article></div></section></main></html>

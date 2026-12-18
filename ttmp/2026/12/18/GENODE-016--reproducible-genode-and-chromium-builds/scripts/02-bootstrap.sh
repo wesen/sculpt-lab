@@ -1,0 +1,29 @@
+#!/bin/bash
+# From sculpt-lab/source. Only input archives and host tools may be reused.
+set -euo pipefail
+here=$(dirname "$(realpath "$0")")
+local=$here/../sources/local
+work=$PWD/build/clean16
+pin=fe65bf67fd33698c336ac0d78bed4b3822261492
+public=../genode-26.10/public
+mkdir -p "$local"
+sha256sum --check "$here/inputs.sha256"
+mkdir "$work"
+ln -s "$work" "$local/work"
+git archive "$pin" | tar -x -C "$work"
+overlay=repos/gems/experiments/blink/patches/third_party/openscreen/src/platform/base/error.h.patch
+install -D -m644 "$here/openscreen.patch" "$work/$overlay"
+install -D -m644 "$here/libphonenumber.patch" "$work/repos/gems/experiments/blink/patches/third_party/libphonenumber/BUILD.gn.patch"
+install -D -m644 "$here/distiller.patch" "$work/repos/gems/experiments/blink/patches/components/resources/components_resources.grd.patch"
+install -D -m644 "$here/ranker_example_util.patch" "$work/repos/gems/experiments/blink/patches/components/assist_ranker/ranker_example_util.cc.patch"
+printf '%s\n' "$pin" > "$local/revision"
+mkdir -p "$work/build/headless-lab/downloads" "$work/build/utils" "$work/build/venv"
+cp build/headless-lab/downloads/{invalidation,libphonenumber,omnibox-common,policy-resources,sync,third_party-libphonenumber,translate}.tar.gz "$work/build/headless-lab/downloads/"
+for path in cproc/api/{libc/2026-10-27,stdcxx/2026-09-28,nss3/2025-05-26,expat/2026-10-13,mesa-minimal/2026-10-13} cproc/src/qt6_webengine/2026-10-27-a; do
+    dest=$work/depot/${path%/*}
+    mkdir -p "$dest"
+    tar -xJf "$public/$path.tar.xz" -C "$dest"
+done
+test ! -e "$work/depot/cproc/bin"
+echo "Unpacked the pinned source and target headers"
+bash "$here/03-isolate.sh" python3 -B repos/gems/experiments/native_html/build-v8.py --prepare-only

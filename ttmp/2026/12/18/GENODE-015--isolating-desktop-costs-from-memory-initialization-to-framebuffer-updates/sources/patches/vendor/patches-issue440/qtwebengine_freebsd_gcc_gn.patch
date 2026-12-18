@@ -1,0 +1,22 @@
+qtwebengine_freebsd_gcc_gn.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/gn/build/gen.py |    2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/3rdparty/gn/build/gen.py b/src/3rdparty/gn/build/gen.py
+index afc1411dc8..cae1855d84 100755
+--- a/src/3rdparty/gn/build/gen.py
++++ b/src/3rdparty/gn/build/gen.py
+@@ -555,7 +555,7 @@ def WriteGNNinja(path, platform, host, options, args_list):
+       cflags.extend(['-Wrange-loop-analysis', '-Wextra-semi-stmt'])
+ 
+     if platform.is_linux() or platform.is_mingw() or platform.is_msys():
+-      ldflags.append('-Wl,--as-needed')
++      #ldflags.append('-Wl,--as-needed')
+ 
+       if not options.no_static_libstdcpp:
+         ldflags.append('-static-libstdc++')

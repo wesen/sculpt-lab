@@ -1,0 +1,33 @@
+qtwebengine_genode_mmap_map_fixed.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+Fix the following error:
+
+Error: mmap for fixed predefined address not supported yet
+---
+ .../page_allocator_internals_posix.h               |    4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h b/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
+index bedfaa52f7..d78f3dcd0a 100644
+--- a/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
++++ b/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
+@@ -370,6 +370,9 @@ bool DecommitAndZeroSystemPagesInternal(uintptr_t address,
+   // new mapping is established." As a consequence, the memory will be
+   // zero-initialized on next access.
+   void* ptr = reinterpret_cast<void*>(address);
++#ifdef OS_GENODE
++  memset(ptr, 0, length);
++#else
+   void* ret = mmap(ptr, length, PROT_NONE,
+                    MAP_FIXED | MAP_ANONYMOUS | MAP_PRIVATE, fd, 0);
+   if (ret == MAP_FAILED) {
+@@ -383,6 +386,7 @@ bool DecommitAndZeroSystemPagesInternal(uintptr_t address,
+   // Since we just remapped the region, need to set is name again.
+ #if defined(LINUX_NAME_REGION)
+   NameRegion(ret, length, page_tag);
++#endif
+ #endif
+   return true;
+ }

@@ -1,0 +1,33 @@
+--- a/mojo/public/cpp/platform/platform_handle.cc
++++ b/mojo/public/cpp/platform/platform_handle.cc
+@@ -130,0 +131,3 @@
++#if BUILDFLAG(IS_GENODE)
++  genode_ = std::move(other.genode_);
++#endif
+@@ -159,0 +163,7 @@
++#if BUILDFLAG(IS_GENODE)
++    if (handle.is_genode()) {
++      out_handle->type = MOJO_PLATFORM_HANDLE_TYPE_GENODE;
++      out_handle->value = reinterpret_cast<uintptr_t>(handle.TakeGenode().release());
++      break;
++    }
++#endif
+@@ -202,0 +213,5 @@
++#if BUILDFLAG(IS_GENODE)
++  if (handle->type == MOJO_PLATFORM_HANDLE_TYPE_GENODE)
++    return PlatformHandle(base::ScopedGenodeHandle(
++        reinterpret_cast<base::GenodeHandle*>(handle->value)));
++#endif
+@@ -242,0 +258,3 @@
++#if BUILDFLAG(IS_GENODE)
++  genode_.reset();
++#endif
+@@ -259,0 +278,3 @@
++#if BUILDFLAG(IS_GENODE)
++  std::ignore = genode_.release();
++#endif
+@@ -262,0 +284,4 @@
++#if BUILDFLAG(IS_GENODE)
++  if (is_genode())
++    return PlatformHandle(base::CloneGenodeHandle(genode_.get()));
++#endif

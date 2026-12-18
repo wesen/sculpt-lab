@@ -1,0 +1,18 @@
+--- a/content/child/child_thread_impl.cc
++++ b/content/child/child_thread_impl.cc
+@@ -108,0 +109,5 @@
++#if BUILDFLAG(IS_GENODE)
++#include <cstdio>
++#include "native_launch.h"
++#endif
++
+@@ -240,0 +246,2 @@
++#elif BUILDFLAG(IS_GENODE)
++  endpoint = genode_renderer::Endpoint();
+@@ -655,0 +663,6 @@
++#if BUILDFLAG(IS_GENODE)
++    CHECK(child_process_pipe_for_receiver && child_process_host_pipe_for_remote);
++    CHECK(!options.with_legacy_ipc_channel || legacy_ipc_bootstrap_pipe);
++    std::fprintf(stderr, "Genode ChildThreadImpl accepted Content invitation pipes=%d\n",
++                 options.with_legacy_ipc_channel ? 3 : 2);
++#endif

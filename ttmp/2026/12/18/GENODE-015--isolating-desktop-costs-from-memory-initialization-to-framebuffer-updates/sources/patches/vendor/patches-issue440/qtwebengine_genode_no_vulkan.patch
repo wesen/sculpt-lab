@@ -1,0 +1,111 @@
+qtwebengine_genode_no_vulkan.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+Fix the following error:
+
+/.../ld: cannot find -lpthread: No such file or directory
+/.../ld: cannot find -lstdc++: No such file or directory
+/.../ld: cannot find -lm: No such file or directory
+---
+ src/3rdparty/chromium/chrome/BUILD.gn              |    4 ++--
+ .../chromium/third_party/angle/gni/angle.gni       |   12 ++++++------
+ .../vulkan-deps/vulkan-loader/src/BUILD.gn         |    4 ++--
+ 3 files changed, 10 insertions(+), 10 deletions(-)
+
+diff --git a/src/3rdparty/chromium/chrome/BUILD.gn b/src/3rdparty/chromium/chrome/BUILD.gn
+index f5dea7b5c2..5b662db0c0 100644
+--- a/src/3rdparty/chromium/chrome/BUILD.gn
++++ b/src/3rdparty/chromium/chrome/BUILD.gn
+@@ -1736,7 +1736,7 @@ if (is_linux || is_chromeos) {
+       if (is_linux) {
+         deps += [ ":swiftshader_vk_symbols" ]
+       }
+-      if (!is_chromeos) {
++      if (!is_chromeos && !is_freebsd) {
+         deps += [ ":angle_libvulkan_symbols" ]
+       }
+       if (build_with_internal_optimization_guide) {
+@@ -1803,7 +1803,7 @@ if (is_linux || is_chromeos) {
+ 
+       deps = [ "//third_party/angle:libGLESv2" ]
+     }
+-    if (!is_chromeos) {
++    if (!is_chromeos && !is_freebsd) {
+       extract_symbols("angle_libvulkan_symbols") {
+         binary = "$root_out_dir/libvulkan.so.1"
+ 
+diff --git a/src/3rdparty/chromium/third_party/angle/gni/angle.gni b/src/3rdparty/chromium/third_party/angle/gni/angle.gni
+index 42a98dbc42..4069082064 100644
+--- a/src/3rdparty/chromium/third_party/angle/gni/angle.gni
++++ b/src/3rdparty/chromium/third_party/angle/gni/angle.gni
+@@ -68,7 +68,7 @@ if (angle_has_build) {
+     angle_use_x11 = ozone_platform_x11 && !is_ggp && (is_linux || is_chromeos)
+     angle_use_wayland =
+         ozone_platform_wayland && !is_ggp && is_linux && !is_castos
+-    angle_use_vulkan_display = (is_linux || is_chromeos) && !is_ggp
++    angle_use_vulkan_display = (is_linux || is_chromeos) && !is_ggp && false
+   }
+ } else {
+   declare_args() {
+@@ -89,7 +89,7 @@ if (angle_has_build) {
+   }
+ 
+   declare_args() {
+-    angle_use_vulkan_display = (is_linux || is_chromeos) && !is_ggp
++    angle_use_vulkan_display = (is_linux || is_chromeos) && !is_ggp && false
+   }
+ }
+ 
+@@ -137,7 +137,7 @@ declare_args() {
+   }
+ 
+   # Vulkan loader is statically linked on Mac. http://anglebug.com/4477
+-  angle_shared_libvulkan = !is_mac
++  angle_shared_libvulkan = !is_mac && !is_freebsd
+ 
+   # There's no "is_winuwp" helper in BUILDCONFIG.gn, so we define one ourselves
+   angle_is_winuwp = is_win && target_os == "winuwp"
+@@ -170,9 +170,9 @@ declare_args() {
+   angle_enable_d3d9 = is_win && !angle_is_winuwp
+   angle_enable_d3d11 = is_win
+   angle_enable_gl =
+-      (ozone_platform_gbm || ozone_platform_wayland || !is_linux ||
++      ((ozone_platform_gbm || ozone_platform_wayland || !is_linux ||
+        ((angle_use_x11 && !is_chromeos) || angle_use_wayland || is_castos)) &&
+-      !is_fuchsia && !angle_is_winuwp && !is_ggp && !is_win_arm64
++      !is_fuchsia && !angle_is_winuwp && !is_ggp && !is_win_arm64) || true
+ 
+   angle_enable_vulkan =
+       angle_has_build &&
+@@ -180,7 +180,7 @@ declare_args() {
+       ((is_win && !angle_is_winuwp) ||
+        ((is_linux || is_chromeos) &&
+         (angle_use_x11 || angle_use_wayland || angle_use_vulkan_display)) ||
+-       is_android || is_fuchsia || is_ggp || is_mac)
++       is_android || is_fuchsia || is_ggp || is_mac) && false
+ 
+   # When set to true, ANGLE will not use VK_KHR_surface and VK_KHR_swapchain
+   # extensions. Content can be rendered only off-screen.
+diff --git a/src/3rdparty/chromium/third_party/vulkan-deps/vulkan-loader/src/BUILD.gn b/src/3rdparty/chromium/third_party/vulkan-deps/vulkan-loader/src/BUILD.gn
+index 02d2685122..f0de0b5c08 100644
+--- a/src/3rdparty/chromium/third_party/vulkan-deps/vulkan-loader/src/BUILD.gn
++++ b/src/3rdparty/chromium/third_party/vulkan-deps/vulkan-loader/src/BUILD.gn
+@@ -25,7 +25,7 @@ if (is_fuchsia) {
+   import("//build/sdk/sdk_documentation.gni")
+ }
+ 
+-if (!is_android) {
++if (!is_android && !is_freebsd) {
+   vulkan_undefine_configs = []
+ }
+ if (is_win) {
+@@ -91,7 +91,7 @@ config("vulkan_loader_config") {
+   }
+ }
+ 
+-if (!is_android) {
++if (!is_android && !is_freebsd) {
+   if (is_fuchsia) {
+     library_type = "sdk_shared_library"
+   } else if (vulkan_loader_shared) {

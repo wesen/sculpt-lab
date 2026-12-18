@@ -1,0 +1,24 @@
+qtwebengine_genode_rdynamic.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+Fix the following error:
+
+genode-x86-g++: error: unrecognized command-line option '-rdynamic'
+---
+ .../chromium/build/config/compiler/BUILD.gn        |    2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/3rdparty/chromium/build/config/compiler/BUILD.gn b/src/3rdparty/chromium/build/config/compiler/BUILD.gn
+index 8629a997bb..789d620560 100644
+--- a/src/3rdparty/chromium/build/config/compiler/BUILD.gn
++++ b/src/3rdparty/chromium/build/config/compiler/BUILD.gn
+@@ -2369,7 +2369,7 @@ config("no_rtti") {
+ config("export_dynamic") {
+   # TODO(crbug.com/1052397): Revisit after target_os flip is completed.
+   if (is_linux || is_chromeos_lacros || export_libcxxabi_from_executables) {
+-    ldflags = [ "-rdynamic" ]
++    #ldflags = [ "-rdynamic" ]
+   }
+ }
+ 

@@ -1,0 +1,28 @@
+qtwebengine_genode_no_futimes.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/chromium/base/files/file_posix.cc |    5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/src/3rdparty/chromium/base/files/file_posix.cc b/src/3rdparty/chromium/base/files/file_posix.cc
+index 0808bb0e3a..e76adca7c8 100644
+--- a/src/3rdparty/chromium/base/files/file_posix.cc
++++ b/src/3rdparty/chromium/base/files/file_posix.cc
+@@ -69,9 +69,14 @@ int CallFutimes(PlatformFile file, const struct timeval times[2]) {
+   ts_times[1].tv_nsec = times[1].tv_usec * 1000;
+ 
+   return futimens(file, ts_times);
++#else
++#if BUILDFLAG(IS_GENODE)
++  errno = ENOSYS;
++  return -1;
+ #else
+   return futimes(file, times);
+ #endif
++#endif
+ }
+ 
+ #if !BUILDFLAG(IS_FUCHSIA)

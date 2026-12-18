@@ -1,0 +1,50 @@
+qtwebengine_freebsd_crossbuild_no_execinfo.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/chromium/base/BUILD.gn                |    2 +-
+ src/3rdparty/chromium/v8/BUILD.gn                  |    2 +-
+ .../v8/src/base/debug/stack_trace_posix.cc         |    2 +-
+ 3 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/src/3rdparty/chromium/base/BUILD.gn b/src/3rdparty/chromium/base/BUILD.gn
+index 1b8904d46b..628dfcb0b7 100644
+--- a/src/3rdparty/chromium/base/BUILD.gn
++++ b/src/3rdparty/chromium/base/BUILD.gn
+@@ -1135,7 +1135,7 @@ jumbo_component("base") {
+     libs += [ "kvm" ]
+   }
+ 
+-  if (is_freebsd) {
++  if (is_freebsd && false) {
+     libs += [
+       "execinfo",
+       "util",
+diff --git a/src/3rdparty/chromium/v8/BUILD.gn b/src/3rdparty/chromium/v8/BUILD.gn
+index 70954b0bea..831388836f 100644
+--- a/src/3rdparty/chromium/v8/BUILD.gn
++++ b/src/3rdparty/chromium/v8/BUILD.gn
+@@ -6459,7 +6459,7 @@ v8_component("v8_libbase") {
+       "src/base/debug/stack_trace_posix.cc",
+       "src/base/platform/platform-freebsd.cc",
+     ]
+-    libs = [ "execinfo" ]
++#    libs = [ "execinfo" ]
+   } else if (current_os == "aix") {
+     sources += [
+       "src/base/debug/stack_trace_posix.cc",
+diff --git a/src/3rdparty/chromium/v8/src/base/debug/stack_trace_posix.cc b/src/3rdparty/chromium/v8/src/base/debug/stack_trace_posix.cc
+index 0a22cc8a59..53e692a6d8 100644
+--- a/src/3rdparty/chromium/v8/src/base/debug/stack_trace_posix.cc
++++ b/src/3rdparty/chromium/v8/src/base/debug/stack_trace_posix.cc
+@@ -25,7 +25,7 @@
+ #include <string>
+ #include <vector>
+ 
+-#if V8_LIBC_GLIBC || V8_LIBC_BSD || V8_LIBC_UCLIBC || V8_OS_SOLARIS
++#if (V8_LIBC_GLIBC || V8_LIBC_BSD || V8_LIBC_UCLIBC || V8_OS_SOLARIS) && 0
+ #define HAVE_EXECINFO_H 1
+ #endif
+ 

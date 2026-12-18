@@ -1,0 +1,166 @@
+qtwebengine_genode_gcc14.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ .../public/browser/mhtml_generation_result.h       |    1 +
+ .../chromium/extensions/browser/path_util.h        |    2 ++
+ .../command_buffer/service/gles2_cmd_decoder.cc    |    4 ++++
+ .../chromium/media/base/video_transformation.h     |    1 +
+ .../platform/wtf/text/string_concatenate.h         |   14 +++++++-------
+ .../src/trace_processor/db/column/utils.cc         |    2 ++
+ .../chromium/ui/accessibility/ax_text_attributes.h |    1 +
+ 7 files changed, 18 insertions(+), 7 deletions(-)
+
+diff --git a/src/3rdparty/chromium/content/public/browser/mhtml_generation_result.h b/src/3rdparty/chromium/content/public/browser/mhtml_generation_result.h
+index 53f72ac455..c392296222 100644
+--- a/src/3rdparty/chromium/content/public/browser/mhtml_generation_result.h
++++ b/src/3rdparty/chromium/content/public/browser/mhtml_generation_result.h
+@@ -5,6 +5,7 @@
+ #ifndef CONTENT_PUBLIC_BROWSER_MHTML_GENERATION_RESULT_H_
+ #define CONTENT_PUBLIC_BROWSER_MHTML_GENERATION_RESULT_H_
+ 
++#include <cstdint>
+ #include <optional>
+ #include <string>
+ 
+diff --git a/src/3rdparty/chromium/extensions/browser/path_util.h b/src/3rdparty/chromium/extensions/browser/path_util.h
+index 8839471b81..8a452a9842 100644
+--- a/src/3rdparty/chromium/extensions/browser/path_util.h
++++ b/src/3rdparty/chromium/extensions/browser/path_util.h
+@@ -5,6 +5,8 @@
+ #ifndef EXTENSIONS_BROWSER_PATH_UTIL_H_
+ #define EXTENSIONS_BROWSER_PATH_UTIL_H_
+ 
++#include <cstdint>
++
+ #include "base/files/file_path.h"
+ #include "base/functional/callback_forward.h"
+ 
+diff --git a/src/3rdparty/chromium/gpu/command_buffer/service/gles2_cmd_decoder.cc b/src/3rdparty/chromium/gpu/command_buffer/service/gles2_cmd_decoder.cc
+index 8e0f491aa3..bc4ea523be 100644
+--- a/src/3rdparty/chromium/gpu/command_buffer/service/gles2_cmd_decoder.cc
++++ b/src/3rdparty/chromium/gpu/command_buffer/service/gles2_cmd_decoder.cc
+@@ -6864,6 +6864,8 @@ GLenum GLES2DecoderImpl::AdjustGetPname(GLenum pname) {
+   return pname;
+ }
+ 
++#pragma GCC diagnostic push
++#pragma GCC diagnostic ignored "-Warray-bounds"
+ void GLES2DecoderImpl::DoGetBooleanv(GLenum pname,
+                                      GLboolean* params,
+                                      GLsizei params_size) {
+@@ -6935,6 +6937,8 @@ void GLES2DecoderImpl::DoGetInteger64v(GLenum pname,
+   }
+ }
+ 
++#pragma GCC diagnostic pop
++
+ void GLES2DecoderImpl::DoGetIntegerv(GLenum pname,
+                                      GLint* params,
+                                      GLsizei params_size) {
+diff --git a/src/3rdparty/chromium/media/base/video_transformation.h b/src/3rdparty/chromium/media/base/video_transformation.h
+index 3b42329f93..77a2fb0499 100644
+--- a/src/3rdparty/chromium/media/base/video_transformation.h
++++ b/src/3rdparty/chromium/media/base/video_transformation.h
+@@ -5,6 +5,7 @@
+ #ifndef MEDIA_BASE_VIDEO_TRANSFORMATION_H_
+ #define MEDIA_BASE_VIDEO_TRANSFORMATION_H_
+ 
++#include <cstdint>
+ #include <string>
+ 
+ #include "base/numerics/math_constants.h"
+diff --git a/src/3rdparty/chromium/third_party/blink/renderer/platform/wtf/text/string_concatenate.h b/src/3rdparty/chromium/third_party/blink/renderer/platform/wtf/text/string_concatenate.h
+index 3351385e7f..981ab98b53 100644
+--- a/src/3rdparty/chromium/third_party/blink/renderer/platform/wtf/text/string_concatenate.h
++++ b/src/3rdparty/chromium/third_party/blink/renderer/platform/wtf/text/string_concatenate.h
+@@ -45,7 +45,7 @@ class StringTypeAdapter<char> {
+   DISALLOW_NEW();
+ 
+  public:
+-  explicit StringTypeAdapter<char>(char buffer) : buffer_(buffer) {}
++  explicit StringTypeAdapter(char buffer) : buffer_(buffer) {}
+ 
+   unsigned length() const { return 1; }
+   bool Is8Bit() const { return true; }
+@@ -62,7 +62,7 @@ class StringTypeAdapter<LChar> {
+   DISALLOW_NEW();
+ 
+  public:
+-  explicit StringTypeAdapter<LChar>(LChar buffer) : buffer_(buffer) {}
++  explicit StringTypeAdapter(LChar buffer) : buffer_(buffer) {}
+ 
+   unsigned length() const { return 1; }
+   bool Is8Bit() const { return true; }
+@@ -79,7 +79,7 @@ class StringTypeAdapter<UChar> {
+   DISALLOW_NEW();
+ 
+  public:
+-  explicit StringTypeAdapter<UChar>(UChar buffer) : buffer_(buffer) {}
++  explicit StringTypeAdapter(UChar buffer) : buffer_(buffer) {}
+ 
+   unsigned length() const { return 1; }
+   bool Is8Bit() const { return buffer_ <= 0xff; }
+@@ -100,7 +100,7 @@ class WTF_EXPORT StringTypeAdapter<char*> {
+   DISALLOW_NEW();
+ 
+  public:
+-  explicit StringTypeAdapter<char*>(char* buffer)
++  explicit StringTypeAdapter(char* buffer)
+       : StringTypeAdapter(buffer, strlen(buffer)) {}
+ 
+   unsigned length() const { return length_; }
+@@ -121,7 +121,7 @@ class WTF_EXPORT StringTypeAdapter<LChar*> {
+   DISALLOW_NEW();
+ 
+  public:
+-  explicit StringTypeAdapter<LChar*>(LChar* buffer);
++  explicit StringTypeAdapter(LChar* buffer);
+ 
+   unsigned length() const { return length_; }
+   bool Is8Bit() const { return true; }
+@@ -157,7 +157,7 @@ class WTF_EXPORT StringTypeAdapter<const char*> {
+   DISALLOW_NEW();
+ 
+  public:
+-  explicit StringTypeAdapter<const char*>(const char* buffer);
++  explicit StringTypeAdapter(const char* buffer);
+ 
+   unsigned length() const { return length_; }
+   bool Is8Bit() const { return true; }
+@@ -175,7 +175,7 @@ class WTF_EXPORT StringTypeAdapter<const LChar*> {
+   DISALLOW_NEW();
+ 
+  public:
+-  explicit StringTypeAdapter<const LChar*>(const LChar* buffer);
++  explicit StringTypeAdapter(const LChar* buffer);
+ 
+   unsigned length() const { return length_; }
+   bool Is8Bit() const { return true; }
+diff --git a/src/3rdparty/chromium/third_party/perfetto/src/trace_processor/db/column/utils.cc b/src/3rdparty/chromium/third_party/perfetto/src/trace_processor/db/column/utils.cc
+index 68155ca031..d99500f7b2 100644
+--- a/src/3rdparty/chromium/third_party/perfetto/src/trace_processor/db/column/utils.cc
++++ b/src/3rdparty/chromium/third_party/perfetto/src/trace_processor/db/column/utils.cc
+@@ -14,6 +14,8 @@
+  * limitations under the License.
+  */
+ 
++#include <cmath>
++
+ #include "src/trace_processor/db/column/utils.h"
+ 
+ namespace perfetto {
+diff --git a/src/3rdparty/chromium/ui/accessibility/ax_text_attributes.h b/src/3rdparty/chromium/ui/accessibility/ax_text_attributes.h
+index 4c05e5a1e5..72b67ba191 100644
+--- a/src/3rdparty/chromium/ui/accessibility/ax_text_attributes.h
++++ b/src/3rdparty/chromium/ui/accessibility/ax_text_attributes.h
+@@ -5,6 +5,7 @@
+ #ifndef UI_ACCESSIBILITY_AX_TEXT_ATTRIBUTES_H_
+ #define UI_ACCESSIBILITY_AX_TEXT_ATTRIBUTES_H_
+ 
++#include <cstdint>
+ #include <string>
+ #include <vector>
+ 

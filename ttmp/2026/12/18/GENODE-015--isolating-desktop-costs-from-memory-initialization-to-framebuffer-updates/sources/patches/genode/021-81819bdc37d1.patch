@@ -1,0 +1,133 @@
+diff --git a/repos/gems/experiments/js_services/build b/repos/gems/experiments/js_services/build
+index b5f0506fd5fe8fdcf65f2e45d43fd8a8a11e1237..f648c58d22c439227b70b78e7da896d0b874acb3 100755
+--- a/repos/gems/experiments/js_services/build
++++ b/repos/gems/experiments/js_services/build
+@@ -43,7 +43,11 @@ install_role() {
+         cp "$src/raw/service.config" "$raw/"
+     fi
+     printf %s "$role" >"$raw/role"
+-    cp "$src/raw/$role.js" "$raw/service.js"
++    if [[ $role == store || $role == console ]]; then
++        cat "$src/raw/protocol.js" "$src/raw/$role.js" >"$raw/service.js"
++    else
++        cp "$src/raw/$role.js" "$raw/service.js"
++    fi
+ }
+ install_role store 'file_system | label: recall | writeable: yes' 'rom request' 'report state'
+ install_role notices 'rom state' 'report notice'
+diff --git a/repos/gems/experiments/js_services/raw/console.js b/repos/gems/experiments/js_services/raw/console.js
+index 004e110c5247f90d96c5787febbf978b6fa5403a..3bea4cb910195e3dd26d0179a8a77e21948a5261 100644
+--- a/repos/gems/experiments/js_services/raw/console.js
++++ b/repos/gems/experiments/js_services/raw/console.js
+@@ -5,7 +5,11 @@
+   const parse = JSON.parse, stringify = JSON.stringify, evaluate = eval
+   return (topic, bytes) => {
+     if (topic === "state") collection = parse(bytes)
+-    if (topic === "evaluate") pending = parse(bytes)
++    if (topic === "evaluate") {
++      const request = parse(bytes)
++      if (!protocol.valid(request) || typeof request.source !== "string") return
++      pending = request
++    }
+     if (!pending || !collection || pending.atRevision > collection.revision) return
+     const {generation, seq, source} = pending
+     pending = null
+@@ -28,7 +32,7 @@
+       result.text = String(error)
+     }
+     let response = stringify(result)
+-    if (unescape(encodeURIComponent(response)).length >= 4096) {
++    if (!protocol.fits(response)) {
+       result = {generation, seq, text: "Output exceeds the Report buffer"}
+       response = stringify(result)
+     }
+diff --git a/repos/gems/experiments/js_services/raw/protocol.js b/repos/gems/experiments/js_services/raw/protocol.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..c3050de01600e9684143f0f9deb8ced951405f4a
+--- /dev/null
++++ b/repos/gems/experiments/js_services/raw/protocol.js
+@@ -0,0 +1,15 @@
++/* Shared by the two consumers of panel requests. The default Genode Report
++   buffer is 4096 bytes. Every record also carries its final NUL. */
++const protocol = (() => {
++  "use strict"
++  const escape = encodeURIComponent, decode = unescape
++  const maxGeneration = "f".repeat(32) // a 128-bit identifier in hexadecimal
++  return Object.freeze({
++    fits: text => text.length < 4096 && decode(escape(text)).length < 4096,
++    valid: value => value && typeof value.generation === "string" &&
++      /^[A-Za-z0-9_-]{1,32}$/.test(value.generation) &&
++      Number.isSafeInteger(value.seq) && value.seq > 0,
++    maxGeneration
++  })
++})()
++;
+diff --git a/repos/gems/experiments/js_services/raw/store.js b/repos/gems/experiments/js_services/raw/store.js
+index fbf4337f3c63eca7d182caaab4e3b898be13d30a..412df4a30e0da1b7c7b899ff3b9c31c1d007e2a4 100644
+--- a/repos/gems/experiments/js_services/raw/store.js
++++ b/repos/gems/experiments/js_services/raw/store.js
+@@ -2,6 +2,15 @@
+ (() => {
+   "use strict"
+   let state
++  const badItem = "Check the action and item"
++  function fits(items) {
++    // Even after a short generation, a later editor may need a full-width ack.
++    return protocol.fits(JSON.stringify({
++      revision: Number.MAX_SAFE_INTEGER,
++      ack: {generation: protocol.maxGeneration, seq: Number.MAX_SAFE_INTEGER, error: badItem},
++      items
++    }))
++  }
+   function validItem(item) {
+     return item && typeof item.url === "string" && /^https?:\/\/[^\s]+$/i.test(item.url) &&
+       typeof item.title === "string" && typeof item.note === "string"
+@@ -14,13 +23,13 @@
+     if (topic === "restore") {
+       state = JSON.parse(bytes) ?? {revision: 0, ack: null, items: []}
+       if (!Number.isSafeInteger(state.revision) || !Array.isArray(state.items) ||
+-          !state.items.every(validItem)) throw Error("Invalid collection file")
++          !state.items.every(validItem) || !fits(state.items) ||
++          (state.ack !== null && !protocol.valid(state.ack))) throw Error("Invalid collection file")
+       return output("restore")
+     }
+     const command = JSON.parse(bytes)
++    if (!protocol.valid(command)) return
+     const {generation, seq, action, url, title, note = ""} = command
+-    if (typeof generation !== "string" || !generation || !Number.isSafeInteger(seq) || seq < 1)
+-      return
+     if (generation === state.ack?.generation && seq <= state.ack.seq) return output("replay")
+     const items = state.items.slice()
+     const index = items.findIndex(item => item.url === url)
+@@ -31,14 +40,10 @@
+       items[index] = {...items[index], note}
+     } else if (action === "remove" && index !== -1) {
+       items.splice(index, 1)
+-    } else error = "Check the action and item"
++    } else error = badItem
+     const changed = JSON.stringify(items) !== JSON.stringify(state.items)
+     const candidate = {revision: state.revision + Number(changed), ack: {generation, seq}, items}
+-    // Reserve enough space for the next acknowledgement even when full.
+-    const full = JSON.stringify({...candidate, ack: {
+-      generation, seq: Number.MAX_SAFE_INTEGER, error: "Collection full"
+-    }})
+-    if (unescape(encodeURIComponent(full)).length >= 4096) error = "Collection full"
++    if (!fits(items)) error = "Collection full"
+     state = error ? {...state, ack: {generation, seq, error}} : candidate
+     return output(error || action)
+   }
+diff --git a/repos/gems/experiments/js_services/src/app/js_service/main.cc b/repos/gems/experiments/js_services/src/app/js_service/main.cc
+index acb7053e87a2286796211ac180f9a8615d21b46d..4834e80503af01a9ed14796070514e0a859f7355 100644
+--- a/repos/gems/experiments/js_services/src/app/js_service/main.cc
++++ b/repos/gems/experiments/js_services/src/app/js_service/main.cc
+@@ -68,8 +68,8 @@ struct Engine {
+         v8::Context::Scope scope(ctx);
+         v8::TryCatch caught(isolate);
+         if (fn(ctx)) return;
+-        if (caught.HasCaught() && caught.Message()->GetLineNumber(ctx).IsJust())
+-            Genode::error("service.js line ", caught.Message()->GetLineNumber(ctx).FromJust());
++        if (caught.HasCaught() && !caught.Message().IsEmpty())
++            Genode::error("service.js line ", caught.Message()->GetLineNumber(ctx).FromMaybe(0));
+         throw Failure {"service script"};
+     }
+     Engine() {

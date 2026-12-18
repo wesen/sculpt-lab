@@ -1,0 +1,18 @@
+--- a/mojo/core/shared_buffer_dispatcher.cc
++++ b/mojo/core/shared_buffer_dispatcher.cc
+@@ -150 +150 @@
+-    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL)
++    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL) && !BUILDFLAG(IS_GENODE)
+@@ -266,0 +267,4 @@
++#if BUILDFLAG(IS_GENODE)
++      if (!region_.ConvertToUnsafe())
++        return MOJO_RESULT_RESOURCE_EXHAUSTED;
++#else
+@@ -277,0 +282 @@
++#endif
+@@ -329 +334 @@
+-    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL)
++    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL) && !BUILDFLAG(IS_GENODE)
+@@ -369 +374 @@
+-    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL)
++    !BUILDFLAG(MOJO_USE_APPLE_CHANNEL) && !BUILDFLAG(IS_GENODE)

@@ -1,0 +1,27 @@
+qtwebengine_freebsd_crossbuild_flags.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/host/BUILD.toolchain.gn.in |    7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/src/host/BUILD.toolchain.gn.in b/src/host/BUILD.toolchain.gn.in
+index 346e0d40f2..103bc1805f 100644
+--- a/src/host/BUILD.toolchain.gn.in
++++ b/src/host/BUILD.toolchain.gn.in
+@@ -6,9 +6,10 @@ gcc_toolchain("@GN_TOOLCHAIN@") {
+   ld = "@CMAKE_CXX_COMPILER@"
+   ar = "@CMAKE_AR@"
+   nm = "@CMAKE_NM@"
+-  extra_cppflags = "-isystem /usr/local/include"
+-  extra_cxxflags = "-O2 -pipe -fstack-protector-strong -isystem /usr/local/include -fno-strict-aliasing  -isystem /usr/local/include "
+-  extra_ldflags = " -Wl,--undefined-version -fstack-protector-strong -L/usr/local/lib "
++  extra_cppflags = "@CMAKE_CPP_FLAGS@"
++  extra_cflags = "@CMAKE_C_FLAGS@"
++  extra_cxxflags = "@CMAKE_CXX_FLAGS@"
++  extra_ldflags = "@CMAKE_LD_FLAGS@"
+   toolchain_args = {
+     current_os = "@GN_OS@"
+     current_cpu = "@GN_CPU@"

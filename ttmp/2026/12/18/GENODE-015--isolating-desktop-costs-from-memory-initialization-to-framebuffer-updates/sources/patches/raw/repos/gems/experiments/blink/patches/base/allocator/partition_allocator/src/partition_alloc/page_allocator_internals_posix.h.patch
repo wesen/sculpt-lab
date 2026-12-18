@@ -1,0 +1,41 @@
+--- a/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
++++ b/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
+@@ -19,0 +20,4 @@
++#if defined(OS_GENODE)
++#include "genode_pool/pool.h"
++#include "partition_alloc/partition_address_space.h"
++#endif
+@@ -198,0 +203,9 @@
++#if BUILDFLAG(HAS_64_BIT_POINTERS) && BUILDFLAG(GLUE_CORE_POOLS)
++  // PartitionAddressSpace::Init reserves this aligned pair of pools once.
++  // The component backs only accessible parts of the reservation with RAM.
++  if (!hint && fd == -1 && page_tag == PageTag::kPartitionAlloc &&
++      accessibility.permissions == PageAccessibilityConfiguration::kInaccessible &&
++      length == PartitionAddressSpace::CorePoolsSize()) {
++    return genode_pa_reserve(length);
++  }
++#endif
+@@ -227 +240,7 @@
+-  return true;
++  // Preserve the platform's existing behaviour for unrelated allocations.
++  using Access = PageAccessibilityConfiguration;
++  const auto permissions = accessibility.permissions;
++  const int mode = permissions == Access::kInaccessible ? 0 :
++                   permissions == Access::kReadWrite ||
++                   permissions == Access::kReadWriteTagged ? 1 : -1;
++  return genode_pa_set(address, length, mode) >= 0;
+@@ -246 +265,3 @@
+-#if !defined(OS_GENODE)
++#if defined(OS_GENODE)
++  PA_CHECK(TrySetSystemPagesAccessInternal(address, length, accessibility));
++#else
+@@ -283,0 +305,4 @@
++  const int released = genode_pa_release(address, length);
++  PA_CHECK(released >= 0);
++  if (released)
++    return;
+@@ -373,0 +399,4 @@
++  // A superpage contains unmapped guards. Drop its backing as a unit.
++  const int dropped = genode_pa_zero(address, length);
++  if (dropped)
++    return dropped > 0;

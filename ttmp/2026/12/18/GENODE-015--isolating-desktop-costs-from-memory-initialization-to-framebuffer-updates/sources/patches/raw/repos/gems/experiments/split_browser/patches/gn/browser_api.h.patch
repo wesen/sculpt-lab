@@ -1,0 +1,8 @@
+--- a/gn/browser_api.h
++++ b/gn/browser_api.h
+@@ -2 +2 @@
+-// All pointers are borrowed until browser_main returns. Callbacks run on the
++// All pointers are borrowed until ContentMain returns. Callbacks run on the
+@@ -30 +30 @@
+-extern "C" int browser_main(const Browser_view *);
++const Browser_view& browser_view();

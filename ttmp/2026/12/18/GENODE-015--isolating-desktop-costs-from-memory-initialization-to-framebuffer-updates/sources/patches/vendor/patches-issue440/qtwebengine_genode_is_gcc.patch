@@ -1,0 +1,22 @@
+qtwebengine_genode_is_gcc.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ cmake/Functions.cmake |    2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/cmake/Functions.cmake b/cmake/Functions.cmake
+index ca6c740eb0..2c4938bcbd 100644
+--- a/cmake/Functions.cmake
++++ b/cmake/Functions.cmake
+@@ -916,7 +916,7 @@ macro(append_compiler_linker_sdk_setup)
+     extend_gn_list(gnArgArg ARGS is_clang CONDITION CLANG)
+     extend_gn_list(gnArgArg ARGS is_mingw CONDITION MINGW)
+     extend_gn_list(gnArgArg ARGS is_msvc CONDITION MSVC)
+-    extend_gn_list(gnArgArg ARGS is_gcc CONDITION LINUX AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
++    extend_gn_list(gnArgArg ARGS is_gcc CONDITION (LINUX OR FREEBSD) AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+ 
+     if(CLANG)
+         if(MACOS)

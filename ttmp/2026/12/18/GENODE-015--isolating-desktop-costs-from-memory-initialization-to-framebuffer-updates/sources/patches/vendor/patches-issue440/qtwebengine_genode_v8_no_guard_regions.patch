@@ -1,0 +1,46 @@
+qtwebengine_genode_v8_no_guard_regions.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+Fix the following error during the JetStream2 benchmark:
+
+child "falkon" requests resources: ram_quota=10737430528
+---
+ .../chromium/v8/src/objects/backing-store.cc       |    4 ++++
+ src/3rdparty/chromium/v8/src/wasm/wasm-objects.cc  |    2 ++
+ 2 files changed, 6 insertions(+)
+
+diff --git a/src/3rdparty/chromium/v8/src/objects/backing-store.cc b/src/3rdparty/chromium/v8/src/objects/backing-store.cc
+index 6ee7c793ce..13d4cc9b1d 100644
+--- a/src/3rdparty/chromium/v8/src/objects/backing-store.cc
++++ b/src/3rdparty/chromium/v8/src/objects/backing-store.cc
+@@ -319,9 +319,13 @@ std::unique_ptr<BackingStore> BackingStore::TryAllocateAndPartiallyCommitMemory(
+ 
+ #if V8_ENABLE_WEBASSEMBLY
+   bool is_wasm_memory64 = wasm_memory == WasmMemoryFlag::kWasmMemory64;
++#if 0
+   bool guards = trap_handler::IsTrapHandlerEnabled() &&
+                 (wasm_memory == WasmMemoryFlag::kWasmMemory32 ||
+                  (is_wasm_memory64 && v8_flags.wasm_memory64_trap_handling));
++#else
++  bool guards = false;
++#endif
+ #else
+   CHECK_EQ(WasmMemoryFlag::kNotWasm, wasm_memory);
+   constexpr bool is_wasm_memory64 = false;
+diff --git a/src/3rdparty/chromium/v8/src/wasm/wasm-objects.cc b/src/3rdparty/chromium/v8/src/wasm/wasm-objects.cc
+index ad1f866353..90cff90e78 100644
+--- a/src/3rdparty/chromium/v8/src/wasm/wasm-objects.cc
++++ b/src/3rdparty/chromium/v8/src/wasm/wasm-objects.cc
+@@ -740,9 +740,11 @@ void SetInstanceMemory(Tagged<WasmTrustedInstanceData> trusted_instance_data,
+   std::shared_ptr<BackingStore> backing_store = buffer->GetBackingStore();
+   CHECK_IMPLIES(is_wasm_module, backing_store);
+   CHECK_IMPLIES(is_wasm_module, backing_store->is_wasm_memory());
++#if 0
+   // Wasm modules compiled to use the trap handler don't have bounds checks,
+   // so they must have a memory that has guard regions.
+   CHECK_IMPLIES(use_trap_handler, backing_store->has_guard_regions());
++#endif
+ 
+   trusted_instance_data->SetRawMemory(
+       memory_index, reinterpret_cast<uint8_t*>(buffer->backing_store()),

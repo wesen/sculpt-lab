@@ -1,0 +1,34 @@
+qtwebengine_genode_thread_safety_analysis.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+Fix the following warning:
+
+warning: unknown option after ‘#pragma GCC diagnostic’ kind [-Wpragmas]
+  #pragma GCC diagnostic ignored "-Wthread-safety-analysis"
+---
+ .../chromium/base/synchronization/lock_impl.h      |    4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/3rdparty/chromium/base/synchronization/lock_impl.h b/src/3rdparty/chromium/base/synchronization/lock_impl.h
+index a7d8ba2b3f..5d315fcb5e 100644
+--- a/src/3rdparty/chromium/base/synchronization/lock_impl.h
++++ b/src/3rdparty/chromium/base/synchronization/lock_impl.h
+@@ -106,7 +106,7 @@ void LockImpl::Unlock() {
+ }
+ 
+ #elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+-#if BUILDFLAG(IS_FREEBSD)
++#if BUILDFLAG(IS_FREEBSD) && !BUILDFLAG(IS_GENODE)
+ #pragma GCC diagnostic push
+ #pragma GCC diagnostic ignored "-Wthread-safety-analysis"
+ #endif
+@@ -130,7 +130,7 @@ void LockImpl::Unlock() {
+   dcheck_unlock_result(rv);
+ #endif
+ }
+-#if BUILDFLAG(IS_FREEBSD)
++#if BUILDFLAG(IS_FREEBSD) && !BUILDFLAG(IS_GENODE)
+ #pragma GCC diagnostic pop
+ #endif
+ #endif

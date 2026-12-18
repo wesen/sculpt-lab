@@ -1,0 +1,60 @@
+qtwebengine_genode_no_res.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/chromium/net/dns/dns_reloader.cc      |    2 +-
+ .../chromium/net/dns/public/resolv_reader.cc       |    2 +-
+ .../chromium/net/dns/public/scoped_res_state.cc    |    5 ++++-
+ 3 files changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/src/3rdparty/chromium/net/dns/dns_reloader.cc b/src/3rdparty/chromium/net/dns/dns_reloader.cc
+index 53b58ce3c6..028b546dc7 100644
+--- a/src/3rdparty/chromium/net/dns/dns_reloader.cc
++++ b/src/3rdparty/chromium/net/dns/dns_reloader.cc
+@@ -32,7 +32,7 @@
+ // an old musl bug that was fixed by musl c8fdcfe5, but Fuchsia's SDK doesn't
+ // have that change.
+ #if defined(__RES) && __RES >= 19991006 && !BUILDFLAG(IS_APPLE) && \
+-    !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_FUCHSIA)
++    !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_GENODE)
+ // We define this so we don't need to restate the complex condition here twice
+ // below - it would be easy for the copies below to get out of sync.
+ #define USE_RES_NINIT
+diff --git a/src/3rdparty/chromium/net/dns/public/resolv_reader.cc b/src/3rdparty/chromium/net/dns/public/resolv_reader.cc
+index 7591421e0b..238fcc05f0 100644
+--- a/src/3rdparty/chromium/net/dns/public/resolv_reader.cc
++++ b/src/3rdparty/chromium/net/dns/public/resolv_reader.cc
+@@ -35,7 +35,7 @@ std::optional<std::vector<IPEndPoint>> GetNameservers(
+   if (!(res.options & RES_INIT))
+     return std::nullopt;
+ 
+-#if BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_FREEBSD)
++#if (BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_FREEBSD)) && !BUILDFLAG(IS_GENODE)
+   union res_sockaddr_union addresses[MAXNS];
+   int nscount = res_getservers(const_cast<res_state>(&res), addresses, MAXNS);
+   DCHECK_GE(nscount, 0);
+diff --git a/src/3rdparty/chromium/net/dns/public/scoped_res_state.cc b/src/3rdparty/chromium/net/dns/public/scoped_res_state.cc
+index 2743697bf6..953a5019bd 100644
+--- a/src/3rdparty/chromium/net/dns/public/scoped_res_state.cc
++++ b/src/3rdparty/chromium/net/dns/public/scoped_res_state.cc
+@@ -18,6 +18,9 @@ ScopedResState::ScopedResState() {
+   // res_init behaves the same way.
+   memset(&_res, 0, sizeof(_res));
+   res_init_result_ = res_init();
++#elif BUILDFLAG(IS_GENODE)
++  memset(&res_, 0, sizeof(res_));
++  res_init_result_ = -1;
+ #else
+   memset(&res_, 0, sizeof(res_));
+   res_init_result_ = res_ninit(&res_);
+@@ -25,7 +28,7 @@ ScopedResState::ScopedResState() {
+ }
+ 
+ ScopedResState::~ScopedResState() {
+-#if !BUILDFLAG(IS_OPENBSD) && !BUILDFLAG(IS_FUCHSIA)
++#if !BUILDFLAG(IS_OPENBSD) && !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_GENODE)
+ 
+   // Prefer res_ndestroy where available.
+ #if BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_FREEBSD)

@@ -1,0 +1,58 @@
+diff --git a/repos/gems/experiments/web_browser/gn/browser.cc b/repos/gems/experiments/web_browser/gn/browser.cc
+index befe7efadba73391c167e1e1f7bfdc607495221b..9343c6352ec0724a9989f2c7c7030c6fdb1f0d39 100644
+--- a/repos/gems/experiments/web_browser/gn/browser.cc
++++ b/repos/gems/experiments/web_browser/gn/browser.cc
+@@ -381,6 +381,14 @@ class Browser final : public content::WebContentsObserver,
+       event.delta_x = event.wheel_ticks_x * ui::MouseWheelEvent::kWheelDelta;
+       event.delta_y = event.wheel_ticks_y * ui::MouseWheelEvent::kWheelDelta;
+       event.event_action = blink::WebMouseWheelEvent::GetPlatformSpecificDefaultEventAction(event);
++      // Direct delivery skips Aura's phase handler. Pair each discrete
++      // Genode wheel event as Chromium's InputHandler::InjectWheelEvent does.
++      event.phase = blink::WebMouseWheelEvent::kPhaseBegan;
++      host->ForwardWheelEvent(event);
++      event.delta_x = event.delta_y = 0;
++      event.wheel_ticks_x = event.wheel_ticks_y = 0;
++      event.phase = blink::WebMouseWheelEvent::kPhaseEnded;
++      event.dispatch_type = blink::WebInputEvent::DispatchType::kEventNonBlocking;
+       host->ForwardWheelEvent(event);
+       return;
+     }
+diff --git a/repos/gems/sculpt/deploy/web_browser b/repos/gems/sculpt/deploy/web_browser
+new file mode 100644
+index 0000000000000000000000000000000000000000..0a5852a384392ad02df716ca5a0e2c05f4bd9808
+--- /dev/null
++++ b/repos/gems/sculpt/deploy/web_browser
+@@ -0,0 +1,18 @@
++deploy | info: public web browser with a temporary profile
++
+++ option board   | required: yes
+++ option sculpt  | required: yes
+++ option managed | required: yes
++
+++ option recall_fs
+++ option window_manager
+++ option sticks_blue_backdrop
+++ option system_clock
++
+++ child browser | pkg: lab/pkg/web_browser/local
++  + connect
++    + gui | + child wm
++    + nic | + child network
++    + rtc | + child system_clock
++    + rm  | + parent
++-
+diff --git a/repos/gems/sculpt/web-browser-pc.sculpt b/repos/gems/sculpt/web-browser-pc.sculpt
+new file mode 100644
+index 0000000000000000000000000000000000000000..bc2f287f3fe5d4ea2ede756e39dbab380a3513ca
+--- /dev/null
++++ b/repos/gems/sculpt/web-browser-pc.sculpt
+@@ -0,0 +1,9 @@
++platform: pc
++system: pc
++gpu: intel
++import: pkg/sculpt_drivers-pc
++deploy: web_browser
++depot_on_disk: yes
++depot: genodelabs cproc
++presets: empty web_browser
++build: app/pc_discover app/sculpt_manager

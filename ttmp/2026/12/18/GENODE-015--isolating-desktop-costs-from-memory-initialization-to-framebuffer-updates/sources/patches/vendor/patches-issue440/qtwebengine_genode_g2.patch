@@ -1,0 +1,22 @@
+qtwebengine_genode_g2.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ .../chromium/build/config/compiler/BUILD.gn        |    2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/3rdparty/chromium/build/config/compiler/BUILD.gn b/src/3rdparty/chromium/build/config/compiler/BUILD.gn
+index 789d620560..fdf0b6078f 100644
+--- a/src/3rdparty/chromium/build/config/compiler/BUILD.gn
++++ b/src/3rdparty/chromium/build/config/compiler/BUILD.gn
+@@ -3142,7 +3142,7 @@ config("no_symbols") {
+     # All configs using /DEBUG should include this:
+     configs = [ ":win_pdbaltpath" ]
+   } else {
+-    cflags = [ "-g0" ]
++    cflags = [ "-g2" ]
+     asmflags = cflags
+   }
+ }

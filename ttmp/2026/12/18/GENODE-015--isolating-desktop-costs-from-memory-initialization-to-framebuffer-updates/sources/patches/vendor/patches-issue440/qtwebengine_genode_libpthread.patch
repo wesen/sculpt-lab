@@ -1,0 +1,28 @@
+qtwebengine_genode_libpthread.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+Fix the following error:
+
+ld: cannot find -lpthread: No such file or directory
+---
+ src/3rdparty/chromium/build/config/BUILD.gn |    6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/src/3rdparty/chromium/build/config/BUILD.gn b/src/3rdparty/chromium/build/config/BUILD.gn
+index 02bf6bf052..074cae8771 100644
+--- a/src/3rdparty/chromium/build/config/BUILD.gn
++++ b/src/3rdparty/chromium/build/config/BUILD.gn
+@@ -219,9 +219,9 @@ config("default_libs") {
+     # linking can have run-time side effects, nothing should be listed here.
+     libs = []
+   } else if (is_bsd) {
+-    libs = [
+-      "pthread",
+-    ]
++#    libs = [
++#      "pthread",
++#    ]
+   } else if (is_linux || is_chromeos) {
+     libs = [
+       "dl",

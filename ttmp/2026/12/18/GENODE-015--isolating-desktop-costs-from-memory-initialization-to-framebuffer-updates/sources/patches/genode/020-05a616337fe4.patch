@@ -1,0 +1,269 @@
+diff --git a/repos/gems/experiments/web_browser/gn/BUILD.gn b/repos/gems/experiments/web_browser/gn/BUILD.gn
+new file mode 100644
+index 0000000000000000000000000000000000000000..deb5164b2bba4fc6741ad004d8175a19c37f1b06
+--- /dev/null
++++ b/repos/gems/experiments/web_browser/gn/BUILD.gn
+@@ -0,0 +1,29 @@
++# GN resolves the entire Chromium link graph. The Genode target.mk supplies
++# Component::construct and performs the final link with the guest ABI.
++static_library("browser") {
++  complete_static_lib = true
++  sources = [
++    "browser.cc",
++    "browser_api.h",
++  ]
++  deps = [
++    "//base",
++    "//content/public/app",
++    "//content/public/browser",
++    "//content/public/common",
++    "//headless:headless_shell_lib",
++    "//net",
++    "//skia",
++    "//third_party/blink/public:blink_headers",
++    "//ui/compositor",
++    "//ui/events:events_base",
++    "//ui/events/blink",
++    "//ui/gfx",
++    "//url",
++  ]
++  configs += [ "//headless:headless_defines_config" ]
++  data = [
++    "$root_out_dir/headless_lib_data.pak",
++    "$root_out_dir/headless_lib_strings.pak",
++  ]
++}
+diff --git a/repos/gems/experiments/web_browser/gn/browser.cc b/repos/gems/experiments/web_browser/gn/browser.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..e47a98d0502c138fe1b592ff7f3361643f73909d
+--- /dev/null
++++ b/repos/gems/experiments/web_browser/gn/browser.cc
+@@ -0,0 +1,44 @@
++#include "genode_browser/browser_api.h"
++
++#include "base/command_line.h"
++#include "base/functional/bind.h"
++#include "base/path_service.h"
++#include "content/public/app/content_main.h"
++#include "headless/lib/browser/headless_browser_impl.h"
++#include "headless/lib/browser/headless_web_contents_impl.h"
++#include "headless/lib/headless_content_main_delegate.h"
++
++namespace {
++
++void Open(const Browser_view *view, const char *initial_url,
++          headless::HeadlessBrowser *browser)
++{
++    auto *context = browser->CreateBrowserContextBuilder()
++        .SetIncognitoMode(true)
++        .SetUserDataDir(base::FilePath("/tmp/browser"))
++        .Build();
++    browser->SetDefaultBrowserContext(context);
++    context->CreateWebContentsBuilder()
++        .SetWindowSize(gfx::Size(view->width, view->height))
++        .SetInitialURL(GURL(initial_url)).Build();
++}
++
++}  // namespace
++
++extern "C" int browser_main(const Browser_view *view, const char *initial_url)
++{
++    const char *argv[] = {"web_browser", "--single-process", "--no-sandbox",
++        "--use-gl=disabled", "--disable-gpu", "--disable-gpu-compositing",
++        "--no-system-proxy-config-service", "--lang=en-US"};
++    const int argc = sizeof(argv) / sizeof(argv[0]);
++    base::CommandLine::Init(argc, argv);
++    base::PathService::Override(base::DIR_ASSETS, base::FilePath("/assets"));
++    base::PathService::Override(base::DIR_EXE, base::FilePath("/assets"));
++    auto browser = std::make_unique<headless::HeadlessBrowserImpl>(
++        base::BindOnce(&Open, view, initial_url));
++    headless::HeadlessContentMainDelegate delegate(std::move(browser));
++    content::ContentMainParams params(&delegate);
++    params.argc = argc;
++    params.argv = argv;
++    return content::ContentMain(std::move(params));
++}
+diff --git a/repos/gems/experiments/web_browser/gn/browser.gn b/repos/gems/experiments/web_browser/gn/browser.gn
+new file mode 100644
+index 0000000000000000000000000000000000000000..c316155ceb232284b794d5d36928afd5dfaed185
+--- /dev/null
++++ b/repos/gems/experiments/web_browser/gn/browser.gn
+@@ -0,0 +1,2 @@
++import("//.gn")
++root = "//genode_browser:browser"
+diff --git a/repos/gems/experiments/web_browser/gn/browser_api.h b/repos/gems/experiments/web_browser/gn/browser_api.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..05cc7ea23a009f31f6fe7447bb25a12b6c7f2f8c
+--- /dev/null
++++ b/repos/gems/experiments/web_browser/gn/browser_api.h
+@@ -0,0 +1,28 @@
++// This header crosses the Chromium and Genode C++ compiler configurations.
++// All pointers are borrowed until browser_main returns. Callbacks run on the
++// browser UI thread. Pixels are BGRA with a byte stride and a top-left origin.
++#ifndef GENODE_BROWSER_BROWSER_API_H_
++#define GENODE_BROWSER_BROWSER_API_H_
++
++#include <stddef.h>
++#include <stdint.h>
++
++struct Browser_event {
++    enum Type { Move, Down, Up, Wheel, Key_down, Key_up, Focus, Blur, Quit };
++    Type type;
++    int x, y;
++    int dx, dy;
++    unsigned key;        // Genode keycode (Linux evdev numbering)
++    uint32_t character;  // Unicode from the configured guest keyboard layout
++};
++
++struct Browser_view {
++    void *context;
++    unsigned width, height;
++    bool (*poll)(void *, Browser_event *);
++    void (*present)(void *, const void *, unsigned width, unsigned height,
++                    size_t stride, unsigned top);
++};
++
++extern "C" int browser_main(const Browser_view *, const char *initial_url);
++#endif
+diff --git a/repos/gems/experiments/web_browser/prepare.py b/repos/gems/experiments/web_browser/prepare.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..e2c215a65069883527fdb1674d8124ffc5af0574
+--- /dev/null
++++ b/repos/gems/experiments/web_browser/prepare.py
+@@ -0,0 +1,136 @@
++"""Add Chromium Headless and its omitted sources to the private Genode overlay."""
++
++import argparse
++import hashlib
++from pathlib import Path
++import subprocess
++import tarfile
++import tempfile
++
++HERE = Path(__file__).resolve().parent
++VERSION = "122.0.6261.171"
++PHONE = "140dfeb81b753388e8a672900fb7a971e9a0d362"  # Chromium DEPS
++# Gitiles stamps freshly generated archives with the download time. Pin the
++# sorted filenames and file contents instead. The byte counts bound extraction
++# to the actual uncompressed size of the source files covered by each hash.
++SOURCES = {
++    "components/invalidation": (342220, "4beca51a48be3581753edcb4f055cb1da758c861a42633170de172baded3cc98"),
++    "components/omnibox/common": (33834, "078c9434fccf5601cf48d91ae68d338203594c9ae806f4f048ae27c557df3e1b"),
++    "components/policy/resources": (25232503, "44e1fc82227129559f1eab457b2492c9f4b152b80af1d2ec70075c26d7450b37"),
++    "components/sync": (4559507, "be37e7924dce64df78296414ec5d5a6f81206f56dd58e4cf4c876c8380354751"),
++    "components/translate": (1331379, "f1fbd6619e383e964d6c601ba9b77f1ad799a1415781675a269b7ca27de44e3d"),
++    "third_party/libphonenumber/dist": (3438528, "dae7160eda74ae3cfdeabb99ee819998286f50cf6fe4cebb11ba895e7ba32a57"),
++}
++
++
++def verified_members(package, archive):
++    remaining, expected = SOURCES[package]
++    files = {}
++    with tarfile.open(archive, "r|gz") as tar:
++        for entry in tar:
++            if entry.isdir():
++                continue
++            name = entry.name
++            if package.startswith("third_party/") and not (
++                name.startswith("cpp/src/") or name in (
++                    "resources/phonemetadata.proto", "resources/phonenumber.proto", "LICENSE")
++            ):
++                continue
++            if (not entry.isfile() or Path(name).is_absolute() or ".." in Path(name).parts
++                    or name in files or not 0 <= entry.size <= remaining):
++                raise ValueError(f"Unexpected archive member {name!r} in {package}")
++            remaining -= entry.size
++            files[name] = tar.extractfile(entry).read()
++    digest = hashlib.sha256()
++    for name in sorted(files):
++        digest.update(name.encode() + b"\0" + hashlib.sha256(files[name]).digest())
++    if remaining or digest.hexdigest() != expected:
++        raise ValueError(f"Source mismatch for {package}: SHA-256 {digest.hexdigest()}")
++    print(f"{package} {len(files)} verified files, SHA-256 {expected}", flush=True)
++    return files
++
++
++def fetch(package, downloads):
++    base = "https://chromium.googlesource.com/"
++    if package.startswith("third_party/"):
++        url = f"{base}external/libphonenumber/+archive/{PHONE}.tar.gz"
++        name = "libphonenumber"
++    else:
++        url = f"{base}chromium/src/+archive/refs/tags/{VERSION}/{package}.tar.gz"
++        name = package.removeprefix("components/").replace("/", "-")
++    archive = downloads / (name + ".tar.gz")
++    if archive.is_file():
++        return verified_members(package, archive)
++    with tempfile.TemporaryDirectory(dir=downloads) as scratch:
++        pending = Path(scratch) / archive.name
++        # Gitiles returned transient 503s for two archives during initial fetch.
++        subprocess.run(["curl", "-q", "-fsS", "--retry", "2", "-o", pending, url], check=True)
++        files = verified_members(package, pending)
++        pending.replace(archive)
++        return files
++
++
++def private_directory(path):
++    if path.is_symlink():
++        raise ValueError(f"Refusing to write through {path}")
++    path.mkdir(exist_ok=True)
++
++
++def browser_links(source: Path, work: Path) -> dict[Path, Path]:
++    """Return extra links for blink/configure.py. Existing port files win."""
++    if PHONE not in (source / "DEPS").read_text():
++        raise ValueError("Chromium DEPS does not match this libphonenumber revision")
++    private_directory(work)
++    downloads = work / "downloads"
++    private_directory(downloads)
++    extra = work / "sources"
++    private_directory(extra)
++    links = {Path("genode_browser"): HERE / "gn"}
++    for package in SOURCES:
++        files = fetch(package, downloads)
++        for name, data in files.items():
++            path = Path(package) / name
++            if (source / path).exists():
++                continue
++            dest = extra / path
++            for parent in reversed(path.parents):
++                private_directory(extra / parent)
++            if dest.is_symlink():
++                raise ValueError(f"Unexpected source symlink {dest}")
++            if not dest.exists():
++                with dest.open("xb") as file:
++                    file.write(data)
++            elif dest.read_bytes() != data:
++                raise ValueError(f"Modified extracted source {dest}")
++            links[path] = dest
++    print(f"Adding {len(links)-1} omitted source files to the browser graph", flush=True)
++    return links
++
++
++def prepare(source, work):
++    """Make an independent overlay for a GN probe without touching the parent."""
++    tree = work / "tree"
++    links = browser_links(source, work)
++    dirs = {parent for path in links for parent in path.parents}
++    for rel in sorted(dirs):
++        private_directory(tree / rel)
++        if (source / rel).is_dir():
++            for item in (source / rel).iterdir():
++                child = rel / item.name
++                if child not in dirs and child not in links:
++                    links[child] = item
++    for path, target in links.items():
++        dest = tree / path
++        if not dest.is_symlink():
++            dest.symlink_to(target)
++        if dest.readlink() != target:
++            raise ValueError(f"Unexpected link {dest}")
++    return tree
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--source", type=Path, required=True, help="existing Chromium overlay")
++    parser.add_argument("--work", type=Path, required=True, help="private build directory")
++    args = parser.parse_args()
++    print(prepare(args.source.resolve(strict=True), args.work.absolute()))

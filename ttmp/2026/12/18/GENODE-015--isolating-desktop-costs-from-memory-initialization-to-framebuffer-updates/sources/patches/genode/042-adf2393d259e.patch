@@ -1,0 +1,22 @@
+diff --git a/repos/gems/src/app/sculpt_manager/main.cc b/repos/gems/src/app/sculpt_manager/main.cc
+index 5c4a837bba0b18922997174ba3cfee32a27f0937..337ddc417b2954d6c0a82c5bd05b0da1dff507e0 100644
+--- a/repos/gems/src/app/sculpt_manager/main.cc
++++ b/repos/gems/src/app/sculpt_manager/main.cc
+@@ -2679,10 +2679,15 @@ void Sculpt::Main::_handle_runtime_state(Node const &state)
+ 
+ 	/* Sample the original PD statistics, not the budget assigned by the parent. */
+ 	if (_runtime_state.present_in_runtime("html_alpha") ||
+-	    _runtime_state.present_in_runtime("html_beta")) {
++	    _runtime_state.present_in_runtime("html_beta") ||
++	    _runtime_state.present_in_runtime("panel") ||
++	    _runtime_state.present_in_runtime("browser")) {
+ 		state.for_each_sub_node("child", [&] (Node const &child) {
+ 			Start_name const name = child.attribute_value("name", Start_name());
+-			if (name != "html_alpha" && name != "html_beta" && name != "depot_rom")
++			if (name != "html_alpha" && name != "html_beta" && name != "depot_rom" &&
++			    name != "browser" && name != "panel" && name != "js_store" &&
++			    name != "js_console" && name != "js_monitor" &&
++			    name != "js_notices" && name != "js_bus")
+ 				return;
+ 			if (child.has_attribute("exited"))
+ 				log("duo ", name, " exited=", child.attribute_value("exited", 0L));

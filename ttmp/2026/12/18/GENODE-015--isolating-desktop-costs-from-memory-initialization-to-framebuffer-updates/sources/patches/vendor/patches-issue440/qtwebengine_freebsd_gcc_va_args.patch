@@ -1,0 +1,22 @@
+qtwebengine_freebsd_gcc_va_args.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/chromium/base/check.h |    2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/3rdparty/chromium/base/check.h b/src/3rdparty/chromium/base/check.h
+index 8c40d50503..1c87e70614 100644
+--- a/src/3rdparty/chromium/base/check.h
++++ b/src/3rdparty/chromium/base/check.h
+@@ -226,7 +226,7 @@ class BASE_EXPORT NotReachedNoreturnError : public CheckError {
+           UNLIKELY(!(condition)) ? logging::CheckFailure()    \
+                                  : EAT_CHECK_STREAM_PARAMS(), \
+           LOGGING_CHECK_FUNCTION_IMPL(                        \
+-              logging::CheckError::Check(#condition, __VA_ARGS__), condition))
++              logging::CheckError::Check(#condition __VA_OPT__(,) __VA_ARGS__), condition))
+ 
+ #define CHECK_WILL_STREAM() false
+ 

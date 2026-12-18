@@ -1,0 +1,1478 @@
+diff --git a/repos/gems/experiments/workspace/.gitignore b/repos/gems/experiments/workspace/.gitignore
+new file mode 100644
+index 0000000000000000000000000000000000000000..b9470778764f72c5257a3361590d2994547f90e1
+--- /dev/null
++++ b/repos/gems/experiments/workspace/.gitignore
+@@ -0,0 +1,2 @@
++node_modules/
++dist/
+diff --git a/repos/gems/experiments/workspace/art.tsx b/repos/gems/experiments/workspace/art.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..f3a604fdfa72365a44a020385265a664a12c2c1f
+--- /dev/null
++++ b/repos/gems/experiments/workspace/art.tsx
+@@ -0,0 +1,45 @@
++// Inline paths keep the illustration independent of fonts and network loading.
++export function Mark() {
++  return <svg aria-hidden="true" width="34" height="36" viewBox="0 0 36 38" fill="none">
++    <path d="M2 10 13 4v26L2 36z" fill="#0a5b4d"/>
++    <path d="M16 6 27 0v13l-11 6z" fill="#247967"/>
++    <path d="M16 22 34 12v9L16 31z" fill="#68a487"/>
++  </svg>
++}
++
++export const colors = [
++  ['#e2ede4','#ffc384','#a4c4af','#58917d','#226354','#164e42'],
++  ['#f4ead6','#ed9569','#dcc29a','#b38564','#7c5749','#513c3d'],
++  ['#e3ecf1','#f6c79e','#aec6d4','#7796ad','#476685','#30475e'],
++  ['#f0e9ef','#ffb789','#c2adc1','#9a809f','#695379','#423451'],
++]
++export function tone(host: string) {
++  let hash = 0
++  for (const c of host) hash = Math.imul(31, hash) + c.charCodeAt(0) | 0
++  return colors[Math.abs(hash) % colors.length]
++}
++
++export function Landscape({palette = colors[0]}: {palette?: string[]}) {
++  const [sky, sun, far, middle, near, ink] = palette
++  return <svg className="landscape" viewBox="0 0 480 172" preserveAspectRatio="xMidYMid slice"
++      fill="none" aria-hidden="true">
++    <path fill={sky} d="M0 0h480v172H0z"/>
++    <circle cx="312" cy="63" r="32" fill={sun}/>
++    <g stroke={ink} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
++      <path d="M209 39q6-1 10 4 1-6 8-8M238 25q4 0 7 3 1-4 6-5M236 51q4-1 7 3 1-4 6-5"/>
++    </g>
++    <path fill={far} d="M0 60Q46 33 85 60t67 22c43-2 57-34 98-18s55 37 115 8 84-3 115-28v128H0z"/>
++    <path fill={middle} d="M0 47c41 4 76 42 117 45 32 3 40-13 93-3s96 25 144 6c54-21 75-43 126-44v121H0z"/>
++    <path fill={near} d="M0 64c48-4 84 34 130 42s98-15 169 8c72 23 121-31 181-37v95H0z"/>
++    <path fill={sky} d="M130 172c24-19 71-27 127-33s86-10 82-17c-5-7-31-12-45-15 21 1 68 9 67 17-1 11-19 17-79 26-25 4-53 13-63 22z"/>
++    <path fill={ink} d="M0 104c43 6 55 24 91 32 30 6 52 19 64 36H0zM480 96c-41 11-72 47-117 49s-64 8-82 27h199z"/>
++    <g fill={ink}>
++      {[[23,69,1.1],[49,93,.9],[76,102,.8],[99,123,.55],[389,110,.81],[408,82,1.15],[441,69,1.3],[462,94,.9]].map(([x,y,k]) =>
++        <path key={x} transform={`translate(${x} ${y}) scale(${k})`}
++          d="M0 0l-6 21 3-1-8 16 4-1-7 15h13v17h2V50h13L7 35l4 1-8-16 3 1z"/>)}
++    </g>
++    <g stroke={sky} strokeWidth=".9" opacity=".35" strokeLinecap="round">
++      <path d="M255 125q16-2 32 0M226 129h22M405 152q20-5 40-17M18 139q40 4 58 18"/>
++    </g>
++  </svg>
++}
+diff --git a/repos/gems/experiments/workspace/build.mjs b/repos/gems/experiments/workspace/build.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..9050016207ac6b5a889a41583152295c861704a5
+--- /dev/null
++++ b/repos/gems/experiments/workspace/build.mjs
+@@ -0,0 +1,26 @@
++// A local Blink document has no network loader. Deliver the whole trusted
++// application as one ROM, with the stylesheet and script inline.
++import { build } from 'esbuild'
++import { writeFile, mkdir } from 'node:fs/promises'
++
++const options = {
++  bundle: true, target: 'chrome122', minify: true, write: false,
++  legalComments: 'inline', charset: 'utf8',
++}
++const [js, css] = await Promise.all([
++  build({...options, entryPoints: ['main.tsx'], format: 'iife',
++    define: {'process.env.NODE_ENV': '"production"'}}),
++  build({...options, entryPoints: ['workspace.css']}),
++])
++const code = js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
++const html = `<!doctype html>
++<html lang=en><head>
++<meta charset=utf-8>
++<meta name=viewport content="width=device-width,initial-scale=1">
++<title>Folio</title>
++<style>${css.outputFiles[0].text}</style>
++</head>
++<body><div id="folio"></div><script>${code}</script></body></html>`
++await mkdir('dist', {recursive:true})
++await writeFile('dist/index.html',html)
++console.log('Folio document', Buffer.byteLength(html),'bytes')
+diff --git a/repos/gems/experiments/workspace/library.tsx b/repos/gems/experiments/workspace/library.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..bce294820c82abf593fd6b7d5fecb5e3ac3bee01
+--- /dev/null
++++ b/repos/gems/experiments/workspace/library.tsx
+@@ -0,0 +1,184 @@
++import { useEffect, useRef, useState } from 'react'
++import { Bookmark, Check, FileText, Globe2, Plus, Search, Trash2, X } from 'lucide-react'
++import { Landscape, tone } from './art'
++import { services, useLive, type Item } from './services'
++
++function cleanLink(value: string) {
++  const url = new URL(value.trim())
++  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password)
++    throw Error('Enter an HTTP or HTTPS address without credentials.')
++  // Store the public location only. A query or fragment can include private state.
++  return url.origin + url.pathname
++}
++
++function host(item: Item) {
++  try {return new URL(item.url).hostname.replace(/^www\./, '')}
++  catch {return 'Saved page'}
++}
++
++function Bookshelf() {
++  return <section className="empty">
++    <div className="illustration"><Landscape/></div>
++    <h2>Keep a page for later</h2>
++    <p>Save a link, add a note and pick up where you left off.<br/>Your library stays on this disk.</p>
++  </section>
++}
++
++type Modal = 'add' | 'remove'
++export function Library({active}: {active: boolean}) {
++  const {state, children} = useLive()
++  const [search, setSearch] = useState('')
++  const [selected, setSelected] = useState('')
++  const [drafts, setDrafts] = useState<Record<string, string>>({})
++  const [modal, setModal] = useState<Modal>()
++  const [error, fail] = useState('')
++  const [change, {isLoading}] = services.useChangeMutation()
++  const filter = useRef<HTMLInputElement>(null)
++  const dialog = useRef<HTMLDialogElement>(null)
++  const note = useRef<HTMLTextAreaElement>(null)
++  const query = search.trim().toLowerCase()
++  const all = state?.items ?? []
++  const visible = all.filter(x => [x.title, x.url, x.note].some(s => s.toLowerCase().includes(query)))
++  const item = visible.find(x => x.url === selected) ?? visible.at(-1)
++  const hasDraft = item && drafts[item.url] !== undefined && drafts[item.url] !== item.note
++  const live = !children || children.some(c => c.name === 'js_store' && c.status === 'running')
++  const canChange = !!state && !isLoading && live
++  const prompt = (kind: Modal) => { fail(''); setModal(kind) }
++  const dismiss = () => {
++    if (isLoading) return
++    dialog.current?.close()
++    setModal(undefined)
++    fail('')
++  }
++  const clearDraft = (url: string) => setDrafts(old => {
++    const next = {...old}
++    delete next[url]
++    return next
++  })
++
++  useEffect(() => {
++    if (modal) {
++      dialog.current?.showModal()
++      dialog.current?.querySelector('input')?.focus()
++    }
++  }, [modal])
++  useEffect(() => {
++    if (!active) return
++    const onKey = (e: KeyboardEvent) => {
++      if (modal || e.ctrlKey || e.altKey || e.metaKey ||
++          (e.target as HTMLElement).matches('input,textarea')) return
++      if (e.key === '/') { e.preventDefault(); filter.current?.focus() }
++      if (e.key.toLowerCase() === 'n' && canChange) {e.preventDefault(); prompt('add')}
++      if (e.key.toLowerCase() === 'e') {e.preventDefault(); note.current?.focus()}
++    }
++    window.addEventListener('keydown', onKey)
++    return () => window.removeEventListener('keydown', onKey)
++  }, [active, canChange, modal])
++
++  async function saveNote() {
++    if (!item || !hasDraft || !canChange) return
++    fail('')
++    const result = await change({action: 'edit', url: item.url, note: drafts[item.url]})
++    if (result.error) fail(String(result.error))
++    else clearDraft(item.url)
++  }
++  async function confirm(form: HTMLFormElement) {
++    if (!canChange) return
++    fail('')
++    if (modal === 'remove' && item) {
++      const result = await change({action: 'remove', url: item.url})
++      if (result.error) return fail(String(result.error))
++      clearDraft(item.url)
++    } else if (modal === 'add') {
++      const values = new FormData(form)
++      let url: string
++      try { url = cleanLink(String(values.get('url'))) }
++      catch {return fail('Use a public http:// or https:// address without credentials.')}
++      if (all.some(x => x.url === url)) return fail('This page is already in your library.')
++      const title = String(values.get('title')).trim() || new URL(url).hostname
++      const result = await change({action: 'save', url, title, note: String(values.get('note'))})
++      if (result.error) return fail(String(result.error))
++      setSearch('')
++      setSelected(url)
++    }
++    dismiss()
++  }
++
++  return <div className="view" hidden={!active}>
++    <header className="page-head">
++      <h1>Library</h1>
++      <button className="primary" disabled={!canChange} onClick={() => prompt('add')}>
++        <Plus/> Add page</button>
++    </header>
++    {!live && <p className="issue" role="status">The store is offline. Your drafts are still here.</p>}
++    {!state ? <p className="waiting">Connecting to your library…</p> :
++      !all.length ? <Bookshelf/> :
++      <div className="split">
++        <section className="collection" aria-label="Saved pages">
++          <label className="search"><Search/>
++            <input ref={filter} type="text" aria-label="Search library" value={search}
++              onChange={e => setSearch(e.target.value)} placeholder="Search pages" onKeyDown={e => {
++                if (e.key === 'Escape') {setSearch(''); e.currentTarget.blur()}
++              }}/>
++            {search ? <button className="icon" aria-label="Clear search" onClick={() => setSearch('')}><X/></button> : <kbd>/</kbd>}
++          </label>
++          <div className="column-name">{query ? 'Results' : 'Saved pages'} <span>{visible.length}</span></div>
++          <div className="items">
++          {visible.slice().reverse().map(page => {
++            const domain = host(page)
++            const [bg, , , , fg] = tone(domain)
++            return <button key={page.url} className="reading" aria-pressed={page === item}
++                onClick={() => {setSelected(page.url); fail('')}}>
++              <span className="monogram" style={{background: bg, color: fg}}>{domain[0].toUpperCase()}</span>
++              <span className="name"><b>{page.title}</b><small>{domain}</small></span>
++              {drafts[page.url] !== undefined && drafts[page.url] !== page.note &&
++                <i aria-label="Unsaved note" title="Unsaved note"/>}
++            </button>
++          })}
++          </div>
++        </section>
++        {item ? <article className="detail">
++          <Landscape palette={tone(host(item))}/>
++          <div className="origin">
++            <Globe2/><span>{host(item)}</span>
++            <button className="icon push" aria-label="Remove page" title="Remove page"
++               disabled={!canChange} onClick={() => prompt('remove')}><Trash2/></button>
++          </div>
++          <h2 title={item.title}>{item.title}</h2>
++          <p className="address" title={item.url}>{item.url}</p>
++          <label className="note-label" htmlFor="note"><FileText/> Notes</label>
++          <textarea id="note" ref={note} placeholder="Write a note…" spellCheck={false}
++            value={drafts[item.url] ?? item.note} readOnly={isLoading}
++            onChange={event => setDrafts({...drafts, [item.url]:event.target.value})}/>
++          <div className="action-row">
++            {hasDraft ? <button className="quiet" disabled={isLoading} onClick={() => {clearDraft(item.url); fail("")}}>Discard</button>
++              : <span className="hint"><Check/> Saved on disk</span>}
++            <button className="primary push" disabled={!hasDraft || !canChange}
++              onClick={saveNote}>{isLoading ? 'Saving…' : 'Save note'}</button>
++          </div>
++          {error && !modal && <span className="issue" role="alert">{error}</span>}
++        </article> : <div className="nothing"><Search/><h2>No pages found</h2><p>Try another title, address or note.</p>
++           <button className="quiet" onClick={() => setSearch('')}>Clear search</button></div>}
++      </div>}
++    <dialog ref={dialog} onCancel={e => {e.preventDefault(); dismiss()}} aria-labelledby="dialog-label">
++      {modal && <form onSubmit={e => {e.preventDefault(); void confirm(e.currentTarget)}}>
++        <div className="action-row">
++          <h2 id="dialog-label">{modal === 'add' ? 'Add a page' : 'Remove this page?'}</h2>
++          <button type="button" aria-label="Close" className="icon push" onClick={dismiss}><X/></button>
++        </div>
++        {modal === 'add' ? <>
++          <label>Web address<input name="url" type="text" required placeholder="https://example.org" autoComplete="off" spellCheck={false}/></label>
++          <small>Only the site and path are saved. Query and fragment are omitted.</small>
++          <label>Title<input name="title" placeholder="Use the site name" autoComplete="off"/></label>
++          <label>Notes<textarea name="note" placeholder="What would you like to remember?" spellCheck={false}/></label>
++        </> : <p>“{item?.title}” and its note will be removed from your library.</p>}
++        {error && <p role="alert" className="issue">{error}</p>}
++        <div className="action-row end">
++          <button type="button" className="quiet" onClick={dismiss} disabled={isLoading}>Cancel</button>
++          <button type="submit" disabled={!canChange} className={modal === 'add' ? 'primary' : 'danger'}>
++            {modal === 'add' ? <><Bookmark/>Save page</> : 'Remove'}</button>
++        </div>
++      </form>}
++    </dialog>
++  </div>
++}
+diff --git a/repos/gems/experiments/workspace/main.tsx b/repos/gems/experiments/workspace/main.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..28d463f9448a73498a94012ee8e846f55148f7a1
+--- /dev/null
++++ b/repos/gems/experiments/workspace/main.tsx
+@@ -0,0 +1,186 @@
++import { useEffect, useLayoutEffect, useRef, useState } from 'react'
++import { flushSync } from 'react-dom'
++import { createRoot } from 'react-dom/client'
++import { Provider } from 'react-redux'
++import { Activity, ArrowUpRight, Bookmark, CheckCircle2, ChevronRight, CircleAlert, Cpu,
++    Layers, LibraryBig, Play, SquareTerminal, Trash2 } from 'lucide-react'
++import { Mark } from './art'
++import { connect, services, store, useLive, type Service } from './services'
++import { Library } from './library'
++
++const navigation = [
++  {title:'Library', icon: LibraryBig},
++  {title:'Console', icon: SquareTerminal},
++  {title:'System', icon: Activity},
++] as const
++type View = typeof navigation[number]['title']
++const names: Record<string, string> = {
++  panel: 'Folio', js_store: 'Library', js_console: 'Console', js_monitor: 'Monitor',
++  js_notices: 'Notifications', js_bus: 'Report server', browser: 'Browser',
++}
++const clientNames = ['js_store','js_console','js_notices','js_monitor']
++
++function Console({active}: {active: boolean}) {
++  const {state, children} = useLive()
++  const [source, setSource] = useState('')
++  const [log, setLog] = useState<Array<{input: string; output: string; failed: boolean}>>([])
++  const [cursor, move] = useState(0)
++  const [evaluate, {isLoading}] = services.useEvaluateMutation()
++  const input = useRef<HTMLInputElement>(null)
++  const trace = useRef<HTMLDivElement>(null)
++  const running = !children || children.some(c => c.name === 'js_console' && c.status === 'running')
++  useLayoutEffect(() => {
++    if (active && !isLoading) input.current?.focus()
++    if (trace.current) trace.current.scrollTop = trace.current.scrollHeight
++  }, [active, isLoading, log])
++  const suggestions = [
++    {name:'Read titles', body:'items.map(page => page.title)'},
++    {name:'Count pages', body:'items.length'},
++    {name:'Edit a note', body:'edit(items[0].url, "Read again")'},
++  ]
++  async function run() {
++    if (!source.trim() || !state || isLoading || !running) return
++    const result = await evaluate({source, atRevision: state.revision})
++    setLog([...log, {input:source, output:result.data ?? String(result.error), failed:!!result.error}])
++    move(log.length + 1)
++    setSource('')
++  }
++  return <div className="view" hidden={!active}>
++    <header className="page-head">
++      <h1>Console</h1>
++      <button disabled={!log.length || isLoading} onClick={() => {setLog([]); move(0)}}
++        className="quiet"><Trash2/>Clear history</button>
++    </header>
++    <section className="session">
++      <div className="console-caption">
++        <span className="mono"><SquareTerminal/>js_console</span>
++        <span className="push">{running ? 'Local V8' : 'Offline'}</span>
++      </div>
++      <div className="transcript" ref={trace} role="log">
++        {!log.length && <div className="intro">
++          <b>JavaScript console</b>
++          <p>Run an expression in your local V8 service. <code>items</code> contains a copy of your saved pages. Use <code>edit(url, note)</code> to change a note.</p>
++          <p>Only run code you trust.</p>
++        </div>}
++        {log.map((row, i) => <div key={i} className="record">
++          <pre><ChevronRight/>{row.input}</pre>
++          <pre className={row.failed ? 'failure' : 'output'}>{row.output || '""'}</pre>
++        </div>)}
++        {isLoading && <div className="record"><pre><ChevronRight/>{source}</pre><p>Waiting for the console…</p></div>}
++      </div>
++      <form className="command" onSubmit={e => {e.preventDefault(); void run()}}>
++        <ChevronRight/>
++        <input ref={input} value={source} readOnly={isLoading} onChange={e => setSource(e.target.value)}
++          spellCheck={false} autoComplete="off" aria-label="Expression" placeholder="Enter JavaScript"
++          onKeyDown={e => {
++            if (isLoading || !['ArrowUp','ArrowDown'].includes(e.key)) return
++            e.preventDefault()
++            const pos = Math.min(log.length, Math.max(0, cursor + (e.key === 'ArrowUp' ? -1 : 1)))
++            setSource(log[pos]?.input ?? '')
++            move(pos)
++          }}/>
++        <button className="primary" disabled={!state || isLoading || !source.trim() || !running}>
++          <Play/>Run</button>
++      </form>
++    </section>
++    <div className="examples">Try
++      {suggestions.map(s => <button className="quiet" key={s.name} title={s.body}
++        onClick={() => {setSource(s.body); input.current?.focus()}}
++        disabled={isLoading || (s.name === 'Edit a note' && !state?.items.length)}>
++          {s.name}<ArrowUpRight/></button>)}
++    </div>
++  </div>
++}
++
++function capacity(used: number | null, limit: number | null, ram = false) {
++  if (used === null || !limit) return <span className="muted">Unavailable</span>
++  const unit = ram ? ' MiB' : ''
++  const quantity = (n: number) => ram ? String(+((n / 2**20).toFixed(1))) : String(n)
++  return <div className="capacity">
++    <span>{quantity(used)} <small>/ {quantity(limit)}{unit}</small></span>
++    <div><i style={{width: Math.min(100, used * 100 / limit)+'%'}}/></div>
++  </div>
++}
++
++function Process({record}: {record: Service}) {
++  return <tr><td><b>{names[record.name] ?? record.name}</b>
++    <small className="mono">{record.name}</small></td>
++    <td><span className="status"><i className={record.status}/>{record.status}</span></td>
++    <td>{capacity(record.ram,record.ramAssigned,true)}</td>
++    <td>{capacity(record.caps,record.capsAssigned)}</td>
++    <td className="mono">{record.version}</td>
++  </tr>
++}
++
++function System({active}: {active: boolean}) {
++  const {children} = useLive()
++  const running = children?.filter(p => p.status === 'running').length
++  return <div className="view" hidden={!active}>
++    <header className="page-head"><h1>System</h1>
++      <div className="host"><Cpu/>Genode <span>/</span> seL4</div>
++    </header>
++    {!children ? <p className="waiting">Waiting for the monitor…</p> : <>
++      <div className="summary"><h2>Workspace processes</h2><span className="push">{running} of {children.length} running</span></div>
++      <table>
++        <thead><tr><th>Process</th><th>Status</th><th>Memory</th><th>Capabilities</th><th>Version</th></tr></thead>
++        <tbody>{children.slice().sort((a,b) => Object.keys(names).indexOf(a.name)-Object.keys(names).indexOf(b.name))
++          .map(p => <Process key={p.name} record={p}/>)}</tbody>
++      </table>
++      <p className="hint footnote"><Layers/>Latest usage and assigned quota from Sculpt. A restart changes the process version.</p>
++    </>}
++  </div>
++}
++
++function App() {
++  const {children, state, notice} = useLive()
++  const [view, show] = useState<View>('Library')
++  const running = children?.filter(p => clientNames.includes(p.name) && p.status === 'running').length
++  const online = running === clientNames.length
++  const title = useRef<HTMLElement>(null)
++  useEffect(() => {
++    genode.log('view ' + view)
++    if (view !== 'Console') title.current?.focus()
++  }, [view])
++  useEffect(() => {
++    function navigate(e: KeyboardEvent) {
++      if (document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey ||
++          (e.target as HTMLElement).matches('input,textarea')) return
++      if (['1','2','3'].includes(e.key)) show(navigation[Number(e.key)-1].title)
++    }
++    window.addEventListener('keydown',navigate)
++    return () => window.removeEventListener('keydown',navigate)
++  }, [])
++  return <>
++    <aside>
++      <div className="brand"><Mark/>Folio</div>
++      <nav aria-label="Workspace">
++        {navigation.map(({title, icon: Icon}, i) =>
++          <button key={title} aria-current={view === title ? 'page' : undefined}
++            aria-keyshortcuts={String(i+1)} title={title + '  ·  ' + (i+1)}
++            onClick={() => show(title)}><Icon/>{title}</button>)}
++      </nav>
++      <button className="health" onClick={() => show('System')} title="Inspect services">
++        <i className={online ? 'running' : 'pending'}/>
++        {running === undefined ? 'Connecting' : online ? 'Services online' : running + ' of ' + clientNames.length + ' online'}
++      </button>
++    </aside>
++    <main tabIndex={-1} ref={title}>
++      <Library active={view === 'Library'}/>
++      <Console active={view === 'Console'}/>
++      <System active={view === 'System'}/>
++      <footer>
++        <span role="status">{!state ? <CircleAlert/> : <CheckCircle2/>}
++          {!state ? 'Waiting for the store' : notice?.revision === state.revision ? notice.text : 'Library connected'}
++        </span>
++        {state && <span className="push"><Bookmark/>{state.items.length} {state.items.length===1?'page':'pages'}
++          <span className="rule"/><span>Revision {state.revision}</span></span>}
++      </footer>
++    </main>
++  </>
++}
++
++const element = document.querySelector('#folio')!
++connect(element)
++const root = createRoot(element)
++flushSync(() => root.render(<Provider store={store}><App/></Provider>))
++genode.log('Folio mounted')
+diff --git a/repos/gems/experiments/workspace/package.json b/repos/gems/experiments/workspace/package.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..4b527ee83c56115897f0839138a63d677b15ac27
+--- /dev/null
++++ b/repos/gems/experiments/workspace/package.json
+@@ -0,0 +1,30 @@
++{
++  "name": "sculpt-workspace",
++  "private": true,
++  "type": "module",
++  "packageManager": "pnpm@10.15.1",
++  "scripts": {
++    "check": "tsc --noEmit",
++    "build": "pnpm run check && node build.mjs",
++    "test": "node test.mjs"
++  },
++  "pnpm": {
++    "onlyBuiltDependencies": [
++      "esbuild"
++    ]
++  },
++  "dependencies": {
++    "@reduxjs/toolkit": "^2.16.0",
++    "lucide-react": "0.539.0",
++    "react": "^19.3.1",
++    "react-dom": "^19.3.1",
++    "react-redux": "^9.3.1"
++  },
++  "devDependencies": {
++    "@types/react": "^19.3.4",
++    "@types/react-dom": "^19.3.0",
++    "esbuild": "~0.25.12",
++    "playwright-core": "~1.55.1",
++    "typescript": "^5.9.3"
++  }
++}
+diff --git a/repos/gems/experiments/workspace/pnpm-lock.yaml b/repos/gems/experiments/workspace/pnpm-lock.yaml
+new file mode 100644
+index 0000000000000000000000000000000000000000..7152fee5dd347d7c49aed37d9ca1d89b8435c372
+--- /dev/null
++++ b/repos/gems/experiments/workspace/pnpm-lock.yaml
+@@ -0,0 +1,474 @@
++lockfileVersion: '9.0'
++
++settings:
++  autoInstallPeers: true
++  excludeLinksFromLockfile: false
++
++importers:
++
++  .:
++    dependencies:
++      '@reduxjs/toolkit':
++        specifier: ^2.16.0
++        version: 2.16.0(@types/react@19.3.4)(react-redux@9.3.1(@types/react@19.3.4)(react@19.3.1)(redux@5.0.1))(react@19.3.1)
++      lucide-react:
++        specifier: 0.539.0
++        version: 0.539.0(react@19.3.1)
++      react:
++        specifier: ^19.3.1
++        version: 19.3.1
++      react-dom:
++        specifier: ^19.3.1
++        version: 19.3.1(react@19.3.1)
++      react-redux:
++        specifier: ^9.3.1
++        version: 9.3.1(@types/react@19.3.4)(react@19.3.1)(redux@5.0.1)
++    devDependencies:
++      '@types/react':
++        specifier: ^19.3.4
++        version: 19.3.4
++      '@types/react-dom':
++        specifier: ^19.3.0
++        version: 19.3.0(@types/react@19.3.4)
++      esbuild:
++        specifier: ~0.25.12
++        version: 0.25.12
++      playwright-core:
++        specifier: ~1.55.1
++        version: 1.55.1
++      typescript:
++        specifier: ^5.9.3
++        version: 5.9.3
++
++packages:
++
++  '@esbuild/aix-ppc64@0.25.12':
++    resolution: {integrity: sha512-Hhmwd6CInZ3dwpuGTF8fJG6yoWmsToE+vYgD4nytZVxcu1ulHpUQRAB1UJ8+N1Am3Mz4+xOByoQoSZf4D+CpkA==}
++    engines: {node: '>=18'}
++    cpu: [ppc64]
++    os: [aix]
++
++  '@esbuild/android-arm64@0.25.12':
++    resolution: {integrity: sha512-6AAmLG7zwD1Z159jCKPvAxZd4y/VTO0VkprYy+3N2FtJ8+BQWFXU+OxARIwA46c5tdD9SsKGZ/1ocqBS/gAKHg==}
++    engines: {node: '>=18'}
++    cpu: [arm64]
++    os: [android]
++
++  '@esbuild/android-arm@0.25.12':
++    resolution: {integrity: sha512-VJ+sKvNA/GE7Ccacc9Cha7bpS8nyzVv0jdVgwNDaR4gDMC/2TTRc33Ip8qrNYUcpkOHUT5OZ0bUcNNVZQ9RLlg==}
++    engines: {node: '>=18'}
++    cpu: [arm]
++    os: [android]
++
++  '@esbuild/android-x64@0.25.12':
++    resolution: {integrity: sha512-5jbb+2hhDHx5phYR2By8GTWEzn6I9UqR11Kwf22iKbNpYrsmRB18aX/9ivc5cabcUiAT/wM+YIZ6SG9QO6a8kg==}
++    engines: {node: '>=18'}
++    cpu: [x64]
++    os: [android]
++
++  '@esbuild/darwin-arm64@0.25.12':
++    resolution: {integrity: sha512-N3zl+lxHCifgIlcMUP5016ESkeQjLj/959RxxNYIthIg+CQHInujFuXeWbWMgnTo4cp5XVHqFPmpyu9J65C1Yg==}
++    engines: {node: '>=18'}
++    cpu: [arm64]
++    os: [darwin]
++
++  '@esbuild/darwin-x64@0.25.12':
++    resolution: {integrity: sha512-HQ9ka4Kx21qHXwtlTUVbKJOAnmG1ipXhdWTmNXiPzPfWKpXqASVcWdnf2bnL73wgjNrFXAa3yYvBSd9pzfEIpA==}
++    engines: {node: '>=18'}
++    cpu: [x64]
++    os: [darwin]
++
++  '@esbuild/freebsd-arm64@0.25.12':
++    resolution: {integrity: sha512-gA0Bx759+7Jve03K1S0vkOu5Lg/85dou3EseOGUes8flVOGxbhDDh/iZaoek11Y8mtyKPGF3vP8XhnkDEAmzeg==}
++    engines: {node: '>=18'}
++    cpu: [arm64]
++    os: [freebsd]
++
++  '@esbuild/freebsd-x64@0.25.12':
++    resolution: {integrity: sha512-TGbO26Yw2xsHzxtbVFGEXBFH0FRAP7gtcPE7P5yP7wGy7cXK2oO7RyOhL5NLiqTlBh47XhmIUXuGciXEqYFfBQ==}
++    engines: {node: '>=18'}
++    cpu: [x64]
++    os: [freebsd]
++
++  '@esbuild/linux-arm64@0.25.12':
++    resolution: {integrity: sha512-8bwX7a8FghIgrupcxb4aUmYDLp8pX06rGh5HqDT7bB+8Rdells6mHvrFHHW2JAOPZUbnjUpKTLg6ECyzvas2AQ==}
++    engines: {node: '>=18'}
++    cpu: [arm64]
++    os: [linux]
++
++  '@esbuild/linux-arm@0.25.12':
++    resolution: {integrity: sha512-lPDGyC1JPDou8kGcywY0YILzWlhhnRjdof3UlcoqYmS9El818LLfJJc3PXXgZHrHCAKs/Z2SeZtDJr5MrkxtOw==}
++    engines: {node: '>=18'}
++    cpu: [arm]
++    os: [linux]
++
++  '@esbuild/linux-ia32@0.25.12':
++    resolution: {integrity: sha512-0y9KrdVnbMM2/vG8KfU0byhUN+EFCny9+8g202gYqSSVMonbsCfLjUO+rCci7pM0WBEtz+oK/PIwHkzxkyharA==}
++    engines: {node: '>=18'}
++    cpu: [ia32]
++    os: [linux]
++
++  '@esbuild/linux-loong64@0.25.12':
++    resolution: {integrity: sha512-h///Lr5a9rib/v1GGqXVGzjL4TMvVTv+s1DPoxQdz7l/AYv6LDSxdIwzxkrPW438oUXiDtwM10o9PmwS/6Z0Ng==}
++    engines: {node: '>=18'}
++    cpu: [loong64]
++    os: [linux]
++
++  '@esbuild/linux-mips64el@0.25.12':
++    resolution: {integrity: sha512-iyRrM1Pzy9GFMDLsXn1iHUm18nhKnNMWscjmp4+hpafcZjrr2WbT//d20xaGljXDBYHqRcl8HnxbX6uaA/eGVw==}
++    engines: {node: '>=18'}
++    cpu: [mips64el]
++    os: [linux]
++
++  '@esbuild/linux-ppc64@0.25.12':
++    resolution: {integrity: sha512-9meM/lRXxMi5PSUqEXRCtVjEZBGwB7P/D4yT8UG/mwIdze2aV4Vo6U5gD3+RsoHXKkHCfSxZKzmDssVlRj1QQA==}
++    engines: {node: '>=18'}
++    cpu: [ppc64]
++    os: [linux]
++
++  '@esbuild/linux-riscv64@0.25.12':
++    resolution: {integrity: sha512-Zr7KR4hgKUpWAwb1f3o5ygT04MzqVrGEGXGLnj15YQDJErYu/BGg+wmFlIDOdJp0PmB0lLvxFIOXZgFRrdjR0w==}
++    engines: {node: '>=18'}
++    cpu: [riscv64]
++    os: [linux]
++
++  '@esbuild/linux-s390x@0.25.12':
++    resolution: {integrity: sha512-MsKncOcgTNvdtiISc/jZs/Zf8d0cl/t3gYWX8J9ubBnVOwlk65UIEEvgBORTiljloIWnBzLs4qhzPkJcitIzIg==}
++    engines: {node: '>=18'}
++    cpu: [s390x]
++    os: [linux]
++
++  '@esbuild/linux-x64@0.25.12':
++    resolution: {integrity: sha512-uqZMTLr/zR/ed4jIGnwSLkaHmPjOjJvnm6TVVitAa08SLS9Z0VM8wIRx7gWbJB5/J54YuIMInDquWyYvQLZkgw==}
++    engines: {node: '>=18'}
++    cpu: [x64]
++    os: [linux]
++
++  '@esbuild/netbsd-arm64@0.25.12':
++    resolution: {integrity: sha512-xXwcTq4GhRM7J9A8Gv5boanHhRa/Q9KLVmcyXHCTaM4wKfIpWkdXiMog/KsnxzJ0A1+nD+zoecuzqPmCRyBGjg==}
++    engines: {node: '>=18'}
++    cpu: [arm64]
++    os: [netbsd]
++
++  '@esbuild/netbsd-x64@0.25.12':
++    resolution: {integrity: sha512-Ld5pTlzPy3YwGec4OuHh1aCVCRvOXdH8DgRjfDy/oumVovmuSzWfnSJg+VtakB9Cm0gxNO9BzWkj6mtO1FMXkQ==}
++    engines: {node: '>=18'}
++    cpu: [x64]
++    os: [netbsd]
++
++  '@esbuild/openbsd-arm64@0.25.12':
++    resolution: {integrity: sha512-fF96T6KsBo/pkQI950FARU9apGNTSlZGsv1jZBAlcLL1MLjLNIWPBkj5NlSz8aAzYKg+eNqknrUJ24QBybeR5A==}
++    engines: {node: '>=18'}
++    cpu: [arm64]
++    os: [openbsd]
++
++  '@esbuild/openbsd-x64@0.25.12':
++    resolution: {integrity: sha512-MZyXUkZHjQxUvzK7rN8DJ3SRmrVrke8ZyRusHlP+kuwqTcfWLyqMOE3sScPPyeIXN/mDJIfGXvcMqCgYKekoQw==}
++    engines: {node: '>=18'}
++    cpu: [x64]
++    os: [openbsd]
++
++  '@esbuild/openharmony-arm64@0.25.12':
++    resolution: {integrity: sha512-rm0YWsqUSRrjncSXGA7Zv78Nbnw4XL6/dzr20cyrQf7ZmRcsovpcRBdhD43Nuk3y7XIoW2OxMVvwuRvk9XdASg==}
++    engines: {node: '>=18'}
++    cpu: [arm64]
++    os: [openharmony]
++
++  '@esbuild/sunos-x64@0.25.12':
++    resolution: {integrity: sha512-3wGSCDyuTHQUzt0nV7bocDy72r2lI33QL3gkDNGkod22EsYl04sMf0qLb8luNKTOmgF/eDEDP5BFNwoBKH441w==}
++    engines: {node: '>=18'}
++    cpu: [x64]
++    os: [sunos]
++
++  '@esbuild/win32-arm64@0.25.12':
++    resolution: {integrity: sha512-rMmLrur64A7+DKlnSuwqUdRKyd3UE7oPJZmnljqEptesKM8wx9J8gx5u0+9Pq0fQQW8vqeKebwNXdfOyP+8Bsg==}
++    engines: {node: '>=18'}
++    cpu: [arm64]
++    os: [win32]
++
++  '@esbuild/win32-ia32@0.25.12':
++    resolution: {integrity: sha512-HkqnmmBoCbCwxUKKNPBixiWDGCpQGVsrQfJoVGYLPT41XWF8lHuE5N6WhVia2n4o5QK5M4tYr21827fNhi4byQ==}
++    engines: {node: '>=18'}
++    cpu: [ia32]
++    os: [win32]
++
++  '@esbuild/win32-x64@0.25.12':
++    resolution: {integrity: sha512-alJC0uCZpTFrSL0CCDjcgleBXPnCrEAhTBILpeAp7M/OFgoqtAetfBzX0xM00MUsVVPpVjlPuMbREqnZCXaTnA==}
++    engines: {node: '>=18'}
++    cpu: [x64]
++    os: [win32]
++
++  '@reduxjs/toolkit@2.16.0':
++    resolution: {integrity: sha512-MZAZNNvsNJrMttw/+rfBhay3+/zxPZNmuK/lFmahE+SAJTemxW643i+USptYg69guUohrtUu/4/XXbocOxVFIA==}
++    peerDependencies:
++      '@types/react': '*'
++      react: ^16.9.0 || ^17.0.0 || ^18 || ^19
++      react-redux: ^7.2.1 || ^8.1.3 || ^9.0.0
++    peerDependenciesMeta:
++      '@types/react':
++        optional: true
++      react:
++        optional: true
++      react-redux:
++        optional: true
++
++  '@standard-schema/spec@1.1.0':
++    resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
++
++  '@standard-schema/utils@0.3.0':
++    resolution: {integrity: sha512-e7Mew686owMaPJVNNLs55PUvgz371nKgwsc4vxE49zsODpJEnxgxRo2y/OKrqueavXgZNMDVj3DdHFlaSAeU8g==}
++
++  '@types/react-dom@19.3.0':
++    resolution: {integrity: sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q==}
++    peerDependencies:
++      '@types/react': ^19.3.0
++
++  '@types/react@19.3.4':
++    resolution: {integrity: sha512-T+yZThgNTZ3fbdj82vUZZMO8JtHd6YiHXHhd65LkIyi8wrWmc3rMXgQsFM0M7AqNqkr+A0Yvvg9+Do6MlK5GbA==}
++
++  '@types/use-sync-external-store@0.0.6':
++    resolution: {integrity: sha512-zFDAD+tlpf2r4asuHEj0XH6pY6i0g5NeAHPn+15wk3BV6JA69eERFXC1gyGThDkVa1zCyKr5jox1+2LbV/AMLg==}
++
++  csstype@3.2.4:
++    resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
++
++  esbuild@0.25.12:
++    resolution: {integrity: sha512-bbPBYYrtZbkt6Os6FiTLCTFxvq4tt3JKall1vRwshA3fdVztsLAatFaZobhkBC8/BrPetoa0oksYoKXoG4ryJg==}
++    engines: {node: '>=18'}
++    hasBin: true
++
++  immer@11.2.15:
++    resolution: {integrity: sha512-KbRz5Jw/RH4d3OYZrRLqoSLS6E7/8HP2MN31oxO9ZnLaWgEEHIyR7cByB+JbfTCrir4m3CYsP079x5FVYMN7ug==}
++
++  lucide-react@0.539.0:
++    resolution: {integrity: sha512-VVISr+VF2krO91FeuCrm1rSOLACQUYVy7NQkzrOty52Y8TlTPcXcMdQFj9bYzBgXbWCiywlwSZ3Z8u6a+6bMlg==}
++    peerDependencies:
++      react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
++
++  playwright-core@1.55.1:
++    resolution: {integrity: sha512-Z6Mh9mkwX+zxSlHqdr5AOcJnfp+xUWLCt9uKV18fhzA8eyxUd8NUWzAjxUh55RZKSYwDGX0cfaySdhZJGMoJ+w==}
++    engines: {node: '>=18'}
++    hasBin: true
++
++  react-dom@19.3.1:
++    resolution: {integrity: sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==}
++    peerDependencies:
++      react: ^19.3.1
++
++  react-redux@9.3.1:
++    resolution: {integrity: sha512-vxMLT0lalUjbZPkoTepWyKAZbjIIFssNx/CEL9lTfwQBU6XpkGSmCNdcCIrkOBUgB68uftZMnbXVb6DwGnhRKQ==}
++    peerDependencies:
++      '@types/react': ^18.2.25 || ^19
++      react: ^18.0 || ^19
++      redux: ^5.0.0
++    peerDependenciesMeta:
++      '@types/react':
++        optional: true
++      redux:
++        optional: true
++
++  react@19.3.1:
++    resolution: {integrity: sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==}
++    engines: {node: '>=0.10.0'}
++
++  redux-thunk@3.1.0:
++    resolution: {integrity: sha512-NW2r5T6ksUKXCabzhL9z+h206HQw/NJkcLm1GPImRQ8IzfXwRGqjVhKJGauHirT0DAuyy6hjdnMZaRoAcy0Klw==}
++    peerDependencies:
++      redux: ^5.0.0
++
++  redux@5.0.1:
++    resolution: {integrity: sha512-M9/ELqF6fy8FwmkpnF0S3YKOqMyoWJ4+CS5Efg2ct3oY9daQvd/Pc71FpGZsVsbl3Cpb+IIcjBDUnnyBdQbq4w==}
++
++  reselect@5.3.0:
++    resolution: {integrity: sha512-XGoLeRAVzUTcJ1qkxPQhDJyIZ5d6zzZD9nT7AEZOaaU9UbWclhycElmhO+VD5bFeLuzhPBaOV2oXC8uG35ZSpg==}
++
++  scheduler@0.28.0:
++    resolution: {integrity: sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==}
++
++  typescript@5.9.3:
++    resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
++    engines: {node: '>=14.17'}
++    hasBin: true
++
++  use-sync-external-store@1.7.0:
++    resolution: {integrity: sha512-6L+EeigHMQhdaIPNIFUKwfWJSwWFQ8gJbJ2DLOs5sDIegTwR9fRxvnM3uciHKjIZhFz+KAv2emhWMRvDmMcY8A==}
++    peerDependencies:
++      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
++
++snapshots:
++
++  '@esbuild/aix-ppc64@0.25.12':
++    optional: true
++
++  '@esbuild/android-arm64@0.25.12':
++    optional: true
++
++  '@esbuild/android-arm@0.25.12':
++    optional: true
++
++  '@esbuild/android-x64@0.25.12':
++    optional: true
++
++  '@esbuild/darwin-arm64@0.25.12':
++    optional: true
++
++  '@esbuild/darwin-x64@0.25.12':
++    optional: true
++
++  '@esbuild/freebsd-arm64@0.25.12':
++    optional: true
++
++  '@esbuild/freebsd-x64@0.25.12':
++    optional: true
++
++  '@esbuild/linux-arm64@0.25.12':
++    optional: true
++
++  '@esbuild/linux-arm@0.25.12':
++    optional: true
++
++  '@esbuild/linux-ia32@0.25.12':
++    optional: true
++
++  '@esbuild/linux-loong64@0.25.12':
++    optional: true
++
++  '@esbuild/linux-mips64el@0.25.12':
++    optional: true
++
++  '@esbuild/linux-ppc64@0.25.12':
++    optional: true
++
++  '@esbuild/linux-riscv64@0.25.12':
++    optional: true
++
++  '@esbuild/linux-s390x@0.25.12':
++    optional: true
++
++  '@esbuild/linux-x64@0.25.12':
++    optional: true
++
++  '@esbuild/netbsd-arm64@0.25.12':
++    optional: true
++
++  '@esbuild/netbsd-x64@0.25.12':
++    optional: true
++
++  '@esbuild/openbsd-arm64@0.25.12':
++    optional: true
++
++  '@esbuild/openbsd-x64@0.25.12':
++    optional: true
++
++  '@esbuild/openharmony-arm64@0.25.12':
++    optional: true
++
++  '@esbuild/sunos-x64@0.25.12':
++    optional: true
++
++  '@esbuild/win32-arm64@0.25.12':
++    optional: true
++
++  '@esbuild/win32-ia32@0.25.12':
++    optional: true
++
++  '@esbuild/win32-x64@0.25.12':
++    optional: true
++
++  '@reduxjs/toolkit@2.16.0(@types/react@19.3.4)(react-redux@9.3.1(@types/react@19.3.4)(react@19.3.1)(redux@5.0.1))(react@19.3.1)':
++    dependencies:
++      '@standard-schema/spec': 1.1.0
++      '@standard-schema/utils': 0.3.0
++      immer: 11.2.15
++      redux: 5.0.1
++      redux-thunk: 3.1.0(redux@5.0.1)
++      reselect: 5.3.0
++    optionalDependencies:
++      '@types/react': 19.3.4
++      react: 19.3.1
++      react-redux: 9.3.1(@types/react@19.3.4)(react@19.3.1)(redux@5.0.1)
++
++  '@standard-schema/spec@1.1.0': {}
++
++  '@standard-schema/utils@0.3.0': {}
++
++  '@types/react-dom@19.3.0(@types/react@19.3.4)':
++    dependencies:
++      '@types/react': 19.3.4
++
++  '@types/react@19.3.4':
++    dependencies:
++      csstype: 3.2.4
++
++  '@types/use-sync-external-store@0.0.6': {}
++
++  csstype@3.2.4: {}
++
++  esbuild@0.25.12:
++    optionalDependencies:
++      '@esbuild/aix-ppc64': 0.25.12
++      '@esbuild/android-arm': 0.25.12
++      '@esbuild/android-arm64': 0.25.12
++      '@esbuild/android-x64': 0.25.12
++      '@esbuild/darwin-arm64': 0.25.12
++      '@esbuild/darwin-x64': 0.25.12
++      '@esbuild/freebsd-arm64': 0.25.12
++      '@esbuild/freebsd-x64': 0.25.12
++      '@esbuild/linux-arm': 0.25.12
++      '@esbuild/linux-arm64': 0.25.12
++      '@esbuild/linux-ia32': 0.25.12
++      '@esbuild/linux-loong64': 0.25.12
++      '@esbuild/linux-mips64el': 0.25.12
++      '@esbuild/linux-ppc64': 0.25.12
++      '@esbuild/linux-riscv64': 0.25.12
++      '@esbuild/linux-s390x': 0.25.12
++      '@esbuild/linux-x64': 0.25.12
++      '@esbuild/netbsd-arm64': 0.25.12
++      '@esbuild/netbsd-x64': 0.25.12
++      '@esbuild/openbsd-arm64': 0.25.12
++      '@esbuild/openbsd-x64': 0.25.12
++      '@esbuild/openharmony-arm64': 0.25.12
++      '@esbuild/sunos-x64': 0.25.12
++      '@esbuild/win32-arm64': 0.25.12
++      '@esbuild/win32-ia32': 0.25.12
++      '@esbuild/win32-x64': 0.25.12
++
++  immer@11.2.15: {}
++
++  lucide-react@0.539.0(react@19.3.1):
++    dependencies:
++      react: 19.3.1
++
++  playwright-core@1.55.1: {}
++
++  react-dom@19.3.1(react@19.3.1):
++    dependencies:
++      react: 19.3.1
++      scheduler: 0.28.0
++
++  react-redux@9.3.1(@types/react@19.3.4)(react@19.3.1)(redux@5.0.1):
++    dependencies:
++      '@types/use-sync-external-store': 0.0.6
++      react: 19.3.1
++      use-sync-external-store: 1.7.0(react@19.3.1)
++    optionalDependencies:
++      '@types/react': 19.3.4
++      redux: 5.0.1
++
++  react@19.3.1: {}
++
++  redux-thunk@3.1.0(redux@5.0.1):
++    dependencies:
++      redux: 5.0.1
++
++  redux@5.0.1: {}
++
++  reselect@5.3.0: {}
++
++  scheduler@0.28.0: {}
++
++  typescript@5.9.3: {}
++
++  use-sync-external-store@1.7.0(react@19.3.1):
++    dependencies:
++      react: 19.3.1
+diff --git a/repos/gems/experiments/workspace/services.ts b/repos/gems/experiments/workspace/services.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..4dec4003af44b2ba8e7ad1c1b8b1e5709a43d42b
+--- /dev/null
++++ b/repos/gems/experiments/workspace/services.ts
+@@ -0,0 +1,125 @@
++import { configureStore, createSlice, type PayloadAction } from '@reduxjs/toolkit'
++import { createApi, fakeBaseQuery } from '@reduxjs/toolkit/query/react'
++import { useSelector } from 'react-redux'
++
++export type Item = { url: string; title: string; note: string }
++type Id = { generation: string; seq: number }
++type Ack = Id & { error?: string }
++export type Snapshot = { items: Item[]; revision: number; ack: Ack | null }
++type Edit = { action: 'edit'; url: string; note: string }
++type Command = ({action: 'save'} & Item) | Edit | {action: 'remove'; url: string}
++export type Service = {
++  name: string; version: number; status: 'running' | 'incomplete' | 'unresponsive' | 'exited'
++  ram: number | null; ramAssigned: number | null; caps: number | null; capsAssigned: number | null
++}
++type Evaluation = Id & { text: string; request?: Edit }
++type Notice = {revision: number; text: string}
++type Envelope =
++  | {topic: 'state'; value: Snapshot}
++  | {topic: 'metrics'; value: {children: Service[]}}
++  | {topic: 'notice'; value: Notice}
++  | {topic: 'result'; value: Evaluation}
++
++declare global {
++  const genode: {
++    request(text: string): void
++    publish(text: string): void
++    identity(model: object, node: Element): boolean
++    onstate?: (text: string) => void
++    log(text: string): void
++  }
++}
++
++type Live = { state?: Snapshot; notice?: Notice; children?: Service[] }
++const live = createSlice({
++  name: 'live',
++  initialState: {} as Live,
++  reducers: {
++    receive(data, {payload: packet}: PayloadAction<Envelope>) {
++      switch (packet.topic) {
++        case 'state': data.state = packet.value; break
++        case 'metrics': data.children = packet.value.children; break
++        case 'notice': data.notice = packet.value; break
++      }
++    },
++  },
++})
++
++// Each Report/ROM pair carries its latest value. A second unresolved write
++// on the same pair could erase the first. Keep one open operation per pair.
++const generation = Array.from(crypto.getRandomValues(new Uint8Array(16)),
++    b => b.toString(16).padStart(2, '0')).join('')
++const encoder = new TextEncoder()
++const reportBytes = 4096 // Genode::Reporter, including the final NUL
++const sequence = {request: 0, publish: 0}
++type Response = {data: string} | {error: string}
++type Channel = keyof typeof sequence
++const pending: Partial<Record<Channel, (reply: Ack & {text?: string}) => void>> = {}
++
++function submit(channel: Channel, fields: Command | {source: string; atRevision: number}) {
++  return new Promise<Response>(resolve => {
++    if (pending[channel]) return resolve({error: 'Waiting for the previous request.'})
++    const seq = ++sequence[channel]
++    const bytes = JSON.stringify({generation, seq, ...fields})
++    if (encoder.encode(bytes).length >= reportBytes)
++      return resolve({error: 'This entry is too long. Shorten the text and try again.'})
++    pending[channel] = reply => {
++      if (reply.generation !== generation || reply.seq !== seq) return
++      delete pending[channel]
++      if (reply.error) resolve({error: reply.error})
++      else resolve({data: reply.text ?? ''})
++    }
++    genode[channel](bytes)
++  })
++}
++
++export const services = createApi({
++  baseQuery: fakeBaseQuery<string>(),
++  endpoints: b => ({
++    change: b.mutation<string, Command>({
++      queryFn: command => submit('request', command),
++    }),
++    evaluate: b.mutation<string, {source: string; atRevision: number}>({
++      queryFn: body => submit('publish', body),
++    }),
++  }),
++})
++
++export const store = configureStore({
++  reducer: {live: live.reducer, [services.reducerPath]: services.reducer},
++  middleware: g => g().concat(services.middleware),
++})
++export const useLive = () => useSelector((state: ReturnType<typeof store.getState>) => state.live)
++
++export function connect(root: Element) {
++  if (!genode.identity(store, root)) throw Error('Unexpected application context')
++  genode.onstate = text => {
++    const packet: Envelope = JSON.parse(text)
++    store.dispatch(live.actions.receive(packet))
++    if (packet.topic === 'state') {
++      if (!genode.identity(store, root)) throw Error('Application context changed')
++      genode.log('collection revision=' + packet.value.revision + ' items=' + packet.value.items.length)
++      if (packet.value.ack) pending.request?.(packet.value.ack)
++    }
++    if (packet.topic === 'result') {
++      const reply = packet.value
++      if (reply.generation !== generation || reply.seq !== sequence.publish || !pending.publish)
++        return
++      // Console output is data. Reconstruct only the documented edit operation
++      // on an existing URL. Never forward an arbitrary action or identifier.
++      const edit = reply.request
++      if (edit) {
++        if (edit.action !== 'edit' || typeof edit.note !== 'string' ||
++            !store.getState().live.state?.items.some(i => i.url === edit.url)) {
++          pending.publish({...reply, error: 'Unknown page in edit request.'})
++          return
++        }
++        const finish = pending.publish
++        submit('request', {action: 'edit', url: edit.url, note: edit.note}).then(response => {
++          finish('error' in response ? {...reply, error: response.error} :
++            {...reply, text: 'Note saved.'})
++        })
++      } else pending.publish(reply)
++    }
++  }
++}
+diff --git a/repos/gems/experiments/workspace/test.mjs b/repos/gems/experiments/workspace/test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..6efaad8981b1feb972840b98dece4c4d4857d72c
+--- /dev/null
++++ b/repos/gems/experiments/workspace/test.mjs
+@@ -0,0 +1,155 @@
++// Host preview only. The actual service scripts run in distinct Node contexts.
++// The only synthetic fields are the runtime sample and the native delivery API.
++import assert from 'node:assert/strict'
++import { readFileSync, mkdirSync } from 'node:fs'
++import { resolve } from 'node:path'
++import { pathToFileURL } from 'node:url'
++import { runInNewContext } from 'node:vm'
++import { chromium } from 'playwright-core'
++
++const root = process.argv[2]
++const load = name => readFileSync('../js_services/raw/'+name+'.js', 'utf8')
++const service = role => runInNewContext((['console','store'].includes(role) ?
++  load('protocol') : '') + '\n' + load(role))
++const store = service('store'), consoleService = service('console'), notices = service('notices')
++const browser = await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true})
++try {
++  const page = await browser.newPage({viewport:{width:1024,height:768}})
++  const errors = [], submits = []
++  page.on('pageerror', error => { console.error(error); errors.push(error) })
++  page.on('console', message => console.log('preview',message.text()))
++  await page.route(/^https?:/, route => { errors.push(route.request().url()); return route.abort() })
++  const deliver = async ([topic, bytes] = []) => {
++    if (topic) await page.evaluate(text => genode.onstate(text), JSON.stringify({topic, value:JSON.parse(bytes)}))
++  }
++  async function update(response) {
++    consoleService('state',response[1])
++    await deliver(response)
++    await deliver(notices('state',response[1]))
++  }
++  await page.exposeFunction('writeToService', async (action, bytes) => {
++    assert.ok(Buffer.byteLength(bytes)<4096)
++    submits.push(JSON.parse(bytes))
++    if (action==='request') await update(store('request',bytes))
++    else await deliver(consoleService('evaluate',bytes))
++  })
++  await page.addInitScript(() => {
++    let model, element
++    window.genode = {
++      request: bytes => window.writeToService('request', bytes),
++      publish: bytes => window.writeToService('publish', bytes),
++      identity(a,b) {
++        model ??= a
++        element ??= b
++        return a === model && b === element && b.isConnected
++      },
++      log: value => console.log(value),
++    }
++  })
++  await page.goto(pathToFileURL(resolve('dist/index.html')).href)
++  const btn = name => page.getByRole('button', {name, exact:true})
++  const field = name => page.getByRole('textbox', {name,exact:true})
++  const expect = text => page.getByText(text,{exact:true}).first().waitFor()
++  const active = () => page.evaluate(() => [document.activeElement.nodeName,document.activeElement.name])
++  const shot = async name => {
++    const overflow = await page.locator('main, .view:not([hidden]), .detail, .split, .collection, aside')
++      .evaluateAll(nodes => nodes.filter(n=>n.clientHeight && (n.scrollHeight>n.clientHeight ||
++        n.scrollWidth>n.clientWidth)).map(n=>[n.className,n.scrollHeight,n.clientHeight,n.scrollWidth,n.clientWidth]))
++    assert.deepEqual(overflow,[])
++    if (!root) return
++    mkdirSync(root,{recursive:true})
++    await page.screenshot({path:resolve(root,'host-'+name+'.png')})
++  }
++  const sample = ['js_console','js_monitor','js_notices','js_store','panel'].map((name,i) => ({
++    name, version:0, ram:[34299904,34586624,34279424,34000896,34586624][i], ramAssigned:67108864,
++    caps:[373,380,368,364,380][i], capsAssigned:1024, status:'running'
++  }))
++  const report = children => deliver(['metrics',JSON.stringify({children})])
++  await report(sample)
++  await update(store('restore','null'))
++  await expect('Keep a page for later')
++  await shot('empty')
++  const key = k => page.keyboard.press(k)
++  await key('n')
++  const url = field('Web address')
++  await url.waitFor()
++  assert.deepEqual(await active(),['INPUT','url'])
++  await url.fill('https://example.org/reference?token=omit#section')
++  await field('Title').fill('Research notes')
++  await field('Notes').fill('Inspect <b>literal text</b>, an ampersand & the letter λ.')
++  await shot('add')
++  await btn('Save page').click()
++  await expect('Revision 1')
++  assert.equal(submits[0].url,'https://example.org/reference')
++  assert.equal(await field('Notes').inputValue(),'Inspect <b>literal text</b>, an ampersand & the letter λ.')
++  async function add(link,name,note) {
++    await btn('Add page').click()
++    await url.fill(link)
++    await field('Title').fill(name)
++    await page.getByRole('dialog').getByRole('textbox', {name:'Notes'}).fill(note)
++    await btn('Save page').click()
++  }
++  await add('https://example.org/reference','Other title','Other note')
++  await expect('This page is already in your library.')
++  await key('Escape')
++  await add('https://sel4.systems/','The seL4 microkernel','Read the manual on capabilities and threads.')
++  await expect('Revision 2')
++  await add('https://v8.dev/docs/embed','Embedding V8','Look at the lifetime of a handle scope.')
++  await expect('Revision 3')
++  await add('https://genode.org/documentation','Genode Foundations','Revisit the chapter on session interfaces. Compare the Report and ROM examples with the code in the store.')
++  await expect('Revision 4')
++  await shot('library')
++  await field('Notes').fill('Keep this draft.')
++  await btn('System').click()
++  await shot('system')
++  await btn('Library').click()
++  assert.equal(await field('Notes').inputValue(),'Keep this draft.')
++  await report(sample.filter(p=>p.name!=='js_store'))
++  await expect('The store is offline. Your drafts are still here.')
++  assert.equal(await btn('Save note').isDisabled(),true)
++  await report(sample)
++  await btn('Save note').click()
++  await expect('Revision 5')
++  await field('Search library').fill('handle')
++  assert.equal(await page.locator('.reading').count(),1)
++  await key('Escape')
++  assert.equal(await page.locator('.reading').count(),4)
++  await btn('Console').click()
++  const input = field('Expression')
++  await input.waitFor()
++  await btn('Read titles').click()
++  assert.equal(await input.inputValue(),'items.map(page => page.title)')
++  await key('Enter')
++  await expect('["Research notes","The seL4 microkernel","Embedding V8","Genode Foundations"]')
++  async function run(source,expected) {
++    await input.fill(source)
++    await key('Enter')
++    await page.getByRole('log').getByText(expected,{exact:true}).waitFor()
++  }
++  await run('globalThis.title = items[2].title','Embedding V8')
++  await run('title + " / " + typeof fetch','Embedding V8 / undefined')
++  await run('edit(items[3].url, "Saved from the console.")','Note saved.')
++  await expect('Revision 6')
++  await shot('console')
++  await btn('Library').click()
++  assert.equal(await field('Notes').inputValue(),'Saved from the console.')
++  await field('Notes').fill('λ'.repeat(2050))
++  await btn('Save note').click()
++  await expect('This entry is too long. Shorten the text and try again.')
++  await btn('Discard').click()
++  await btn('Remove page').click()
++  await btn('Remove').click()
++  await expect('Revision 7')
++  await add('https://genode.org/docs/','A long title · '.repeat(20),'A\nB\nC\nArchive')
++  await expect('Revision 8')
++  await shot('long')
++  await btn('Add page').click()
++  await url.fill('javascript:void(0)')
++  await btn('Save page').click()
++  await expect('Use a public http:// or https:// address without credentials.')
++  await key('Escape')
++  assert.equal(submits.filter(c=>c.source).length,4)
++  assert.equal(submits.filter(c=>c.action).length,8)
++  assert.deepEqual(errors,[])
++  console.log('PASS',browser.version(),'Eight store operations, four expressions, checked drafts, search, restart state, deletion and address policy')
++} finally { await browser.close() }
+diff --git a/repos/gems/experiments/workspace/tsconfig.json b/repos/gems/experiments/workspace/tsconfig.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..11db7a634935f5e44c37c7625b55633e95c9332f
+--- /dev/null
++++ b/repos/gems/experiments/workspace/tsconfig.json
+@@ -0,0 +1,14 @@
++{
++  "compilerOptions": {
++    "target": "ES2022",
++    "module": "ESNext",
++    "moduleResolution": "bundler",
++    "strict": true,
++    "noUnusedLocals": true,
++    "noUnusedParameters": true,
++    "jsx": "react-jsx",
++    "skipLibCheck": true,
++    "noEmit": true
++  },
++  "include": ["*.ts", "*.tsx"]
++}
+diff --git a/repos/gems/experiments/workspace/workspace.css b/repos/gems/experiments/workspace/workspace.css
+new file mode 100644
+index 0000000000000000000000000000000000000000..20eca215288c639fe89447a97518ce4b4fe2ce6f
+--- /dev/null
++++ b/repos/gems/experiments/workspace/workspace.css
+@@ -0,0 +1,171 @@
++* { box-sizing: border-box }
++[hidden] { display:none !important }
++:root {
++  --ink:#162d2b; --muted:#5c706a; --soft:#e4e9e5; --line:#dbe3de;
++  --fern:#11624f; --faint:#e0eee6; --paper:#fdfdfb; --warn:#9b3e2f;
++  --mono:"Bitstream Vera Sans Mono", "DejaVu Sans Mono", monospace;
++  font:16px/1.45 Lato,"Bitstream Vera Sans",sans-serif;
++  color:var(--ink); background:var(--paper); font-variant-numeric:tabular-nums;
++}
++body,h1,h2,p,pre { margin:0 }
++button, input, textarea { font:inherit; color:inherit; border:none; background:transparent }
++input,textarea { min-width:0 }
++input::placeholder,textarea::placeholder { color:#687b75 }
++button { display:inline-flex; justify-content:center; align-items:center; gap:8px; cursor:pointer;
++  padding:0; font-weight:700; border-radius:8px }
++button:disabled { cursor:default }
++button:not(:disabled):active { transform:translateY(1px) }
++:focus-visible { outline:2px solid #308869; outline-offset:3px }
++main:focus, .search input:focus, .command input:focus { outline:none }
++::selection { background:#b6e4d4; color:#13352e }
++svg.lucide { width:18px; height:18px; stroke-width:1.8; flex:none }
++#folio { height:100vh; width:100vw; display:grid; grid-template-columns:182px 1fr; overflow:hidden }
++aside { padding:36px 15px 21px; display:flex; flex-direction:column; background:#f1f5f0; border-right:1px solid var(--soft) }
++.brand { display:flex; gap:11px; align-items:center; padding-left:12px; font-size:29px;
++  line-height:36px; font-weight:900; letter-spacing:-1.1px; color:#103d34 }
++nav { display:grid; gap:6px; margin-top:47px }
++nav button { justify-content:flex-start; padding:13px 15px; gap:13px; color:#455c56; font-size:16px; line-height:20px }
++nav button svg.lucide { width:20px; height:20px }
++nav button:hover,.health:hover { background:#e8eee9 }
++nav button[aria-current] { color:#0b5547; background:#dbeae1 }
++.health { margin-top:auto; align-self:flex-start; color:#466057; font-size:13px; padding:7px 10px; gap:9px }
++i { display:inline-block; height:7px; width:7px; flex:none; border-radius:50%; background:#ca8439 }
++.running { background:#24815f }
++.exited,.unresponsive { background:#bb4b36 }
++main,.view,.collection,.detail,.split,.session,.items,.transcript { min-height:0; min-width:0 }
++main,.view,.collection,.detail,.session { display:flex; flex-direction:column }
++main { padding:0 35px }
++.view,.split,.session,.items,.transcript { flex:1 }
++.page-head { display:flex; align-items:center; justify-content:space-between; min-height:108px }
++h1 { font-size:32px; font-weight:900; letter-spacing:-1.1px; line-height:1.25 }
++h2 { font-size:23px; font-weight:900; line-height:1.23; letter-spacing:-.45px }
++.primary,.danger,.quiet { padding:0 16px; min-height:41px; font-size:15px }
++.primary { color:white; background:var(--fern) }
++.primary:hover { background:#0d4e41 }
++.primary:disabled { background:#e8eeea; color:#6a7d75 }
++.quiet { color:var(--fern); background:transparent }
++.quiet:hover:not(:disabled),.icon:hover:not(:disabled) { background:var(--faint); color:#0b5547 }
++.quiet:disabled,.icon:disabled { color:#7b8b86 }
++.icon { width:32px; height:32px; color:#52675f; flex:none }
++.danger { color:white; background:#a14334 }
++.push { margin-left:auto }
++.issue { color:var(--warn); font-size:14px; margin-top:8px }
++.view > .issue { margin:-9px 0 12px }
++.waiting,.hint,.muted,small,.footnote { color:var(--muted) }
++footer,.action-row,footer span,.hint,.host,.summary,.examples,.status,
++.console-caption,.console-caption span,.origin,.search,.note-label,.command { display:flex; align-items:center; gap:9px }
++footer { border-top:1px solid var(--soft); height:62px; margin-top:26px; font-size:13px; color:var(--muted) }
++footer svg.lucide,.hint svg.lucide { width:15px; height:15px }
++footer span:first-child svg,.hint svg { color:var(--fern) }
++.rule { height:13px; width:1px; background:var(--line); margin:0 6px }
++.empty,.nothing { margin:auto; text-align:center; color:var(--muted); line-height:1.6 }
++.empty { margin-block:auto; padding-bottom:46px; width:min(440px,90%) }
++.illustration { margin:0 auto 30px; max-width:355px }
++.landscape { width:100%; display:block; border-radius:12px; flex-shrink:0 }
++.illustration .landscape { height:182px; border-radius:210px 210px 15px 15px }
++.empty h2,.nothing h2 { color:var(--ink); font-size:27px; margin-bottom:10px }
++.nothing .quiet { margin-top:12px }
++.nothing > svg.lucide { width:30px; height:30px; margin-bottom:13px }
++.split { display:grid; grid-template-columns:minmax(212px, 35%) minmax(0, 1fr) }
++.collection { padding-right:22px; border-right:1px solid var(--line) }
++.search { padding:0 10px 0 12px; background:white; border:1px solid #d6dfd9; height:42px; flex:none;
++  border-radius:9px; color:var(--muted) }
++.search input { flex:1; font-size:15px; height:100%; padding:0; color:var(--ink) }
++.search:focus-within,.command:focus-within { border-color:#4a8f79; box-shadow:0 0 0 2px #b7e4d143 }
++.search .icon { width:23px }
++kbd { font:13px var(--mono); border:1px solid var(--line); padding:2px 5px; border-radius:4px }
++.column-name { display:flex; align-items:center; gap:8px; margin:25px 0 10px;
++  font-size:13px; color:var(--muted); font-weight:700 }
++.column-name span { margin-left:auto }
++.items,.transcript { overflow:auto }
++::-webkit-scrollbar { width:8px; height:8px }
++::-webkit-scrollbar-thumb { border-radius:8px; background:#c6d4cd }
++.reading { display:flex; text-align:left; width:100%; padding:15px 12px; margin-bottom:4px;
++  justify-content:flex-start; gap:12px }
++.reading:hover { background:#eff4f0 }
++.reading[aria-pressed=true] { background:var(--faint) }
++.reading:focus-visible { outline-offset:-2px }
++.monogram { display:grid; place-items:center; width:34px; height:37px; border-radius:8px; flex:none; font-size:18px; font-weight:900 }
++.reading[aria-pressed=true] .monogram { box-shadow:0 0 0 1px #02291417 }
++.name { display:grid; min-width:0; gap:4px; line-height:1.25; flex:1 }
++.name b { font-size:15px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere }
++.name small { font-size:13px; font-weight:400 }
++.name small,.address,.origin span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
++.detail { padding-left:30px }
++.detail .landscape { height:clamp(104px,21vh,180px) }
++.origin { margin:17px 0 8px; font-size:14px; color:var(--fern); font-weight:700 }
++.origin button:hover:not(:disabled) { color:var(--warn); background:#f6e7e1 }
++.origin svg.lucide,.note-label svg.lucide { width:16px; height:16px }
++.detail h2 { font-size:26px; letter-spacing:-.6px; overflow-wrap:anywhere; max-height:2.46em;
++  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:auto }
++.address { color:var(--muted); font-size:14px; margin-top:7px }
++.note-label { border-top:1px solid var(--soft); padding-top:20px; margin:21px 0 10px; font-size:15px; font-weight:700 }
++textarea,dialog input { padding:12px 14px; border:1px solid #d5dfda; border-radius:9px; width:100%;
++  font-size:16px; line-height:1.55; background:white; resize:none }
++textarea:focus,dialog input:focus { outline:2px solid #367c68; outline-offset:-1px }
++.detail textarea { flex:1; min-height:60px; margin-bottom:16px }
++.action-row .hint { font-size:13px }
++dialog { position:fixed; inset:0; max-width:calc(100% - 56px); width:468px; padding:30px 32px;
++  border:1px solid #184a3a15; border-radius:17px; box-shadow:0 16px 56px #0622182e;
++  background:var(--paper); color:var(--ink) }
++dialog::backdrop { background:#102d2670 }
++dialog label { display:block; font-weight:700; font-size:14px; margin-top:19px }
++dialog .icon { margin-right:-6px }
++dialog input, dialog textarea { display:block; margin-top:7px; font-weight:400 }
++dialog textarea { height:102px }
++dialog input { padding:9px 12px }
++dialog small { display:block; font-size:12px; margin-top:6px }
++dialog p { margin-top:18px; overflow-wrap:anywhere; max-height:30vh; overflow:auto }
++.end { justify-content:flex-end; margin-top:24px }
++.mono,pre,code,.command input { font-family:var(--mono) }
++.session { border-radius:12px; overflow:hidden; background:#132e2c; color:#ddede6 }
++.console-caption { border-bottom:1px solid #33504c; padding:17px 23px; color:#b3ccbe; font-size:14px }
++.console-caption svg.lucide { color:#92d3af }
++.transcript { padding:22px 24px 4px }
++.intro { color:#b8cfc6; max-width:470px; padding:8px 0 }
++.intro b { font-size:20px; color:#effaf4 }
++.intro p { margin-top:12px }
++.intro code { font-size:14px; color:#acf0c8 }
++.record { margin-bottom:20px; font-size:14px }
++.record pre { white-space:pre-wrap; word-break:break-word; display:flex; gap:9px }
++.record pre svg { color:#88d5b4 }
++.output,.failure { padding-left:27px; margin-top:7px; color:#94e0c1 }
++.failure { color:#ffbd9c }
++.command { margin:14px; padding:9px 10px 9px 15px; background:#22413e; border-radius:9px; border:1px solid #31534e }
++.command input { font-size:15px; flex:1; color:white }
++.command input::placeholder { color:#a9c0bc }
++.command .primary { min-height:35px; font-size:14px; background:#c1edd5; color:#093d32 }
++.command .primary svg,.examples .quiet svg { height:15px; width:15px }
++.command .primary:disabled { background:#385b54; color:#c3d5cb }
++.examples { gap:9px; color:var(--muted); margin-top:14px; font-size:14px }
++.examples .quiet { font-size:14px; padding:0 9px; min-height:34px; gap:4px }
++.host,.summary span { color:var(--muted); font-size:14px }
++.host span { color:#a3b7ac }
++.summary { padding:10px 0 20px }
++.summary h2 { font-size:20px }
++table { width:100%; text-align:left; border-collapse:collapse; font-size:14px }
++th { font-size:13px; color:var(--muted); background:#f1f5f1; padding:10px }
++td { padding:14px 10px; border-bottom:1px solid var(--soft) }
++td:first-child { width:22% }
++td:first-child small { display:block; margin-top:2px; font-size:12px }
++td:last-child,th:last-child { text-align:right }
++.status { text-transform:capitalize; color:#385348 }
++.capacity { display:flex; flex-direction:column; gap:7px; font-size:14px }
++.capacity small { font-size:13px }
++.capacity > div { height:5px; width:calc(100% - 14px); background:var(--soft); border-radius:3px; overflow:hidden }
++.capacity i { display:block; border-radius:3px; background:#51987b; height:100% }
++.footnote { font-size:13px; margin-top:22px }
++@media (max-width: 900px) {
++  #folio { grid-template-columns:74px 1fr }
++  aside { padding:30px 10px 20px }
++  .brand,nav button,.health { font-size:0; padding-inline:0; gap:0; justify-content:center; align-self:stretch }
++  main { padding:0 24px }
++  .collection { padding-right:14px }
++  .detail { padding-left:20px }
++}
++@media (max-height: 710px) {
++  .page-head { min-height:79px }
++  .detail .landscape { height:16vh }
++  td { padding-block:9px }
++  footer { margin-top:18px; height:50px }
++}

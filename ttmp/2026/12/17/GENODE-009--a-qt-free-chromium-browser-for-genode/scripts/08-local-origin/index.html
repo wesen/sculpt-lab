@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local browser test</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<script defer src="/check.js"></script>
+</head>
+<body class="$state">
+<main>
+  <header>
+    <svg aria-hidden="true" width="29" height="29" viewBox="0 0 32 32">
+      <path fill="#007363" d="M1 9 16 1l15 8-15 8z"/>
+      <path fill="#22ad91" d="m1 16 4-2 11 6 11-6 4 2-15 8z"/>
+      <path fill="#184358" d="m1 23 4-2 11 6 11-6 4 2-15 8z"/>
+    </svg>
+    <strong>Sculpt Web</strong>
+    <span class="badge">Local test only</span>
+  </header>
+  <h1>Browser diagnostics<span>.</span></h1>
+  <p class="lead">This page tests a simulated sign-in on this machine. It uses no account, password or personal data.</p>
+  <div class="panels">
+    <section class="profile">
+      <h2>Synthetic sign-in</h2>
+      <div class="person">
+        <svg aria-hidden="true" viewBox="0 0 54 54" width="54" height="54">
+          <circle cx="27" cy="27" r="27" fill="#dbf6ed"/>
+          <circle cx="27" cy="21" r="7" fill="none" stroke="#066a5f" stroke-width="2.5"/>
+          <path d="M13 42c1-7 6-11 14-11s13 4 14 11" fill="none" stroke="#066a5f" stroke-width="2.5"/>
+        </svg>
+        <div><strong>Demo visitor</strong><span id="status">$status</span></div>
+      </div>
+      <div class="cookie">Temporary test cookie <strong id="marker">$marker</strong></div>
+      <form action="/$operation" method="post">
+        <button type="submit">$button
+          <svg aria-hidden="true" viewBox="0 0 22 20" width="22" height="20">
+            <path d="M2 10h17m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/>
+          </svg>
+        </button>
+      </form>
+    </section>
+    <section class="network">
+      <h2>Network request</h2>
+      <div class="reply" aria-live="polite">
+        <span id="result">Server reply</span>
+        <span class="number">#<output id="number">$number</output></span>
+      </div>
+      <p>Each new reply gets a higher number. Disconnect the guest to check failure and recovery.</p>
+      <button id="ping" type="button" disabled>Request a new reply</button>
+    </section>
+  </div>
+  <footer>
+    <p>Reload to check the sign-in state. Sign out to clear the test cookie.</p>
+    <div><code>typeof genode</code> <output id="binding">Pending</output></div>
+  </footer>
+</main>
+</body>
+</html>

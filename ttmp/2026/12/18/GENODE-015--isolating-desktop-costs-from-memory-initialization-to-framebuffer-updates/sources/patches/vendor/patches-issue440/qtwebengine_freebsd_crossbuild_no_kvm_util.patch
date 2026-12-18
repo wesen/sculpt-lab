@@ -1,0 +1,93 @@
+qtwebengine_freebsd_crossbuild_no_kvm_util.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ .../base/process/process_metrics_freebsd.cc        |   19 ++++++++++++++++++-
+ 1 file changed, 18 insertions(+), 1 deletion(-)
+
+diff --git a/src/3rdparty/chromium/base/process/process_metrics_freebsd.cc b/src/3rdparty/chromium/base/process/process_metrics_freebsd.cc
+index 081d99bbb4..66bc78d3f3 100644
+--- a/src/3rdparty/chromium/base/process/process_metrics_freebsd.cc
++++ b/src/3rdparty/chromium/base/process/process_metrics_freebsd.cc
+@@ -14,9 +14,10 @@
+ #include <unistd.h>
+ 
+ #include <fcntl.h> /* O_RDONLY */
++#if 0
+ #include <kvm.h>
+ #include <libutil.h>
+-
++#endif
+ #include "base/memory/ptr_util.h"
+ #include "base/process/process_metrics_iocounters.h"
+ #include "base/values.h"
+@@ -90,6 +91,7 @@ size_t GetSystemCommitCharge() {
+ }
+ 
+ int64_t GetNumberOfThreads(ProcessHandle process) {
++#if 0
+   // Taken from FreeBSD top (usr.bin/top/machine.c)
+ 
+   kvm_t* kd = kvm_open(NULL, "/dev/null", NULL, O_RDONLY, "kvm_open");
+@@ -106,6 +108,9 @@ int64_t GetNumberOfThreads(ProcessHandle process) {
+     return 0;
+ 
+   return nproc;
++#else
++  return 0;
++#endif
+ }
+ 
+ bool GetSystemMemoryInfo(SystemMemoryInfoKB *meminfo) {
+@@ -144,6 +149,7 @@ bool GetSystemMemoryInfo(SystemMemoryInfoKB *meminfo) {
+ }
+ 
+ int ProcessMetrics::GetOpenFdCount() const {
++#if 0
+   struct kinfo_file * kif;
+   int cnt;
+ 
+@@ -153,6 +159,9 @@ int ProcessMetrics::GetOpenFdCount() const {
+   free(kif);
+ 
+   return cnt;
++#else
++  return -1;
++#endif
+ }
+ 
+ int ProcessMetrics::GetOpenFdSoftLimit() const {
+@@ -170,6 +179,7 @@ int ProcessMetrics::GetOpenFdSoftLimit() const {
+ }
+ 
+ size_t ProcessMetrics::GetResidentSetSize() const {
++#if 0
+   kvm_t *kd = kvm_open(nullptr, "/dev/null", nullptr, O_RDONLY, "kvm_open");
+ 
+   if (kd == nullptr)
+@@ -193,9 +203,13 @@ size_t ProcessMetrics::GetResidentSetSize() const {
+ 
+   kvm_close(kd);
+   return rss;
++#else
++  return 0;
++#endif
+ }
+ 
+ uint64_t ProcessMetrics::GetVmSwapBytes() const {
++#if 0
+   kvm_t *kd = kvm_open(nullptr, "/dev/null", nullptr, O_RDONLY, "kvm_open");
+ 
+   if (kd == nullptr)
+@@ -221,6 +235,9 @@ uint64_t ProcessMetrics::GetVmSwapBytes() const {
+ 
+   kvm_close(kd);
+   return swrss;
++#else
++  return 0;
++#endif
+ }
+ 
+ int ProcessMetrics::GetIdleWakeupsPerSecond() {

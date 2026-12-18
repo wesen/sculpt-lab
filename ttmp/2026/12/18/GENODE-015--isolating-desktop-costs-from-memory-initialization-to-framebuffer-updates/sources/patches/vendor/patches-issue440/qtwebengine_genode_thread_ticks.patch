@@ -1,0 +1,49 @@
+qtwebengine_genode_thread_ticks.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+Fix the following error:
+
+Error: CHECK(clock_gettime(clk_id, &ts) == 0) failed
+---
+ src/3rdparty/chromium/base/time/time.h            |    4 ++--
+ src/3rdparty/chromium/base/time/time_now_posix.cc |    4 ++++
+ 2 files changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/src/3rdparty/chromium/base/time/time.h b/src/3rdparty/chromium/base/time/time.h
+index 77b63c5bd6..1f601422e1 100644
+--- a/src/3rdparty/chromium/base/time/time.h
++++ b/src/3rdparty/chromium/base/time/time.h
+@@ -1354,8 +1354,8 @@ class BASE_EXPORT ThreadTicks : public time_internal::TimeBase<ThreadTicks> {
+ 
+   // Returns true if ThreadTicks::Now() is supported on this system.
+   [[nodiscard]] static bool IsSupported() {
+-#if (defined(_POSIX_THREAD_CPUTIME) && (_POSIX_THREAD_CPUTIME >= 0)) || \
+-    BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_FUCHSIA)
++#if ((defined(_POSIX_THREAD_CPUTIME) && (_POSIX_THREAD_CPUTIME >= 0)) || \
++    BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_FUCHSIA)) && !defined(OS_GENODE)
+     return true;
+ #elif BUILDFLAG(IS_WIN)
+     return IsSupportedWin();
+diff --git a/src/3rdparty/chromium/base/time/time_now_posix.cc b/src/3rdparty/chromium/base/time/time_now_posix.cc
+index b0ecb39fe2..1da20365c0 100644
+--- a/src/3rdparty/chromium/base/time/time_now_posix.cc
++++ b/src/3rdparty/chromium/base/time/time_now_posix.cc
+@@ -127,6 +127,9 @@ bool TimeTicks::IsConsistentAcrossProcesses() {
+ 
+ namespace subtle {
+ ThreadTicks ThreadTicksNowIgnoringOverride() {
++#if defined(OS_GENODE)
++  return ThreadTicks();
++#else
+ #if (defined(_POSIX_THREAD_CPUTIME) && (_POSIX_THREAD_CPUTIME >= 0)) || \
+     BUILDFLAG(IS_ANDROID)
+   return ThreadTicks() + Microseconds(ClockNow(CLOCK_THREAD_CPUTIME_ID));
+@@ -134,6 +137,7 @@ ThreadTicks ThreadTicksNowIgnoringOverride() {
+   NOTREACHED();
+   return ThreadTicks();
+ #endif
++#endif /* OS_GENODE */
+ }
+ }  // namespace subtle
+ 

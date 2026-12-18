@@ -1,0 +1,10 @@
+--- a/content/renderer/renderer_blink_platform_impl.cc
++++ b/content/renderer/renderer_blink_platform_impl.cc
+@@ -186,0 +187,4 @@
++#if !BUILDFLAG(IS_GENODE)
++  // Genode supplies the same read-only font ROMs in the renderer's VFS.
++  // Keep Skia's direct Fontconfig default. FontService::OpenStream would
++  // otherwise send a browser-local file descriptor over the transport.
+@@ -212,0 +217,2 @@
++
++#endif  // !BUILDFLAG(IS_GENODE)

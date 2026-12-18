@@ -1,0 +1,123 @@
+diff --git a/tool/build-sculpt-source b/tool/build-sculpt-source
+new file mode 100755
+index 0000000000000000000000000000000000000000..f3dc2d41b5ba89d8fa4e6d486dd88242df8acadf
+--- /dev/null
++++ b/tool/build-sculpt-source
+@@ -0,0 +1,32 @@
++#!/bin/bash
++# Assemble both PCs from the isolated source depot. Pass the manifest directory.
++set -euo pipefail
++cd "$(dirname "$0")/.."
++manifest=${1:-build}
++for user in cproc genodelabs; do
++    test ! -L "depot/$user/bin"
++done
++xargs ./tool/depot/dependencies <"$manifest/roots" | grep '/bin/' | LC_ALL=C sort -u >build/resolved
++diff -u "$manifest/closure" build/resolved
++while IFS=/ read -r user kind arch name version; do
++    base="depot/$user/bin/$arch/$name/$version"
++    test -d "depot/$user/src/$name/$version"
++    test -f "$base.hash"
++    find "$base" -type f -exec sha256sum {} +
++done <build/resolved >build/target.sha256
++./tool/pack-sculpt-boot
++boot=$PWD/build/boot/disk
++cross=$PWD/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-
++for kernel in sel4 hw; do
++    dir=build/x86_64
++    if [[ $kernel == hw ]]; then dir=build/hw; fi
++    RUN_OPT="--image-disk_size 1024 --image-grub2-dir $boot --image-bender $boot/boot/bender" \
++        make -C "$dir" run/sculpt_image KERNEL="$kernel" BOARD=pc \
++            SCULPT=falkon DEPOT=tar LOG=core CROSS_DEV_PREFIX="$cross"
++    image="../source-$kernel.img"
++    cp "$dir/var/run/sculpt_image.img" "$image"
++    sgdisk --change-name='3:GENODE*' "$image"
++    sgdisk -v "$image"
++    sha256sum "$image"
++done
++sha256sum --quiet -c build/target.sha256
+diff --git a/tool/pack-sculpt-boot b/tool/pack-sculpt-boot
+new file mode 100755
+index 0000000000000000000000000000000000000000..332df9ea0e6f0b3f668f0a250ebb5570b4edb53b
+--- /dev/null
++++ b/tool/pack-sculpt-boot
+@@ -0,0 +1,53 @@
++#!/bin/bash
++# Prepare Genode's disk template from a local GRUB build without loop devices.
++set -euo pipefail
++cd "$(dirname "$0")/.."
++root=$PWD
++cd build/boot
++out="$PWD/disk/boot"
++mkdir -p "$out/grub2"
++cp morbo/standalone/bender "$out/"
++i386-pc/install/bin/grub-mkfont -s 14 -o "$out/font.pf2" "$root"/depot/genodelabs/raw/ttf-bitstream-vera-minimal/2019-02-25/VeraMono.ttf
++modules=(part_gpt ext2 normal configfile echo serial multiboot2 gzio font gfxterm png)
++image() {
++    local target=$1
++    shift
++    local install="$PWD/$target/install"
++    "$install/bin/grub-mkimage" -O "$target" -d "$install/lib/grub/$target" \
++        -p '(hd0,gpt3)/boot/grub' "${modules[@]}" "$@"
++}
++image i386-pc -o core.img biosdisk vbe vga
++image i386-efi -o "$out/grub2/grub2_32.efi" --disable-shim-lock fat efi_gop
++image x86_64-efi -o "$out/grub2/grub2_64.efi" --disable-shim-lock fat efi_gop
++
++# MiB-aligned BIOS region, FAT volume and placeholder for run_image.
++header=$out/grub2-head.img
++truncate -s 0 "$header"
++truncate -s 12M "$header"
++sgdisk -o -n 1:2048:4095 -t 1:ef02 -c 1:BIOSBOOT \
++          -n 2:4096:20479 -t 2:ef00 -c 2:GRUB2 \
++          -n 3:20480:0 -t 3:0700 -c '3:GENODE*' "$header"
++truncate -s 0 esp.img
++truncate -s 8M esp.img
++mformat -i esp.img ::
++mmd -i esp.img ::efi ::efi/boot
++python3 - "$header" <<'PY'
++from pathlib import Path
++import struct, sys
++boot = bytearray(Path('i386-pc/install/lib/grub/i386-pc/boot.img').read_bytes())
++core = bytearray(Path('core.img').read_bytes())
++# grub/include/grub/i386/pc/boot.h and grub-core/boot/i386/pc/diskboot.S
++first = 2048
++start, length, segment = struct.unpack_from('<QHH', core, 512-12)
++if start != 2 or length != (len(core)-1)//512 or len(core) > 1024**2:
++    sys.exit('Unexpected GRUB block list or core size')
++struct.pack_into('<Q', boot, 0x5c, first)
++struct.pack_into('<Q', core, 512-12, first+1)
++with open(sys.argv[1], 'r+b') as disk:
++    disk.write(boot[:0x1b8])  # preserve GPT protective MBR and disk signature
++    disk.seek(first*512)
++    disk.write(core)
++    disk.seek(4096*512)
++    disk.write(Path('esp.img').read_bytes())
++PY
++sgdisk -v "$header"
+diff --git a/tool/run/grub2.inc b/tool/run/grub2.inc
+index 8ab50c95eba34ab67cbc0648ff8e3192cac2e391..340acb32a013544285d40c4d68389c81feeb4b32 100644
+--- a/tool/run/grub2.inc
++++ b/tool/run/grub2.inc
+@@ -2,6 +2,8 @@
+ # Determine GRUB2 directory
+ #
+ proc get_grub2_dir { } {
++	set local_dir [cmd_arg --image-grub2-dir ""]
++	if {$local_dir ne ""} { return $local_dir }
+ 	set ::env(MAKEFLAGS) s
+ 	set grub2_path [exec [genode_dir]/tool/ports/current grub2]
+ 
+diff --git a/tool/run/image/disk b/tool/run/image/disk
+index a09403561615c2e0c29e07aa420a76e4a314fcb1..495dbba1507ca92679b6f8a5cc1158e51c31bfe9 100644
+--- a/tool/run/image/disk
++++ b/tool/run/image/disk
+@@ -138,7 +138,7 @@ proc run_image { } {
+ 
+ proc install_disk_bootloader_to_run_dir { } {
+ 	exec mkdir -p [run_dir]/boot/grub
+-	exec cp [genode_dir]/tool/boot/bender   [run_dir]/boot/bender
++	exec cp [cmd_arg --image-bender [genode_dir]/tool/boot/bender] [run_dir]/boot/bender
+ 	exec cp [image_boot_png]                [run_dir]/boot/boot.png
+ 	exec cp [get_grub2_dir]/boot/font.pf2   [run_dir]/boot/font.pf2
+ }

@@ -1,0 +1,97 @@
+--- a/gn/browser.cc
++++ b/gn/browser.cc
+@@ -1,3 +1,10 @@
+-// One independent public browser. No V8 object or JS binding from a local app
+-// is installed in this Content embedder. The diagnostic renderer shares its
+-// process with the browser and therefore cannot be used for personal data.
++// One public tab and a separate Genode renderer. Chromium's POSIX sandbox
++// is disabled. The two protection domains have different service routes.
++#include "native_launch.h"
++#include <unistd.h>
++#include "content/public/browser/navigation_entry.h"
++#include "content/public/browser/network_service_util.h"
++#include "content/public/browser/render_frame_host.h"
++#include "content/public/browser/render_process_host.h"
++#include "mojo/core/embedder/embedder.h"
++#include "net/http/http_response_headers.h"
+@@ -89 +96 @@
+-    std::fprintf(stderr, "web_browser started %dx%d single process, temporary profile\n",
++    std::fprintf(stderr, "web_browser started %dx%d split renderer, temporary profile\n",
+@@ -169,0 +177,6 @@
++      const auto pid =
++          web_contents()->GetPrimaryMainFrame()->GetProcess()->GetProcess().Pid();
++      CHECK(pid == genode_renderer::kRendererPid && pid != getpid());
++      const auto* response = handle->GetResponseHeaders();
++      std::fprintf(stderr, "Web split browser pid=%d renderer pid=%d status=%d\n",
++                   getpid(), pid, response ? response->response_code() : 0);
+@@ -175,0 +189,6 @@
++  }
++
++  void TitleWasSet(content::NavigationEntry* entry) override {
++    if (entry && !entry->GetTitle().empty())
++      std::fprintf(stderr, "Web split document title received, units=%zu\n",
++                   entry->GetTitle().size());
+@@ -444,8 +463,21 @@
+-extern "C" int browser_main(const Browser_view* view) {
+-  const std::string size = "--window-size=" + std::to_string(view->width) + "," +
+-                           std::to_string(view->height - genode_browser::Toolbar::kHeight);
+-  const char* argv[] = {"web_browser", "--single-process", "--no-sandbox",
+-                        "--use-gl=disabled", "--disable-gpu", "--disable-gpu-compositing",
+-                        "--no-system-proxy-config-service", "--lang=en-US", size.c_str()};
+-  constexpr int argc = std::size(argv);
+-  base::CommandLine::Init(argc, argv);
++int genode_renderer::Run(bool browser, std::vector<std::string> args) {
++  const Browser_view* window = nullptr;
++  if (browser) {
++    content::ForceInProcessNetworkService();
++    const auto& view = browser_view();
++    const std::string size = "--window-size=" + std::to_string(view.width) + "," +
++                             std::to_string(view.height - genode_browser::Toolbar::kHeight);
++    args = {"web_browser", "--no-sandbox", "--no-zygote", "--use-gl=disabled",
++            "--disable-gpu", "--disable-gpu-compositing", "--in-process-gpu",
++            "--no-system-proxy-config-service", "--lang=en-US",
++            "--renderer-process-limit=1", "--disable-site-isolation-trials", size};
++    window = &view;
++  }
++  std::vector<const char*> argv;
++  for (const auto& arg : args)
++    argv.push_back(arg.c_str());
++  argv.push_back(nullptr);
++  base::CommandLine::Init(args.size(), argv.data());
++  const auto& command = *base::CommandLine::ForCurrentProcess();
++  CHECK(!command.HasSwitch("single-process"));
++  CHECK(command.GetSwitchValueASCII("type") == (browser ? "" : "renderer"));
+@@ -453,10 +485,16 @@
+-  // This absolute directory is supplied by the read-only ROM mount.
+-  // Chromium's default override also tries to create an absent directory.
+-  for (const int key : {base::DIR_ASSETS, base::DIR_EXE})
+-    if (!base::PathService::OverrideAndCreateIfNeeded(
+-            key, assets, /*is_absolute=*/true, /*create=*/false))
+-      return 1;
+-  genode_browser::Browser host(*view);
+-  auto browser = std::make_unique<headless::HeadlessBrowserImpl>(
+-      base::BindOnce(&genode_browser::Browser::Start, base::Unretained(&host)));
+-  headless::HeadlessContentMainDelegate delegate(std::move(browser));
++  for (const int key : {
++#if defined(TOOLKIT_QT)
++           base::DIR_QT_LIBRARY_DATA,
++#endif
++           base::DIR_ASSETS, base::DIR_EXE})
++    CHECK(base::PathService::OverrideAndCreateIfNeeded(
++        key, assets, /*is_absolute=*/true, /*create=*/false));
++  std::unique_ptr<genode_browser::Browser> host;
++  if (window)
++    host = std::make_unique<genode_browser::Browser>(*window);
++  auto headless = std::make_unique<headless::HeadlessBrowserImpl>(base::BindOnce(
++      [](genode_browser::Browser* owner, headless::HeadlessBrowser* started) {
++        CHECK(owner && mojo::core::IsMojoIpczEnabled());
++        owner->Start(started);
++      }, base::Unretained(host.get())));
++  headless::HeadlessContentMainDelegate delegate(std::move(headless));
+@@ -464,2 +502,4 @@
+-  params.argc = argc;
+-  params.argv = argv;
++  params.argc = args.size();
++  params.argv = argv.data();
++  std::fprintf(stderr, "Web split ContentMain role=%s pid=%d argc=%d\n",
++               browser ? "browser" : "renderer", getpid(), params.argc);

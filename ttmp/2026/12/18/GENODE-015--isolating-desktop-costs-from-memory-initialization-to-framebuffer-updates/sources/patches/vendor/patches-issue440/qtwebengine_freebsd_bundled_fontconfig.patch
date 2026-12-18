@@ -1,0 +1,65 @@
+qtwebengine_freebsd_bundled_fontconfig.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ .../chromium/third_party/fontconfig/BUILD.gn       |    6 +++---
+ .../third_party/fontconfig/include/config.h        |    6 +++---
+ src/core/CMakeLists.txt                            |    2 +-
+ 3 files changed, 7 insertions(+), 7 deletions(-)
+
+diff --git a/src/3rdparty/chromium/third_party/fontconfig/BUILD.gn b/src/3rdparty/chromium/third_party/fontconfig/BUILD.gn
+index 3680ad789d..29818cea1e 100644
+--- a/src/3rdparty/chromium/third_party/fontconfig/BUILD.gn
++++ b/src/3rdparty/chromium/third_party/fontconfig/BUILD.gn
+@@ -107,9 +107,9 @@ if (use_bundled_fontconfig) {
+       ]
+     }
+ 
+-    if (!is_win) {
+-      libs = [ "uuid" ]
+-    }
++#    if (!is_win) {
++#      libs = [ "uuid" ]
++#    }
+   }
+ } else {
+   pkg_config("fontconfig_config") {
+diff --git a/src/3rdparty/chromium/third_party/fontconfig/include/config.h b/src/3rdparty/chromium/third_party/fontconfig/include/config.h
+index 5c3e1130d1..2f3ee822bb 100644
+--- a/src/3rdparty/chromium/third_party/fontconfig/include/config.h
++++ b/src/3rdparty/chromium/third_party/fontconfig/include/config.h
+@@ -15,16 +15,16 @@
+ 
+ /* Define to 1 if translation of program messages to the user's native
+    language is requested. */
+-#define ENABLE_NLS 1
++/* #undef ENABLE_NLS */
+ 
+ /* Additional font directories */
+-#define FC_ADD_FONTS "/usr/local/share/fonts"
++#define FC_ADD_FONTS ""
+ 
+ /* Architecture prefix to use for cache file names */
+ /* #undef FC_ARCHITECTURE */
+ 
+ /* System font directory */
+-#define FC_DEFAULT_FONTS "<dir>/usr/X11R6/lib/X11/fonts</dir>"
++#define FC_DEFAULT_FONTS "<dir>/qt/lib/fonts</dir>"
+ 
+ /* The type of len parameter of the gperf hash/lookup function */
+ #define FC_GPERF_SIZE_T size_t
+diff --git a/src/core/CMakeLists.txt b/src/core/CMakeLists.txt
+index 3c62b6f6f5..21e8f56221 100644
+--- a/src/core/CMakeLists.txt
++++ b/src/core/CMakeLists.txt
+@@ -442,7 +442,7 @@ foreach(arch ${archs})
+                 use_gtk=false # GTK toolkit bindings
+                 use_qt=false # Qt5 toolkit bindings
+                 use_gio=false
+-                use_bundled_fontconfig=false
++                use_bundled_fontconfig=true
+                 use_glib=false
+                 use_bluez=false
+                 use_udev=false

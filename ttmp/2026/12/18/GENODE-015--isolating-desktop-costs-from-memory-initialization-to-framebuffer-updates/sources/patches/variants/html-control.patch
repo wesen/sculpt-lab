@@ -1,0 +1,104 @@
+diff --git a/repos/gems/sculpt/html-pc.sculpt b/repos/gems/sculpt/html-pc.sculpt
+index 5dd03039a2ae6e5fa78491c6cf0820f03842f9a2..fd1264f19f4b633341ce7bd976c2fab7980168e0 100644
+--- a/repos/gems/sculpt/html-pc.sculpt
++++ b/repos/gems/sculpt/html-pc.sculpt
+@@ -6,4 +6,4 @@ deploy: html_window
+ depot_on_disk: yes
+ depot: genodelabs cproc
+ presets: empty html_window
+-build: app/pc_discover
++build: app/pc_discover app/sculpt_manager
+diff --git a/repos/gems/sculpt/option/sculpt b/repos/gems/sculpt/option/sculpt
+index 35fed2a188a9fa64a4e8b482d13216f911dda346..7caf80061b29617187d788d4f5490b92b33edbef 100644
+--- a/repos/gems/sculpt/option/sculpt
++++ b/repos/gems/sculpt/option/sculpt
+@@ -237,7 +237,7 @@ option
+   + connect | + fs | + child default_fs_rw
+ 
+ + child depot_rom | binary: cached_fs_rom | ram: 24M | caps: 200 | version: 1
+-  + managed | max_ram: 2G
++  + managed | max_ram: 2G | max_caps: 464
+   + config
+   + provides | + rom
+   + connect
+diff --git a/repos/gems/src/app/sculpt_manager/main.cc b/repos/gems/src/app/sculpt_manager/main.cc
+index d328835c196f4e89adfd1493a7952497ad73822f..4397533db4c308c64995554552a88f57d37d239a 100644
+--- a/repos/gems/src/app/sculpt_manager/main.cc
++++ b/repos/gems/src/app/sculpt_manager/main.cc
+@@ -2686,6 +2686,17 @@ void Sculpt::Main::_handle_runtime_state(Node const &state)
+ 
+ 			Storage_target const target { device.driver, device.port, partition.number };
+ 
++			/* Storage generates this child outside the deploy and option models. */
++			if (target == _storage._selected_target) {
++				Start_name const fs { target.fs() };
++				size_t const wanted = _runtime_state.info(fs).caps.wanted();
++				if (wanted > partition.fs_caps && wanted <= 2*Partition::INITIAL_FS_CAPS) {
++					log(fs, " raising filesystem caps from ", partition.fs_caps, " to ", wanted);
++					partition.fs_caps = wanted;
++					reconfigure_runtime = true;
++				}
++			}
++
+ 			if (partition.check_in_progress) {
+ 				String<64> name(target.label(), ".e2fsck");
+ 				Child_exit_state exit_state(state, name);
+diff --git a/repos/gems/src/app/sculpt_manager/model/partition.h b/repos/gems/src/app/sculpt_manager/model/partition.h
+index 344b59989557942b840b7e587bea8fa0f0c74d30..658f86d7feee657a12bb0d180d62f9e61ae371a7 100644
+--- a/repos/gems/src/app/sculpt_manager/model/partition.h
++++ b/repos/gems/src/app/sculpt_manager/model/partition.h
+@@ -59,6 +59,9 @@ struct Sculpt::Partition : List_model<Partition>::Element
+ 
+ 	File_system file_system;
+ 
++	static constexpr size_t INITIAL_FS_CAPS = 400;
++	size_t fs_caps = INITIAL_FS_CAPS;
++
+ 	bool check_in_progress      = false;
+ 	bool format_in_progress     = false;
+ 	bool gpt_expand_in_progress = false;
+diff --git a/repos/gems/src/app/sculpt_manager/runtime.h b/repos/gems/src/app/sculpt_manager/runtime.h
+index 888a3feb07dadbe5f35ae9a2e1667fbb051d3682..5821ac8fe49fcdcd2fd485d678ac78cfd183d7df 100644
+--- a/repos/gems/src/app/sculpt_manager/runtime.h
++++ b/repos/gems/src/app/sculpt_manager/runtime.h
+@@ -44,7 +44,7 @@ namespace Sculpt {
+ 	                      File_system const &ram_fs_state, Inspect_view_version);
+ 
+ 	void gen_fs_child_content(Generator &, Storage_target const &,
+-	                          File_system::Type);
++	                          File_system::Type, Cap_quota);
+ 
+ 	void gen_gpt_relabel_child_content(Generator &, Storage_device const &);
+ 	void gen_gpt_expand_child_content (Generator &, Storage_device const &);
+diff --git a/repos/gems/src/app/sculpt_manager/runtime/file_system.cc b/repos/gems/src/app/sculpt_manager/runtime/file_system.cc
+index 1c93b0b970bdb6fa03d1f70894c927a5fdcdc3dc..89176a79bcbb6f6c03591db1636c603ee86836da 100644
+--- a/repos/gems/src/app/sculpt_manager/runtime/file_system.cc
++++ b/repos/gems/src/app/sculpt_manager/runtime/file_system.cc
+@@ -15,10 +15,11 @@
+ 
+ void Sculpt::gen_fs_child_content(Generator            &g,
+                                   Storage_target const &target,
+-                                  File_system::Type     fs_type)
++                                  File_system::Type     fs_type,
++                                  Cap_quota             caps)
+ {
+ 	gen_child_attr(g, Child_name { target.fs() }, Binary_name { "vfs" },
+-	               Cap_quota{400}, Ram_quota{72*1024*1024}, Priority::STORAGE);
++	               caps, Ram_quota{72*1024*1024}, Priority::STORAGE);
+ 
+ 	g.node("provides", [&] { g.node("fs"); });
+ 
+diff --git a/repos/gems/src/app/sculpt_manager/storage.cc b/repos/gems/src/app/sculpt_manager/storage.cc
+index 66296aebc7bdf1e7f9851b830742e63dec88f332..8054671cdbbaf8ec17bc03b63d5050814a5c71c4 100644
+--- a/repos/gems/src/app/sculpt_manager/storage.cc
++++ b/repos/gems/src/app/sculpt_manager/storage.cc
+@@ -147,7 +147,8 @@ void Storage::gen_child_nodes(Generator &g) const
+ 			if (partition.file_system.type != File_system::UNKNOWN) {
+ 				if (partition.file_system.inspected || target == _selected_target)
+ 					g.node("child", [&] {
+-						gen_fs_child_content(g, target, partition.file_system.type); });
++						gen_fs_child_content(g, target, partition.file_system.type,
++						                     Cap_quota { partition.fs_caps }); });
+ 
+ 				/*
+ 				 * Create alias so that the default file system can be referred

@@ -1,0 +1,25 @@
+build { test/ram_probe }
+create_boot_directory
+set depot [genode_dir]/depot/genodelabs/bin/x86_64
+copy_file $depot/base-sel4-x86/2026-12-16/ld.lib.so [run_dir]/genode/ld.lib.so
+copy_file $depot/init/2026-10-26/init [run_dir]/genode/init
+copy_file [pwd]/bin/sel4-pc [run_dir]/genode/sel4-pc
+copy_file $depot/base-sel4-x86/2026-12-16/core-sel4.a [run_dir]/genode/core-sel4.a
+install_config {
+config
++ parent-provides
+  + service LOG
+  + service PD
+  + service CPU
+  + service ROM
+
++ default-route
+  + any-service
+    + parent
+
++ start browser | caps: 2048 | ram: 576M
+  + binary ram_probe
+-
+}
+build_boot_image [build_artifacts]
+run_genode_until "RAM probe PASS.*\n" 120

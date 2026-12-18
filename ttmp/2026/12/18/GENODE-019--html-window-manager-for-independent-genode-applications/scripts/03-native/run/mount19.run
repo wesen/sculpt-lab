@@ -1,0 +1,76 @@
+build { test/mount19 server/wm }
+create_boot_directory
+import_from_depot [depot_user]/src/[base_src] [depot_user]/src/init \
+                  [depot_user]/src/nitpicker [depot_user]/src/report_rom
+install_config {
+config
++ parent-provides
+  + service LOG
+  + service CPU
+  + service ROM
+  + service PD
+  + service IRQ
+  + service IO_MEM
+  + service IO_PORT
+  + service RM
++ affinity-space | width: 2 | height: 1
++ default-route | + any-service | + parent
++ default | caps: 200 | ram: 10M
++ start timer
+  + provides | + service Timer
++ start nitpicker
+  + provides
+    + service Gui
+    + service Capture
+    + service Event
+  + config
+    + capture
+    + event
+    + domain default | layer: 3 | content: client | label: no | hover: always | focus: click
+    + default-policy | domain: default
+  + route
+    + service Timer | + child timer
+    + any-service | + parent
++ start report_rom
+  + provides
+    + service Report
+    + service ROM
+  + config
+    + policy | label: mount_shell -> window_list   | report: wm -> window_list
+    + policy | label: mount_shell -> focus_request | report: wm -> focus_request
+    + policy | label: wm -> focus                 | report: mount_shell -> focus
+    + policy | label: wm -> resize_request        | report: mount_shell -> resize_request
++ start wm
+  + provides
+    + service Gui
+    + service Report
+    + service ROM
+  + config | desktop: yes
+    + policy | label: mount_shell -> decorator | role: desktop
+    + policy | label: mount_shell -> layouter  | role: layouter
+    + default-policy
+  + route
+    + service ROM | label: resize_request | + child report_rom
+    + service ROM | label: focus          | + child report_rom
+    + service Report | + child report_rom
+    + service Gui    | + child nitpicker
+    + any-service    | + parent
++ start mount_observe
+  + route
+    + service Capture | + child nitpicker
+    + service Event   | + child nitpicker
+    + service Timer   | + child timer
+    + any-service | + parent
++ start mount_shell
+  + route
+    + service Gui | + child wm
+    + service ROM | label: window_list   | + child report_rom
+    + service ROM | label: focus_request | + child report_rom
+    + any-service | + parent
++ start mount_client
+  + route
+    + service Gui | + child wm
+    + any-service | + parent
+-
+}
+build_boot_image [build_artifacts]

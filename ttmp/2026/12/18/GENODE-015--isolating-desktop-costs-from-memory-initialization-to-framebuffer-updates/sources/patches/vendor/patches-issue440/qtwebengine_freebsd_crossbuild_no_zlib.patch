@@ -1,0 +1,22 @@
+qtwebengine_freebsd_crossbuild_no_zlib.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/chromium/third_party/ffmpeg/BUILD.gn |    2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/3rdparty/chromium/third_party/ffmpeg/BUILD.gn b/src/3rdparty/chromium/third_party/ffmpeg/BUILD.gn
+index 95c9c68882..1b34ae68da 100644
+--- a/src/3rdparty/chromium/third_party/ffmpeg/BUILD.gn
++++ b/src/3rdparty/chromium/third_party/ffmpeg/BUILD.gn
+@@ -339,7 +339,7 @@ target(link_target_type, "ffmpeg_internal") {
+       "-L",
+       rebase_path(target_gen_dir, root_build_dir),
+     ]
+-    if (!is_android && !is_fuchsia) {
++    if (!is_android && !is_fuchsia && false) {
+       # OS=android requires that both -lz and -lm occur after
+       # -lc++_shared on the link command line. Android link rules
+       # already include -lm, and we get -lz as a transitive dependency

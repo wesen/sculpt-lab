@@ -1,0 +1,30 @@
+--- a/mojo/public/cpp/platform/platform_handle.h
++++ b/mojo/public/cpp/platform/platform_handle.h
+@@ -23,0 +24,4 @@
++#endif
++
++#if BUILDFLAG(IS_GENODE)
++#include "base/genode_handle.h"
+@@ -45,0 +50,3 @@
++#if BUILDFLAG(IS_GENODE)
++    kGenode,
++#endif
+@@ -55,0 +63,11 @@
++
++#if BUILDFLAG(IS_GENODE)
++  explicit PlatformHandle(base::ScopedGenodeHandle handle)
++      : type_(Type::kGenode), genode_(std::move(handle)) {}
++  bool is_genode() const { return type_ == Type::kGenode; }
++  base::ScopedGenodeHandle TakeGenode() {
++    if (is_genode())
++      type_ = Type::kNone;
++    return std::move(genode_);
++  }
++#endif
+@@ -167,0 +186,2 @@
++#elif BUILDFLAG(IS_GENODE)
++  bool is_valid() const { return genode_.is_valid() || is_valid_fd(); }
+@@ -219,0 +240,3 @@
++#if BUILDFLAG(IS_GENODE)
++  base::ScopedGenodeHandle genode_;
++#endif

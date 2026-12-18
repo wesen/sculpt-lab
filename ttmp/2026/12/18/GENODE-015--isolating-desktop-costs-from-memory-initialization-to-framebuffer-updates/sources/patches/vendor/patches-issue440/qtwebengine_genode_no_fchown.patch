@@ -1,0 +1,26 @@
+qtwebengine_genode_no_fchown.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ .../third_party/sqlite/src/amalgamation/sqlite3.c  |    5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/src/3rdparty/chromium/third_party/sqlite/src/amalgamation/sqlite3.c b/src/3rdparty/chromium/third_party/sqlite/src/amalgamation/sqlite3.c
+index 1a9a0cc264..4e93ac0f01 100644
+--- a/src/3rdparty/chromium/third_party/sqlite/src/amalgamation/sqlite3.c
++++ b/src/3rdparty/chromium/third_party/sqlite/src/amalgamation/sqlite3.c
+@@ -170,7 +170,12 @@
+ #else
+ /* This is not VxWorks. */
+ #define OS_VXWORKS 0
++#ifdef __GENODE__
++/* fchown() is currently not implemented on Genode */
++#undef HAVE_FCHOWN
++#else
+ #define HAVE_FCHOWN 1
++#endif
+ #define HAVE_READLINK 1
+ #define HAVE_LSTAT 1
+ #endif /* defined(_WRS_KERNEL) */

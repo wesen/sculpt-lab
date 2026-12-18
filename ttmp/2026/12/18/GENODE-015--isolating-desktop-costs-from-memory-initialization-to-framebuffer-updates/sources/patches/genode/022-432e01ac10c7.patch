@@ -1,0 +1,15 @@
+diff --git a/repos/gems/experiments/js_services/raw/service.config b/repos/gems/experiments/js_services/raw/service.config
+index 9c7a103501def96aeafe38b2c604135490ce2f7d..faf9c991d8fb1cca7ef1bea03885d47c2187b763 100644
+--- a/repos/gems/experiments/js_services/raw/service.config
++++ b/repos/gems/experiments/js_services/raw/service.config
+@@ -8,8 +8,8 @@ config
+     + device  urandom | + xoroshiro     | seed_path: /dev/entropy
+     + device  rtc     | + rtc
+   + dir tmp | + ram
+-  + rom role
+-  + rom service.js
++  + rom role       | binary: no
++  + rom service.js | binary: no
+   + rom icudtl.dat
+ + libc
+   |    stdout: /dev/log

@@ -1,0 +1,160 @@
+qtwebengine_freebsd_no_libdrm.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/chromium/media/gpu/BUILD.gn           |    2 +-
+ src/3rdparty/chromium/ui/gfx/BUILD.gn              |    2 +-
+ .../chromium/ui/gfx/native_pixmap_handle.cc        |    4 ++--
+ .../native_skia_output_device_opengl.cpp           |    4 ++++
+ src/core/configure/BUILD.root.gn.in                |    6 +++---
+ src/core/ozone/ozone_platform_qt.cpp               |    9 +++++++++
+ src/core/ozone/surface_factory_qt.cpp              |    4 ++--
+ 7 files changed, 22 insertions(+), 9 deletions(-)
+
+diff --git a/src/3rdparty/chromium/media/gpu/BUILD.gn b/src/3rdparty/chromium/media/gpu/BUILD.gn
+index d8b14b1739..d27103e2f1 100644
+--- a/src/3rdparty/chromium/media/gpu/BUILD.gn
++++ b/src/3rdparty/chromium/media/gpu/BUILD.gn
+@@ -417,7 +417,7 @@ component("buffer_validation") {
+     "//media",
+   ]
+ 
+-  if (is_linux || is_chromeos) {
++  if ((is_linux || is_chromeos) && false) {
+     deps = [ "//build/config/linux/libdrm" ]
+   }
+ 
+diff --git a/src/3rdparty/chromium/ui/gfx/BUILD.gn b/src/3rdparty/chromium/ui/gfx/BUILD.gn
+index 95dcece64a..03c9ec877d 100644
+--- a/src/3rdparty/chromium/ui/gfx/BUILD.gn
++++ b/src/3rdparty/chromium/ui/gfx/BUILD.gn
+@@ -651,7 +651,7 @@ jumbo_source_set("memory_buffer_sources") {
+     deps += [ ":native_widget_types_sources" ]
+   }
+ 
+-  if (is_linux || is_chromeos) {
++  if ((is_linux || is_chromeos) && false) {
+     sources += [
+       "linux/client_native_pixmap_dmabuf.cc",
+       "linux/client_native_pixmap_dmabuf.h",
+diff --git a/src/3rdparty/chromium/ui/gfx/native_pixmap_handle.cc b/src/3rdparty/chromium/ui/gfx/native_pixmap_handle.cc
+index e8b43e14e3..84e1e83ecd 100644
+--- a/src/3rdparty/chromium/ui/gfx/native_pixmap_handle.cc
++++ b/src/3rdparty/chromium/ui/gfx/native_pixmap_handle.cc
+@@ -11,7 +11,7 @@
+ #include "ui/gfx/buffer_format_util.h"
+ #include "ui/gfx/geometry/size.h"
+ 
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)
++#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)) && 0
+ #if __has_include(<drm_fourcc.h>)
+ #include <drm_fourcc.h>
+ #else
+@@ -33,7 +33,7 @@
+ 
+ namespace gfx {
+ 
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)
++#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_BSD)) && 0
+ static_assert(NativePixmapHandle::kNoModifier == DRM_FORMAT_MOD_INVALID,
+               "gfx::NativePixmapHandle::kNoModifier should be an alias for"
+               "DRM_FORMAT_MOD_INVALID");
+diff --git a/src/core/compositor/native_skia_output_device_opengl.cpp b/src/core/compositor/native_skia_output_device_opengl.cpp
+index 4864dd69ed..6efb098a12 100644
+--- a/src/core/compositor/native_skia_output_device_opengl.cpp
++++ b/src/core/compositor/native_skia_output_device_opengl.cpp
+@@ -241,6 +241,7 @@ QSGTexture *NativeSkiaOutputDeviceOpenGL::texture(QQuickWindow *win, uint32_t te
+     GLuint glTexture = 0;
+ 
+     if (nativePixmap) {
++#if 0
+         Q_ASSERT(m_contextState->gr_context_type() == gpu::GrContextType::kGL);
+ 
+ #if BUILDFLAG(IS_OZONE_X11)
+@@ -324,6 +325,9 @@ QSGTexture *NativeSkiaOutputDeviceOpenGL::texture(QQuickWindow *win, uint32_t te
+                 eglFun->eglDestroyImage(GLContextHelper::getEGLDisplay(), eglImage);
+             };
+         }
++#else
++      qFatal("native pixmap currently not supported");
++#endif
+     } else {
+ #if BUILDFLAG(ENABLE_VULKAN)
+         qCDebug(lcWebEngineCompositor, "VULKAN: Importing VkImage into GL Texture.");
+diff --git a/src/core/configure/BUILD.root.gn.in b/src/core/configure/BUILD.root.gn.in
+index 42b06d4f7b..e0e198628a 100644
+--- a/src/core/configure/BUILD.root.gn.in
++++ b/src/core/configure/BUILD.root.gn.in
+@@ -378,9 +378,9 @@ source_set("qtwebengine_sources") {
+     "//components/embedder_support/user_agent_utils.h",
+   ]
+   if (use_ozone) {
+-    deps += [
+-      "//ui/gfx/linux:drm",
+-    ]
++#    deps += [
++#      "//ui/gfx/linux:drm",
++#    ]
+ 
+     sources += [
+       "//ui/ozone/platform/wayland/gpu/wayland_gl_egl_utility.cc",
+diff --git a/src/core/ozone/ozone_platform_qt.cpp b/src/core/ozone/ozone_platform_qt.cpp
+index 6384ea2dbd..40aed812cd 100644
+--- a/src/core/ozone/ozone_platform_qt.cpp
++++ b/src/core/ozone/ozone_platform_qt.cpp
+@@ -15,6 +15,7 @@
+ #include "ui/gfx/linux/client_native_pixmap_dmabuf.h"
+ #include "ui/gfx/linux/client_native_pixmap_factory_dmabuf.h"
+ #include "ui/ozone/common/bitmap_cursor_factory.h"
++#include "ui/ozone/common/stub_client_native_pixmap_factory.h"
+ #include "ui/ozone/common/stub_overlay_manager.h"
+ #include "ui/ozone/public/gpu_platform_support_host.h"
+ #include "ui/ozone/public/input_controller.h"
+@@ -254,7 +255,11 @@ std::unique_ptr<InputMethod> OzonePlatformQt::CreateInputMethod(ImeKeyEventDispa
+ 
+ bool OzonePlatformQt::IsNativePixmapConfigSupported(gfx::BufferFormat format, gfx::BufferUsage usage) const
+ {
++#if 0
+     return gfx::ClientNativePixmapDmaBuf::IsConfigurationSupported(format, usage);
++#else
++    return false;
++#endif
+ }
+ 
+ PlatformGLEGLUtility *OzonePlatformQt::GetPlatformGLEGLUtility()
+@@ -276,7 +281,11 @@ OzonePlatform* CreateOzonePlatformQt() { return new OzonePlatformQt; }
+ 
+ gfx::ClientNativePixmapFactory *CreateClientNativePixmapFactoryQt()
+ {
++#if 0
+     return gfx::CreateClientNativePixmapFactoryDmabuf();
++#else
++    return CreateStubClientNativePixmapFactory();
++#endif
+ }
+ 
+ }  // namespace ui
+diff --git a/src/core/ozone/surface_factory_qt.cpp b/src/core/ozone/surface_factory_qt.cpp
+index 835d2fed21..c990eb033c 100644
+--- a/src/core/ozone/surface_factory_qt.cpp
++++ b/src/core/ozone/surface_factory_qt.cpp
+@@ -110,7 +110,7 @@ scoped_refptr<gfx::NativePixmap> SurfaceFactoryQt::CreateNativePixmap(
+     if (!SupportsNativePixmaps())
+         return nullptr;
+ 
+-#if QT_CONFIG(opengl)
++#if QT_CONFIG(opengl) && 0
+     if (framebuffer_size && !gfx::Rect(size).Contains(gfx::Rect(*framebuffer_size)))
+         return nullptr;
+ 
+@@ -177,7 +177,7 @@ SurfaceFactoryQt::CreateNativePixmapFromHandle(
+     if (!SupportsNativePixmaps())
+         return nullptr;
+ 
+-#if QT_CONFIG(opengl)
++#if QT_CONFIG(opengl) && 0
+     gfx::NativePixmapHandle bufferHandle;
+ 
+ #if BUILDFLAG(IS_OZONE_X11)

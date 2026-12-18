@@ -1,0 +1,38 @@
+diff --git a/repos/gems/experiments/blink/patches/cc/mojom/render_frame_metadata.mojom.patch b/repos/gems/experiments/blink/patches/cc/mojom/render_frame_metadata.mojom.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..427a97e03610ba81e4f0db4c9c93732f16806e7b
+--- /dev/null
++++ b/repos/gems/experiments/blink/patches/cc/mojom/render_frame_metadata.mojom.patch
+@@ -0,0 +1,32 @@
++--- a/cc/mojom/render_frame_metadata.mojom
+++++ b/cc/mojom/render_frame_metadata.mojom
++@@ -85 +85 @@
++-  // [EnableIf=is_android_or_ios]
+++  [EnableIf=is_android_or_ios]
++@@ -88 +88 @@
++-  // [EnableIf=is_android_or_ios]
+++  [EnableIf=is_android_or_ios]
++@@ -91 +91 @@
++-  // [EnableIf=is_android_or_ios]
+++  [EnableIf=is_android_or_ios]
++@@ -94 +94 @@
++-  // [EnableIf=is_android_or_ios]
+++  [EnableIf=is_android_or_ios]
++@@ -97 +97 @@
++-  // [EnableIf=is_android_or_ios]
+++  [EnableIf=is_android_or_ios]
++@@ -100 +100 @@
++-  // [EnableIf=is_android_or_ios]
+++  [EnableIf=is_android_or_ios]
++@@ -103 +103 @@
++-  // [EnableIf=is_android_or_ios]
+++  [EnableIf=is_android_or_ios]
++@@ -106 +106 @@
++-  // [EnableIf=is_android_or_ios]
+++  [EnableIf=is_android_or_ios]
++@@ -109 +109 @@
++-  // [EnableIf=is_android_or_ios]
+++  [EnableIf=is_android_or_ios]
++@@ -112 +112 @@
++-  // [EnableIf=is_android_or_ios]
+++  [EnableIf=is_android_or_ios]

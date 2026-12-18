@@ -1,0 +1,33 @@
+qtwebengine_genode_aarch64.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ .../chromium/v8/src/codegen/arm64/cpu-arm64.cc     |    6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/src/3rdparty/chromium/v8/src/codegen/arm64/cpu-arm64.cc b/src/3rdparty/chromium/v8/src/codegen/arm64/cpu-arm64.cc
+index 997a8ea044..c9547ab869 100644
+--- a/src/3rdparty/chromium/v8/src/codegen/arm64/cpu-arm64.cc
++++ b/src/3rdparty/chromium/v8/src/codegen/arm64/cpu-arm64.cc
+@@ -18,6 +18,10 @@
+ #include <windows.h>
+ #endif
+ 
++#if defined(V8_OS_GENODE)
++#include <libc/genode.h>
++#endif
++
+ namespace v8 {
+ namespace internal {
+ 
+@@ -52,6 +56,8 @@ void CpuFeatures::FlushICache(void* address, size_t length) {
+   ::FlushInstructionCache(GetCurrentProcess(), address, length);
+ #elif defined(V8_OS_DARWIN)
+   sys_icache_invalidate(address, length);
++#elif defined(V8_OS_GENODE)
++  genode_cache_coherent(address, length);
+ #else
+   // The code below assumes user space cache operations are allowed. The goal
+   // of this routine is to make sure the code generated is visible to the I

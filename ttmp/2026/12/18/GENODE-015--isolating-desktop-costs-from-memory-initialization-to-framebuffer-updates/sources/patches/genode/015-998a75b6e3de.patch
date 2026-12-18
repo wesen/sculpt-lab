@@ -1,0 +1,132 @@
+diff --git a/repos/gems/experiments/native_html/build b/repos/gems/experiments/native_html/build
+index 2735fd75922c9413d9d3d2cf1d2c510b50b37ac1..fa143905fef86691795cbdd27906673f0594803e 100755
+--- a/repos/gems/experiments/native_html/build
++++ b/repos/gems/experiments/native_html/build
+@@ -20,6 +20,7 @@ for file in "$lite"/src/*.cpp; do
+ done
+ grep -E '/obj/(v8/|third_party/(icu/|abseil-cpp/|zlib/))' \
+     "$gn"/QtWebEngineCore_{objects,archives}.rsp -h >build/native-objects/v8.rsp
++python3 "$x/platform.py" "$gn" "$PWD/build/native-objects"
+ cross=$PWD/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-
+ out=$PWD/depot/lab/bin/x86_64/native_html/local
+ if [[ -f $out.build/Makefile && $out.build/etc/build.conf -nt $x/used_apis ]]; then
+diff --git a/repos/gems/experiments/native_html/platform.py b/repos/gems/experiments/native_html/platform.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a09d80f75e0b92fd0e8de46119824fc0fcb503f5
+--- /dev/null
++++ b/repos/gems/experiments/native_html/platform.py
+@@ -0,0 +1,27 @@
++"""Rebuild a single Genode V8 platform object without changing the shared tree."""
++from pathlib import Path
++import shlex
++import subprocess
++import sys
++
++gn = Path(sys.argv[1])
++obj = Path(sys.argv[2])
++patch = Path(__file__).with_name("v8-genode.patch")
++target = "obj/v8/v8_libbase/platform-posix.o"
++output = obj / "platform-posix.o"
++source = obj / "platform-posix.cc"
++if output.exists() and output.stat().st_mtime > max(
++        p.stat().st_mtime for p in (patch, Path(__file__), gn / target)):
++    sys.exit(0)
++
++command = subprocess.check_output(["ninja", "-t", "commands", target], cwd=gn, text=True)
++args = shlex.split(command.splitlines()[-1])
++assert args[-2:] == ["-o", target]
++original = gn / args[args.index("-c") + 1]
++assert original.name == source.name
++subprocess.run(["patch", "--batch", "-o", source, original, patch], check=True)
++args[args.index("-c") + 1] = str(source)
++args[args.index("-MF") + 1] = str(output) + ".d"
++args[-1] = str(output)
++args.remove("-DTOOLKIT_QT")
++subprocess.run(args, cwd=gn, check=True)
+diff --git a/repos/gems/experiments/native_html/src/app/native_html/main.cc b/repos/gems/experiments/native_html/src/app/native_html/main.cc
+index 28a94d303bbc4aacdd383579024cde67f922dc3e..73d6f9727542a53fe612594385e07b366049a494 100644
+--- a/repos/gems/experiments/native_html/src/app/native_html/main.cc
++++ b/repos/gems/experiments/native_html/src/app/native_html/main.cc
+@@ -41,7 +41,7 @@ struct Engine {
+     }
+     void start() {
+         Genode::log("native V8 ", v8::V8::GetVersion());
+-        v8::V8::SetFlagsFromString("--single-threaded");
++        v8::V8::SetFlagsFromString("--single-threaded --jitless");
+         platform = v8::platform::NewSingleThreadedDefaultPlatform();
+         if (!v8::V8::InitializeICU("/icudtl.dat")) throw Failure {"ICU data"};
+         v8::V8::InitializePlatform(platform.get());
+diff --git a/repos/gems/experiments/native_html/src/app/native_html/page.h b/repos/gems/experiments/native_html/src/app/native_html/page.h
+index 555084bf7be4bebeab80aeee155fedd1eaf79872..c5960174e1d678e3ce418e27ef9a35833fac2ff2 100644
+--- a/repos/gems/experiments/native_html/src/app/native_html/page.h
++++ b/repos/gems/experiments/native_html/src/app/native_html/page.h
+@@ -51,7 +51,7 @@ struct Screen : document_container {
+         fm->descent = ceilf(-s * descent);
+         fm->height = fm->ascent + fm->descent;
+         fm->ch_width = s * advance;
+-        int top;
++        int top = 0;
+         stbtt_GetCodepointBox(&face, 'x', nullptr, nullptr, nullptr, &top);
+         fm->x_height = s * top;
+         return (uint_ptr)new Font {s, fm->ascent, d.weight >= 600};
+diff --git a/repos/gems/experiments/native_html/src/app/native_html/target.mk b/repos/gems/experiments/native_html/src/app/native_html/target.mk
+index 4669ccde3f17a2613ecbfe43c15e9a2b5a1ecb5d..3bf51705a0cc463ba2f09ac7a373c32ba782913a 100644
+--- a/repos/gems/experiments/native_html/src/app/native_html/target.mk
++++ b/repos/gems/experiments/native_html/src/app/native_html/target.mk
+@@ -14,4 +14,6 @@ INC_DIR += $(LH)/include $(LH)/include/litehtml $(LH)/src $(GUMBO)/include $(GUM
+ INC_DIR += $(CHROMIUM)/v8/include $(ROOT)/depot/genodelabs/src/vfs_ttf/2026-10-22/include
+ CC_CXX_WARN_STRICT =
+ CC_OPT += -DNDEBUG -DV8_INTL_SUPPORT
+-EXT_OBJECTS += -Wl,--no-whole-archive @$(OBJ)/v8.rsp -Wl,-Map,$(OBJ)/native.map
++EXT_OBJECTS += -Wl,--no-whole-archive $(OBJ)/platform-posix.o @$(OBJ)/v8.rsp -Wl,-Map,$(OBJ)/native.map
++
++$(TARGET): $(OBJ)/platform-posix.o
+diff --git a/repos/gems/experiments/native_html/v8-genode.patch b/repos/gems/experiments/native_html/v8-genode.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..ea2f01133e608789b5a3362bf9df6080fa33109f
+--- /dev/null
++++ b/repos/gems/experiments/native_html/v8-genode.patch
+@@ -0,0 +1,43 @@
++--- platform-posix.cc
+++++ platform-posix.cc
++@@ -413,6 +413,17 @@
++ // static
++ void* OS::Allocate(void* hint, size_t size, size_t alignment,
++                    MemoryPermission access) {
+++#if defined(V8_OS_GENODE)
+++  // The component config requests aligned anonymous mappings from libc.
+++  // Genode registers each mapping by its original start. A partial munmap
+++  // of an alignment prefix frees the entire object, and a suffix has no key.
+++  void* mapping = base::Allocate(hint, size, access, PageType::kPrivate);
+++  if (mapping && reinterpret_cast<uintptr_t>(mapping) % alignment) {
+++    Free(mapping, size);
+++    return nullptr;
+++  }
+++  return mapping;
+++#endif
++   size_t page_size = AllocatePageSize();
++   DCHECK_EQ(0, size % page_size);
++   DCHECK_EQ(0, alignment % page_size);
++@@ -481,5 +492,10 @@
++ // static
++ void OS::Release(void* address, size_t size) {
+++#if defined(V8_OS_GENODE)
+++  // Tail shrink. Keep the backing store until Free receives the original
+++  // base. The Genode anonymous munmap implementation frees by base alone.
+++  return;
+++#endif
++   DCHECK_EQ(0, reinterpret_cast<uintptr_t>(address) % CommitPageSize());
++   DCHECK_EQ(0, size % CommitPageSize());
++   CHECK_EQ(0, munmap(address, size));
++@@ -610,6 +626,11 @@
++ // See AIX version for details.
++ // static
++ bool OS::DecommitPages(void* address, size_t size) {
+++#if defined(V8_OS_GENODE)
+++  // MAP_FIXED is unavailable. Keep the backing and restore zero contents.
+++  memset(address, 0, size);
+++  return true;
+++#endif
++   DCHECK_EQ(0, reinterpret_cast<uintptr_t>(address) % CommitPageSize());
++   DCHECK_EQ(0, size % CommitPageSize());
++   // From https://pubs.opengroup.org/onlinepubs/9699919799/functions/mmap.html:

@@ -1,0 +1,32 @@
+--- a/cc/mojom/render_frame_metadata.mojom
++++ b/cc/mojom/render_frame_metadata.mojom
+@@ -85 +85 @@
+-  // [EnableIf=is_android_or_ios]
++  [EnableIf=is_android_or_ios]
+@@ -88 +88 @@
+-  // [EnableIf=is_android_or_ios]
++  [EnableIf=is_android_or_ios]
+@@ -91 +91 @@
+-  // [EnableIf=is_android_or_ios]
++  [EnableIf=is_android_or_ios]
+@@ -94 +94 @@
+-  // [EnableIf=is_android_or_ios]
++  [EnableIf=is_android_or_ios]
+@@ -97 +97 @@
+-  // [EnableIf=is_android_or_ios]
++  [EnableIf=is_android_or_ios]
+@@ -100 +100 @@
+-  // [EnableIf=is_android_or_ios]
++  [EnableIf=is_android_or_ios]
+@@ -103 +103 @@
+-  // [EnableIf=is_android_or_ios]
++  [EnableIf=is_android_or_ios]
+@@ -106 +106 @@
+-  // [EnableIf=is_android_or_ios]
++  [EnableIf=is_android_or_ios]
+@@ -109 +109 @@
+-  // [EnableIf=is_android_or_ios]
++  [EnableIf=is_android_or_ios]
+@@ -112 +112 @@
+-  // [EnableIf=is_android_or_ios]
++  [EnableIf=is_android_or_ios]

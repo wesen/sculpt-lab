@@ -1,0 +1,189 @@
+diff --git a/repos/gems/experiments/blink/configure.py b/repos/gems/experiments/blink/configure.py
+index d1190d81fccb7be651f03a2f470f9f8b80cafc23..ff38053d958e00ebe412d1f75a27e05dfd2ed7d7 100644
+--- a/repos/gems/experiments/blink/configure.py
++++ b/repos/gems/experiments/blink/configure.py
+@@ -54,7 +54,8 @@ patches = {f.relative_to(here / 'patches').with_suffix(''): f
+            for f in (here / 'patches').rglob('*.patch')}
+ links = {Path('third_party/node/node_modules'): webui / 'node_modules',
+          Path('third_party/node/linux/node-linux-x64/bin/node'): Path(node).resolve(),
+-         Path('third_party/blink/genode'): here / 'renderer'}
++         Path('third_party/blink/genode'): here / 'renderer',
++         Path('genode_pool'): here / 'pool'}
+ if options.browser:
+     browser = runpy.run_path(str(here.parent / 'web_browser/prepare.py'))
+     links.update(browser['browser_links'](source, root / 'build/headless-lab'))
+diff --git a/repos/gems/experiments/blink/patches/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h.patch b/repos/gems/experiments/blink/patches/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h.patch
+index 8c312b8a1026f4ce64faa5ef47286361e3bfbc32..14a092c60bba60f346105dff3590dd18763e22f1 100644
+--- a/repos/gems/experiments/blink/patches/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h.patch
++++ b/repos/gems/experiments/blink/patches/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h.patch
+@@ -1,20 +1,41 @@
+ --- a/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
+ +++ b/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
+-@@ -9,0 +10 @@
+-+#include <bit>
+-@@ -19,0 +21,3 @@
++@@ -19,0 +20,4 @@
+ +#if defined(OS_GENODE)
+++#include "genode_pool/pool.h"
+ +#include "partition_alloc/partition_address_space.h"
+ +#endif
+-@@ -203,0 +208,11 @@
++@@ -198,0 +203,9 @@
+ +#if BUILDFLAG(HAS_64_BIT_POINTERS) && BUILDFLAG(GLUE_CORE_POOLS)
+-+  // PartitionAddressSpace::Init reserves the adjacent core pools at an
+-+  // alignment equal to their combined size. Genode cannot release prefix
+-+  // and suffix fragments of an oversized allocation. Request the exact
+-+  // alignment from libc for this reservation, retaining the PA checks.
+++  // PartitionAddressSpace::Init reserves this aligned pair of pools once.
+++  // The component backs only accessible parts of the reservation with RAM.
+ +  if (!hint && fd == -1 && page_tag == PageTag::kPartitionAlloc &&
+ +      accessibility.permissions == PageAccessibilityConfiguration::kInaccessible &&
+ +      length == PartitionAddressSpace::CorePoolsSize()) {
+-+    map_flags |= MAP_ALIGNED(std::countr_zero(length));
+++    return genode_pa_reserve(length);
+ +  }
+ +#endif
++@@ -227 +240,7 @@
++-  return true;
+++  // Preserve the platform's existing behaviour for unrelated allocations.
+++  using Access = PageAccessibilityConfiguration;
+++  const auto permissions = accessibility.permissions;
+++  const int mode = permissions == Access::kInaccessible ? 0 :
+++                   permissions == Access::kReadWrite ||
+++                   permissions == Access::kReadWriteTagged ? 1 : -1;
+++  return genode_pa_set(address, length, mode) >= 0;
++@@ -246 +265,3 @@
++-#if !defined(OS_GENODE)
+++#if defined(OS_GENODE)
+++  PA_CHECK(TrySetSystemPagesAccessInternal(address, length, accessibility));
+++#else
++@@ -283,0 +305,4 @@
+++  const int released = genode_pa_release(address, length);
+++  PA_CHECK(released >= 0);
+++  if (released)
+++    return;
++@@ -373,0 +399,4 @@
+++  // A superpage contains unmapped guards. Drop its backing as a unit.
+++  const int dropped = genode_pa_zero(address, length);
+++  if (dropped)
+++    return dropped > 0;
+diff --git a/repos/gems/experiments/blink/src/app/blink_window/main.cc b/repos/gems/experiments/blink/src/app/blink_window/main.cc
+index 52c39cf65bf5540e3b8ebaeefb7e5404fd4f99b8..436a1eebe7dd41489f49754c56736cfda59b8206 100644
+--- a/repos/gems/experiments/blink/src/app/blink_window/main.cc
++++ b/repos/gems/experiments/blink/src/app/blink_window/main.cc
+@@ -4,6 +4,7 @@
+ #include <base/attached_rom_dataspace.h>
+ #include <gui_session/connection.h>
+ #include <libc/component.h>
++#include "pool.h"
+ #include <os/reporter.h>
+ #include <cstdio>
+ #include <cstring>
+@@ -229,6 +230,7 @@ struct Window {
+ 
+ void Libc::Component::construct(Libc::Env &env)
+ {
++    init_chromium_pool(env);
+     Libc::with_libc([&] {
+         bool desktop = false;
+         env.with_config([&] (Genode::Node const &config) {
+diff --git a/repos/gems/experiments/blink/src/app/blink_window/target.mk b/repos/gems/experiments/blink/src/app/blink_window/target.mk
+index a5100b04d486481201ff0d47011b504473be4437..a1b791d1ddfbec6261e3195dfa8c452760e13327 100644
+--- a/repos/gems/experiments/blink/src/app/blink_window/target.mk
++++ b/repos/gems/experiments/blink/src/app/blink_window/target.mk
+@@ -1,7 +1,10 @@
+ TARGET = blink_window
+ REQUIRES = x86_64
+ LIBS = base libc libm stdcxx expat nss3
+-SRC_CC = main.cc
++SRC_CC = main.cc pool.cc
++POOL_DIR := $(BLINK_ROOT)/repos/gems/experiments/blink/pool
++INC_DIR += $(POOL_DIR)
++vpath pool.cc $(POOL_DIR)
+ BLINK := $(BLINK_ROOT)/build/blink
+ DOCUMENT := $(BLINK)/out/obj/third_party/blink/genode/libdocument.a
+ INC_DIR += $(PRG_DIR)/../../../renderer
+diff --git a/repos/gems/experiments/split_browser/patches/src/app/web_browser/main.cc.patch b/repos/gems/experiments/split_browser/patches/src/app/web_browser/main.cc.patch
+index c66db2f3ff9dc8ee310f96993357fb7abcd7a24b..510af87c3dbb4b70bdfd848b92794aa8e2c53608 100644
+--- a/repos/gems/experiments/split_browser/patches/src/app/web_browser/main.cc.patch
++++ b/repos/gems/experiments/split_browser/patches/src/app/web_browser/main.cc.patch
+@@ -1,32 +1,34 @@
+ --- a/src/app/web_browser/main.cc
+ +++ b/src/app/web_browser/main.cc
+-@@ -7 +7,3 @@
++@@ -7,2 +7,3 @@
+ -#include <libc/component.h>
++-#include "pool.h"
+ +#include <atomic>
+ +#include <base/attached_rom_dataspace.h>
+ +#include <transport/ipcz.h>
+-@@ -20 +22 @@
++@@ -21 +22 @@
+ -    Libc::Env &env;
+ +    Genode::Env &env;
+-@@ -35 +37 @@
++@@ -36 +37 @@
+ -    bool closed = false;
+ +    std::atomic<bool> closed { false };
+-@@ -111 +113 @@
++@@ -112 +113 @@
+ -    int run()
+ +    Browser_view const &open()
+-@@ -117 +119 @@
++@@ -118 +119 @@
+ -        gui.enqueue<Gui::Session::Command::Title>(view.id(), Gui::Title("Web"));
+ +        gui.enqueue<Gui::Session::Command::Title>(view.id(), Gui::Title("Web - separate renderer"));
+-@@ -120 +122 @@
++@@ -121 +122 @@
+ -        Browser_view const callbacks { this, area.w, area.h, drain_input,
+ +        static Browser_view const callbacks { this, area.w, area.h, drain_input,
+-@@ -122 +124 @@
++@@ -123 +124 @@
+ -        return browser_main(&callbacks);
+ +        return callbacks;
+-@@ -128 +130 @@
++@@ -129 +130 @@
+ -void Libc::Component::construct(Libc::Env &env)
+ +Browser_view const &browser_view()
+-@@ -130,10 +132,6 @@
++@@ -131,11 +132,6 @@
++-    init_chromium_pool(env);
+ -    Libc::with_libc([&] {
+ -        bool desktop = false;
+ -        env.with_config([&] (Genode::Node const &config) {
+diff --git a/repos/gems/experiments/web_browser/src/app/web_browser/main.cc b/repos/gems/experiments/web_browser/src/app/web_browser/main.cc
+index 525ceac5f378cc9794edfb5e47d9a6b6eb1aa7fd..caedb1647841da4fc2057422dfb597286b2a05fb 100644
+--- a/repos/gems/experiments/web_browser/src/app/web_browser/main.cc
++++ b/repos/gems/experiments/web_browser/src/app/web_browser/main.cc
+@@ -5,6 +5,7 @@
+ #include <base/attached_dataspace.h>
+ #include <gui_session/connection.h>
+ #include <libc/component.h>
++#include "pool.h"
+ #include <os/reporter.h>
+ #include <cstring>
+ #include <util/string.h>
+@@ -127,6 +128,7 @@ struct Window
+ 
+ void Libc::Component::construct(Libc::Env &env)
+ {
++    init_chromium_pool(env);
+     Libc::with_libc([&] {
+         bool desktop = false;
+         env.with_config([&] (Genode::Node const &config) {
+diff --git a/repos/gems/experiments/web_browser/src/app/web_browser/target.mk b/repos/gems/experiments/web_browser/src/app/web_browser/target.mk
+index 0fa59e78a6339d94ed755c970956c6639337c0fe..a7a5417d1c9ca036c8c1dfbfa9d708a626959dea 100644
+--- a/repos/gems/experiments/web_browser/src/app/web_browser/target.mk
++++ b/repos/gems/experiments/web_browser/src/app/web_browser/target.mk
+@@ -1,7 +1,10 @@
+ TARGET = web_browser
+ REQUIRES = x86_64
+ LIBS = base libc libm stdcxx nss3 expat
+-SRC_CC = main.cc
++SRC_CC = main.cc pool.cc
++POOL_DIR := $(realpath $(REP_DIR))/../blink/pool
++INC_DIR += $(POOL_DIR)
++vpath pool.cc $(POOL_DIR)
+ INC_DIR += $(REP_DIR)/gn
+ 
+ # Chromium and Headless share the GN target toolchain, including V8's ABI.

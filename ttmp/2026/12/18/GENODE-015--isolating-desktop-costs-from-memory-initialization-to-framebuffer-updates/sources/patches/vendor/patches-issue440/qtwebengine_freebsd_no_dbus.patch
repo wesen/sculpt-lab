@@ -1,0 +1,22 @@
+qtwebengine_freebsd_no_dbus.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/chromium/build/config/features.gni |    2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/3rdparty/chromium/build/config/features.gni b/src/3rdparty/chromium/build/config/features.gni
+index 4cbadc2154..2da096ce83 100644
+--- a/src/3rdparty/chromium/build/config/features.gni
++++ b/src/3rdparty/chromium/build/config/features.gni
+@@ -34,7 +34,7 @@ declare_args() {
+   # libudev usage. This currently only affects the content layer.
+   use_udev = (is_linux && !is_castos) || is_chromeos
+ 
+-  use_dbus = is_linux || is_chromeos
++  use_dbus = (is_linux || is_chromeos) && false
+ 
+   use_gio = is_linux && !is_castos
+ 

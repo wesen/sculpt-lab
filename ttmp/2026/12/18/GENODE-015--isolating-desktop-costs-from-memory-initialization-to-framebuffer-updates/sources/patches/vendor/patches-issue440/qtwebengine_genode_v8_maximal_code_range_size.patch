@@ -1,0 +1,38 @@
+qtwebengine_genode_v8_maximal_code_range_size.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+Fix the following error during the JetStream2 benchmark:
+
+child "falkon" requests resources: ram_quota=536883200
+---
+ src/3rdparty/chromium/v8/src/common/globals.h |    8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/src/3rdparty/chromium/v8/src/common/globals.h b/src/3rdparty/chromium/v8/src/common/globals.h
+index bdb186cabe..97a3528b50 100644
+--- a/src/3rdparty/chromium/v8/src/common/globals.h
++++ b/src/3rdparty/chromium/v8/src/common/globals.h
+@@ -434,14 +434,22 @@ constexpr bool kPlatformRequiresCodeRange = true;
+ constexpr size_t kMaximalCodeRangeSize = 512 * MB;
+ constexpr size_t kMinExpectedOSPageSize = 64 * KB;  // OS page on PPC Linux
+ #elif V8_TARGET_ARCH_ARM64 || V8_TARGET_ARCH_LOONG64 || V8_TARGET_ARCH_RISCV64
++#ifdef V8_OS_GENODE
++constexpr size_t kMaximalCodeRangeSize = 64 * MB;
++#else
+ constexpr size_t kMaximalCodeRangeSize =
+     (COMPRESS_POINTERS_BOOL && !V8_EXTERNAL_CODE_SPACE_BOOL) ? 128 * MB
+                                                              : 256 * MB;
++#endif
+ constexpr size_t kMinExpectedOSPageSize = 4 * KB;  // OS page.
+ #elif V8_TARGET_ARCH_X64
++#ifdef V8_OS_GENODE
++constexpr size_t kMaximalCodeRangeSize = 64 * MB;
++#else
+ constexpr size_t kMaximalCodeRangeSize =
+     (COMPRESS_POINTERS_BOOL && !V8_EXTERNAL_CODE_SPACE_BOOL) ? 128 * MB
+                                                              : 512 * MB;
++#endif
+ constexpr size_t kMinExpectedOSPageSize = 4 * KB;  // OS page.
+ #else
+ constexpr size_t kMaximalCodeRangeSize = 128 * MB;

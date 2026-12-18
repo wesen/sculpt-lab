@@ -1,0 +1,5 @@
+--- a/gn/toolbar.h
++++ b/gn/toolbar.h
+@@ -14 +14 @@
+-inline constexpr char kStart[] = "file:///assets/start.html";
++inline constexpr char kStart[] = "https://genode.org/";

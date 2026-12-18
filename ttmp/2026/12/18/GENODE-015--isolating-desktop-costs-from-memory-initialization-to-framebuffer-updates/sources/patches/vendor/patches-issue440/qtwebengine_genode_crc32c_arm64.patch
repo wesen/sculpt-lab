@@ -1,0 +1,36 @@
+qtwebengine_genode_crc32c_arm64.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/chromium/third_party/crc32c/BUILD.gn  |    2 +-
+ .../third_party/crc32c/src/src/crc32c_arm64.cc     |    2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/3rdparty/chromium/third_party/crc32c/BUILD.gn b/src/3rdparty/chromium/third_party/crc32c/BUILD.gn
+index dbd8ac9a8c..00c9b0d14b 100644
+--- a/src/3rdparty/chromium/third_party/crc32c/BUILD.gn
++++ b/src/3rdparty/chromium/third_party/crc32c/BUILD.gn
+@@ -39,7 +39,7 @@ config("crc32c_config") {
+     defines += [ "HAVE_BUILTIN_PREFETCH=0" ]
+   }
+ 
+-  if (current_cpu == "arm64") {
++  if ((current_cpu == "arm64") && false) {
+     defines += [ "HAVE_ARM64_CRC32C=1" ]
+   } else {
+     defines += [ "HAVE_ARM64_CRC32C=0" ]
+diff --git a/src/3rdparty/chromium/third_party/crc32c/src/src/crc32c_arm64.cc b/src/3rdparty/chromium/third_party/crc32c/src/src/crc32c_arm64.cc
+index 2595135f6d..1e5a8a9976 100644
+--- a/src/3rdparty/chromium/third_party/crc32c/src/src/crc32c_arm64.cc
++++ b/src/3rdparty/chromium/third_party/crc32c/src/src/crc32c_arm64.cc
+@@ -16,7 +16,7 @@
+ #include "./crc32c_internal.h"
+ #include "crc32c/crc32c_config.h"
+ 
+-#if HAVE_ARM64_CRC32C
++#if HAVE_ARM64_CRC32C && 0
+ 
+ #include <arm_acle.h>
+ #include <arm_neon.h>

@@ -1,0 +1,28 @@
+qtwebengine_genode_prot_exec.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ .../page_allocator_internals_posix.h               |    8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h b/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
+index 9ce8e7a76f..bedfaa52f7 100644
+--- a/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
++++ b/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
+@@ -195,6 +195,14 @@ uintptr_t SystemAllocPagesInternal(uintptr_t hint,
+   }
+ #endif
+ 
++#if defined(OS_GENODE)
++  /*
++   * The access type cannot be changed later with 'mprotect()' on Genode,
++   * but some memory needs to be executable.
++   */
++  access_flag |= PROT_EXEC;
++#endif
++
+   void* ret = mmap(reinterpret_cast<void*>(hint), length, access_flag,
+                    map_flags, fd, 0);
+   if (ret == MAP_FAILED) {

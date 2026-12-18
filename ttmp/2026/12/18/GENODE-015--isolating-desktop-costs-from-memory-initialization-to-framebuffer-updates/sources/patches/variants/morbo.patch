@@ -1,0 +1,22 @@
+diff --git a/standalone/SConscript b/standalone/SConscript
+index 1e9d879a9dc9ae6f69c54aee23ff2507a30af0b9..b92ffaa5218486526f4e7838f88fe89f4015d674 100644
+--- a/standalone/SConscript
++++ b/standalone/SConscript
+@@ -3,7 +3,7 @@
+ smp_ap_code = "AP_CODE=0x1000"
+ 
+ c_cc_flags  = "-Os -minline-all-stringops -m32 -march=pentium -mtune=core2"
+-c_cc_flags += " -pipe -ffreestanding -nostdlib -Wno-multichar -Wall -Werror -Wno-address-of-packed-member"
++c_cc_flags += " -pipe -ffreestanding -nostdlib -Wno-multichar -Wall -Werror -Wno-error=array-bounds -Wno-address-of-packed-member"
+ c_cc_flags += " -ffunction-sections -fomit-frame-pointer -fno-stack-protector -mregparm=3 -D" + smp_ap_code
+ 
+ freestanding_env = Environment()
+@@ -41,7 +41,7 @@ freestanding_env = conf.Finish()
+ fenv = freestanding_env.Clone()
+ 
+ fenv16 = Environment()
+-fenv16['CCFLAGS']  = "-Os -minline-all-stringops -m16 -march=pentium -mtune=core2 -pipe -ffreestanding -nostdlib -Wno-multichar -Wall -Werror -D" + smp_ap_code
++fenv16['CCFLAGS']  = "-Os -minline-all-stringops -m16 -march=pentium -mtune=core2 -pipe -ffreestanding -nostdlib -Wno-multichar -Wall -Werror -Wno-error=array-bounds -D" + smp_ap_code
+ fenv16['CCFLAGS'] += " -ffunction-sections -fomit-frame-pointer -fno-stack-protector -mregparm=3 -fno-pic -D" + smp_ap_code
+ fenv16['CPPPATH'] = ["../include", "include/"]
+ 

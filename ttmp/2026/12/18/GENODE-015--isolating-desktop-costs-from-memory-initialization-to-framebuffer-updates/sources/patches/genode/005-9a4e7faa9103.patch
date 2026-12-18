@@ -1,0 +1,381 @@
+diff --git a/repos/gems/experiments/html_window/build b/repos/gems/experiments/html_window/build
+new file mode 100755
+index 0000000000000000000000000000000000000000..9771668bc50ea7de0ff421acfa08ff3e4966f77d
+--- /dev/null
++++ b/repos/gems/experiments/html_window/build
+@@ -0,0 +1,16 @@
++#!/bin/bash
++set -euo pipefail
++cd "$(dirname "$0")/../../../.."
++depot="$PWD/depot"
++mkdir -p "$depot/lab/src/html_window"
++ln -sfn "$PWD/depot/cproc/api" "$depot/lab/api"
++ln -sfn "$PWD/repos/gems/experiments/html_window" "$depot/lab/src/html_window/local"
++make -j2 -f tool/depot/mk/build_bin_archive html_window/local \
++    USER=lab SPEC=x86_64 DEPOT_DIR="$depot" \
++    QT_TOOLS_DIR="$PWD/build/tool/qt6.8.3/25.05/install" \
++    CROSS_DEV_PREFIX="$PWD/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-"
++# Install into a private publisher. Keep the signed package trees unchanged.
++experiment="$PWD/repos/gems/experiments/html_window"
++mkdir -p depot/lab/{raw,pkg}/html_window/local depot/lab/bin/x86_64/html_window/local
++cp "$experiment"/raw/* depot/lab/raw/html_window/local/
++cp "$experiment"/pkg/* depot/lab/pkg/html_window/local/
+diff --git a/repos/gems/experiments/html_window/pkg/archives b/repos/gems/experiments/html_window/pkg/archives
+new file mode 100644
+index 0000000000000000000000000000000000000000..8f7de397b83e2273b165cb1913f946c3263cc210
+--- /dev/null
++++ b/repos/gems/experiments/html_window/pkg/archives
+@@ -0,0 +1,27 @@
++lab/raw/html_window/local
++cproc/raw/qt6_dejavusans/2025-10-16
++cproc/src/expat/2026-10-27
++lab/src/html_window/local
++cproc/src/libc/2026-10-27-a
++cproc/src/libdrm/2026-10-27
++cproc/src/mesa-minimal/2026-10-27
++cproc/src/nss3/2026-10-27
++cproc/src/openssl-minimal/2026-10-27
++cproc/src/qt6_base/2026-10-27-a
++cproc/src/qt6_component/2026-10-27
++cproc/src/qt6_declarative/2026-10-27-a
++cproc/src/qt6_qt5compat/2026-10-27-a
++cproc/src/qt6_svg/2026-10-27
++cproc/src/qt6_webchannel/2026-10-27
++cproc/src/qt6_webengine/2026-10-27-a
++cproc/src/stdcxx/2026-10-27
++cproc/src/vfs/2026-10-22
++cproc/src/vfs_capture/2026-10-26
++cproc/src/vfs_gpu/2026-10-22
++cproc/src/vfs_jitterentropy/2026-10-22
++cproc/src/vfs_oss/2026-10-27
++cproc/src/vfs_lwip/2026-10-22
++cproc/src/vfs_pipe/2026-10-27
++cproc/src/vfs_qtwebengine_shm/2026-10-22
++cproc/src/vfs_xoroshiro/2026-10-22
++cproc/src/zlib/2026-10-27
+diff --git a/repos/gems/experiments/html_window/pkg/runtime b/repos/gems/experiments/html_window/pkg/runtime
+new file mode 100644
+index 0000000000000000000000000000000000000000..31d28e6adb26c4dd62797544e7844af00bd6864a
+--- /dev/null
++++ b/repos/gems/experiments/html_window/pkg/runtime
+@@ -0,0 +1,80 @@
++runtime | ram: 2G | caps: 10000 | binary: html_window | config: html_window.config
+++ requires
++  + nic
++  + fs config    | writeable: yes
++  + gui
++  + report shape
++  + report clipboard
++  + rom clipboard
++  + rom mesa_gpu.lib.so
++  + gpu
++  + rtc
++  + record
++  + play
++  + capture
++  + rm
+++ content
++  + rom html_window
++  + rom egl-minimal.lib.so
++  + rom mesa_gpu-softpipe.lib.so
++  + rom expat.lib.so
++  + rom freebl3.lib.so
++  + rom glapi-minimal.lib.so
++  + rom libQt6Core.lib.so
++  + rom libQt6Core5Compat.lib.so
++  + rom libQt6Gui.lib.so
++  + rom libQt6Network.lib.so
++  + rom libQt6OpenGL.lib.so
++  + rom libQt6PrintSupport.lib.so
++  + rom libQt6Qml.lib.so
++  + rom libQt6QmlMeta.lib.so
++  + rom libQt6QmlModels.lib.so
++  + rom libQt6QmlWorkerScript.lib.so
++  + rom libQt6Quick.lib.so
++  + rom libQt6QuickWidgets.lib.so
++  + rom libQt6Sql.lib.so
++  + rom libQt6Svg.lib.so
++  + rom libQt6WebChannel.lib.so
++  + rom libQt6WebChannelQuick.lib.so
++  + rom libQt6WebEngineCore.lib.so
++  + rom libQt6WebEngineQuick.lib.so
++  + rom libQt6WebEngineWidgets.lib.so
++  + rom libQt6Widgets.lib.so
++  + rom libc.lib.so
++  + rom libcrypto-minimal.lib.so
++  + rom libdrm.lib.so
++  + rom libm.lib.so
++  + rom libqgenode.lib.so
++  + rom libqjpeg.lib.so
++  + rom libqsqlite.lib.so
++  + rom libqsvg.lib.so
++  + rom libqtquick2plugin.lib.so
++  + rom libqtwebenginequickplugin.lib.so
++  + rom libworkerscriptplugin.lib.so
++  + rom mesa-minimal.lib.so
++  + rom nss3.lib.so
++  + rom nssckbi.lib.so
++  + rom qt6_component.lib.so
++  + rom softokn3.lib.so
++  + rom stdcxx.lib.so
++  + rom vfs.lib.so
++  + rom vfs_capture.lib.so
++  + rom vfs_gpu.lib.so
++  + rom vfs_jitterentropy.lib.so
++  + rom vfs_lwip.lib.so
++  + rom vfs_oss.lib.so
++  + rom vfs_pipe.lib.so
++  + rom vfs_qtwebengine_shm.lib.so
++  + rom vfs_xoroshiro.lib.so
++  + rom zlib.lib.so
++  + rom qt6_declarative_qml.tar
++  + rom qt6_dejavusans.tar
++  + rom qt6_libqgenode.tar
++  + rom qt6_libqsqlite.tar
++  + rom qt6_libqsvg.tar
++  + rom qt6_webengine_qml.tar
++  + rom qt6_webengine_resources.tar
++  + rom qt6_webengine_translations.tar
++  + rom index.html
++  + rom html_window.config
++-
+diff --git a/repos/gems/experiments/html_window/raw/html_window.config b/repos/gems/experiments/html_window/raw/html_window.config
+new file mode 100644
+index 0000000000000000000000000000000000000000..d3ae3d08c6c68f51c58abbfe6f93bf89240c792e
+--- /dev/null
++++ b/repos/gems/experiments/html_window/raw/html_window.config
+@@ -0,0 +1,49 @@
++config | clipboard: yes
+++ vfs
++  + dir dev
++  | + dir     pipe    | + pipe
++  | + device  log     | + log
++  | + device  entropy | + jitterentropy
++  | + device  random  | + xoroshiro     | seed_path: /dev/entropy
++  | + device  urandom | + xoroshiro     | seed_path: /dev/entropy
++  | + device  rtc     | + rtc
++  | + oss     dsp                       | min_ofrag_size: 8192
++  | + capture capture
++  | + device  gpu     | + gpu
++  + dir .config
++  | + fs | label: config -> /
++  + dir shm
++  | + qtwebengine_shm
++  + dir socket
++  | + lwip | dhcp: yes
++  + dir tmp
++  | + ram
++  + tar qt6_dejavusans.tar
++  + tar qt6_declarative_qml.tar
++  + tar qt6_libqgenode.tar
++  + tar qt6_libqsqlite.tar
++  + tar qt6_libqsvg.tar
++  + tar qt6_webengine_qml.tar
++  + tar qt6_webengine_resources.tar
++  + tar qt6_webengine_translations.tar
++  + rom index.html
++  + ram
+++ libc
++  |    stdout: /dev/log
++  |    stderr: /dev/log
++  |    pipe:   /dev/pipe
++  |    rtc:    /dev/rtc
++  |    socket: /socket
++  |    pid:    1
++  + mmap | align_log2: 21
+++ arg html_window
+++ arg --webEngineArgs
+++ arg --single-process
+++ arg --no-sandbox
+++ arg --disable-gpu-compositing
+++ arg --disable-gpu-shader-disk-cache
+++ arg --enable-logging
+++ arg --log-level=3
+++ arg --v=0
+++ env QT_QUICK_BACKEND | : software
++-
+diff --git a/repos/gems/experiments/html_window/raw/index.html b/repos/gems/experiments/html_window/raw/index.html
+new file mode 100644
+index 0000000000000000000000000000000000000000..8f0a0cf263200ba7dad04f06290130cc4547cb26
+--- /dev/null
++++ b/repos/gems/experiments/html_window/raw/index.html
+@@ -0,0 +1,46 @@
++<!doctype html>
++<html lang="en">
++<meta charset="utf-8">
++<title>Window lab</title>
++<style>
++*{box-sizing:border-box}
++body{margin:0;background:#12242d;color:#f6f1df;font:18px "DejaVu Sans",sans-serif}
++main{max-width:42em;margin:auto;padding:7vh 7vw}
++header,footer{display:flex;justify-content:space-between;gap:1em;font:14px monospace;letter-spacing:.05em}
++header{color:#82ead4}
++h1{font-size:clamp(26px,5vw,52px);letter-spacing:-.04em;margin:10vh 0 1rem}
++output{display:block;font:bold clamp(66px,16vw,150px) monospace;line-height:1.3}
++button,input{font:inherit;border:0;border-radius:.35em;padding:.7em 1em}
++button{background:#82ead4;color:#12242d;cursor:pointer}
++button:active{background:white}
++input{background:#223b46;color:white;min-width:0;flex:1}
++form{display:flex;gap:.6em}
++footer{margin-top:8vh;border-top:1px solid #44616a;padding-top:1em}
++</style>
++<main>
++<header><span>SCULPT / WINDOW LAB</span><span id="size"></span></header>
++<h1>Local counter</h1>
++<output id="count">41</output>
++<form>
++<input type="number" value="1" aria-label="Amount" required>
++<button>Add</button>
++</form>
++<footer><span>HTML · CSS · JavaScript</span><span id="events">Starting</span></footer>
++</main>
++<script>
++const sizeLabel = document.querySelector('#size');
++const count = document.querySelector('#count');
++const statusLabel = document.querySelector('#events');
++const input = document.querySelector('input');
++function measure() { sizeLabel.textContent = innerWidth + ' × ' + innerHeight; }
++window.addEventListener('resize', measure);
++measure();
++document.querySelector('form').onsubmit = event => {
++  event.preventDefault();
++  count.value = String(Number(count.value) + input.valueAsNumber);
++  statusLabel.textContent = 'Input received';
++};
++input.focus();
++statusLabel.textContent = 'Ready';
++</script>
++</html>
+diff --git a/repos/gems/experiments/html_window/src/app/html_window/CMakeLists.txt b/repos/gems/experiments/html_window/src/app/html_window/CMakeLists.txt
+new file mode 100644
+index 0000000000000000000000000000000000000000..c5847fceba71d3d69395517d075da1701a732fb0
+--- /dev/null
++++ b/repos/gems/experiments/html_window/src/app/html_window/CMakeLists.txt
+@@ -0,0 +1,5 @@
++cmake_minimum_required(VERSION 3.16)
++project(html_window LANGUAGES CXX)
++find_package(Qt6 REQUIRED COMPONENTS Widgets WebEngineWidgets)
++add_executable(html_window main.cpp)
++target_link_libraries(html_window PRIVATE Qt6::WebEngineWidgets)
+diff --git a/repos/gems/experiments/html_window/src/app/html_window/main.cpp b/repos/gems/experiments/html_window/src/app/html_window/main.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..6d85d9cf115171fffc6344432ad540166f7f255f
+--- /dev/null
++++ b/repos/gems/experiments/html_window/src/app/html_window/main.cpp
+@@ -0,0 +1,19 @@
++#include <QApplication>
++#include <QWebEngineView>
++#include <QFile>
++#include <QDebug>
++
++int main(int argc, char **argv)
++{
++    QApplication app(argc, argv);
++    QFile html("/index.html");
++    if (!html.open(QIODevice::ReadOnly)) {
++        qCritical() << html.errorString();
++        return 1;
++    }
++    QWebEngineView window;
++    window.setWindowTitle("HTML window");
++    window.setHtml(QString::fromUtf8(html.readAll()));
++    window.show();
++    return app.exec();
++}
+diff --git a/repos/gems/experiments/html_window/src/app/html_window/target.mk b/repos/gems/experiments/html_window/src/app/html_window/target.mk
+new file mode 100644
+index 0000000000000000000000000000000000000000..e8929377ecb78f0f9eb596b3c2adbb995249f4c0
+--- /dev/null
++++ b/repos/gems/experiments/html_window/src/app/html_window/target.mk
+@@ -0,0 +1,10 @@
++REQUIRES = x86_64
++CMAKE_LISTS_DIR = $(PRG_DIR)
++CMAKE_TARGET_BINARIES = html_window
++
++QT6_PORT_LIBS = libQt6Core libQt6Gui libQt6Network libQt6OpenGL libQt6PrintSupport libQt6Widgets \
++                libQt6Qml libQt6QmlMeta libQt6QmlModels libQt6QmlWorkerScript libQt6Quick libQt6QuickWidgets \
++                libQt6WebChannel libQt6WebEngineCore libQt6WebEngineWidgets
++LIBS = qt6_cmake egl-minimal libc libm mesa-minimal qt6_component stdcxx nss3 libcrypto-minimal
++QT6_GENODE_LIBS_APP += libcrypto-minimal.lib.so nss3.lib.so
++cmake_prepared.tag: $(addprefix build_dependencies/lib/,$(QT6_GENODE_LIBS_APP))
+diff --git a/repos/gems/experiments/html_window/used_apis b/repos/gems/experiments/html_window/used_apis
+new file mode 100644
+index 0000000000000000000000000000000000000000..9e4600792007447a54d51bfcc61fc31f484f0214
+--- /dev/null
++++ b/repos/gems/experiments/html_window/used_apis
+@@ -0,0 +1,11 @@
++libc/2026-10-27
++mesa-minimal/2026-10-13
++nss3/2025-05-26
++openssl-minimal/2026-10-13
++qt6_base/2026-10-22
++qt6_component/2024-08-28
++qt6_declarative/2026-04-16
++qt6_webchannel/2026-04-16
++qt6_webengine/2026-04-16
++so/2020-05-17
++stdcxx/2026-09-28
+diff --git a/repos/gems/sculpt/deploy/html_window b/repos/gems/sculpt/deploy/html_window
+new file mode 100644
+index 0000000000000000000000000000000000000000..5d98a22ec2cbf0c0fe25d2398367f233077b2631
+--- /dev/null
++++ b/repos/gems/sculpt/deploy/html_window
+@@ -0,0 +1,43 @@
++deploy | info: local HTML window
++
+++ option board   | required: yes
+++ option sculpt  | required: yes
+++ option managed | required: yes
++
+++ option recall_fs
+++ option window_manager
+++ option black_hole
+++ option mixer
+++ option system_clock
++
+++ child mesa_gpu-cpu | pkg: mesa_gpu-cpu
++  + connect | + rm | + parent
++
+++ child html_backdrop | pkg: sticks_blue_backdrop | priority: bg
++  + connect | + gui | + child gui | label: backdrop
++  + config
++    + libc
++    + vfs
++      + rom genode_logo.png
++      + rom grid.png
++    + fill | color: #0e1624
++    + image | png: grid.png        | alpha: 100 | tiled: yes
++    + image | png: genode_logo.png | alpha:  50 | anchor: bottom_right
++                                     xpos:  -20 | ypos:  -20
++
+++ child html_window | pkg: lab/pkg/html_window/local
++  + connect
++    + rm                  | + parent
++    + nic                 | + child black_hole
++    + rtc                 | + child system_clock
++    + play                | + child mixer
++    + record              | + child mixer
++    + capture             | + child black_hole
++    + fs config           | + child ram_fs
++    + gui                 | + child wm
++    + report shape        | + child wm
++    + report clipboard    | + child wm
++    + rom clipboard       | + child wm
++    + rom mesa_gpu.lib.so | + child mesa_gpu-cpu
++    + gpu                 | + child black_hole
++-
+diff --git a/repos/gems/sculpt/html-pc.sculpt b/repos/gems/sculpt/html-pc.sculpt
+new file mode 100644
+index 0000000000000000000000000000000000000000..5dd03039a2ae6e5fa78491c6cf0820f03842f9a2
+--- /dev/null
++++ b/repos/gems/sculpt/html-pc.sculpt
+@@ -0,0 +1,9 @@
++platform: pc
++system: pc
++gpu: intel
++import: pkg/sculpt_drivers-pc
++deploy: html_window
++depot_on_disk: yes
++depot: genodelabs cproc
++presets: empty html_window
++build: app/pc_discover

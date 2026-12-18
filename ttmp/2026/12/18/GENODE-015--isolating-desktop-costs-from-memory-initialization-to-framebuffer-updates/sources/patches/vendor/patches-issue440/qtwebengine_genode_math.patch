@@ -1,0 +1,176 @@
+qtwebengine_genode_math.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+Fix errors like the following:
+
+error: ‘isnan’ is not a member of ‘sh::BuiltInName’
+---
+ .../mojo/services/webrtc_video_perf_history.cc     |    2 +-
+ .../translator/SymbolTable_ESSL_autogen.cpp        |    3 +++
+ .../css/properties/css_color_function_parser.cc    |    2 ++
+ .../html/track/vtt/vtt_cue_layout_algorithm.cc     |    4 ++--
+ .../core/streams/miscellaneous_operations.cc       |    2 +-
+ .../renderer/core/streams/queue_with_sizes.cc      |    2 +-
+ .../renderer/core/style/style_crossfade_image.cc   |    2 ++
+ .../blink/renderer/platform/graphics/color.cc      |    4 ++++
+ .../pdfium/core/fpdfapi/page/cpdf_psengine.cpp     |    2 ++
+ .../third_party/pdfium/fxjs/cjs_publicmethods.cpp  |    2 ++
+ .../pdfium/fxjs/xfa/cfxjse_formcalc_context.cpp    |    2 ++
+ 11 files changed, 22 insertions(+), 5 deletions(-)
+
+diff --git a/src/3rdparty/chromium/media/mojo/services/webrtc_video_perf_history.cc b/src/3rdparty/chromium/media/mojo/services/webrtc_video_perf_history.cc
+index cd6c841f33..77916eccd5 100644
+--- a/src/3rdparty/chromium/media/mojo/services/webrtc_video_perf_history.cc
++++ b/src/3rdparty/chromium/media/mojo/services/webrtc_video_perf_history.cc
+@@ -169,7 +169,7 @@ bool AreVideoStatsInvalid(const media::mojom::WebrtcVideoStats& video_stats) {
+          video_stats.frames_processed >
+              WebrtcVideoStatsDB::kFramesProcessedMaxValue ||
+          video_stats.key_frames_processed > video_stats.frames_processed ||
+-         isnan(video_stats.p99_processing_time_ms) ||
++         std::isnan(video_stats.p99_processing_time_ms) ||
+          video_stats.p99_processing_time_ms <
+              WebrtcVideoStatsDB::kP99ProcessingTimeMinValueMs ||
+          video_stats.p99_processing_time_ms >
+diff --git a/src/3rdparty/chromium/third_party/angle/src/compiler/translator/SymbolTable_ESSL_autogen.cpp b/src/3rdparty/chromium/third_party/angle/src/compiler/translator/SymbolTable_ESSL_autogen.cpp
+index f2c7b3ef3d..b405bcefc9 100644
+--- a/src/3rdparty/chromium/third_party/angle/src/compiler/translator/SymbolTable_ESSL_autogen.cpp
++++ b/src/3rdparty/chromium/third_party/angle/src/compiler/translator/SymbolTable_ESSL_autogen.cpp
+@@ -18,6 +18,9 @@
+ #include "compiler/translator/SymbolTable.h"
+ #include "compiler/translator/tree_util/BuiltIn.h"
+ 
++#undef isinf
++#undef isnan
++
+ namespace sh
+ {
+ using Resources = ShBuiltInResources;
+diff --git a/src/3rdparty/chromium/third_party/blink/renderer/core/css/properties/css_color_function_parser.cc b/src/3rdparty/chromium/third_party/blink/renderer/core/css/properties/css_color_function_parser.cc
+index 86382ae2d3..5960e65c63 100644
+--- a/src/3rdparty/chromium/third_party/blink/renderer/core/css/properties/css_color_function_parser.cc
++++ b/src/3rdparty/chromium/third_party/blink/renderer/core/css/properties/css_color_function_parser.cc
+@@ -13,6 +13,8 @@
+ #include "third_party/blink/renderer/core/css/properties/css_parsing_utils.h"
+ #include "third_party/blink/renderer/core/css_value_keywords.h"
+ 
++using std::isfinite;
++
+ namespace blink {
+ 
+ static Color::ColorSpace CSSValueIDToColorSpace(const CSSValueID& id) {
+diff --git a/src/3rdparty/chromium/third_party/blink/renderer/core/html/track/vtt/vtt_cue_layout_algorithm.cc b/src/3rdparty/chromium/third_party/blink/renderer/core/html/track/vtt/vtt_cue_layout_algorithm.cc
+index 0f4fb71073..5e78ffbc22 100644
+--- a/src/3rdparty/chromium/third_party/blink/renderer/core/html/track/vtt/vtt_cue_layout_algorithm.cc
++++ b/src/3rdparty/chromium/third_party/blink/renderer/core/html/track/vtt/vtt_cue_layout_algorithm.cc
+@@ -72,7 +72,7 @@ void VttCueLayoutAlgorithm::Layout() {
+   // https://w3c.github.io/webvtt/#apply-webvtt-cue-settings
+   // 10. Adjust the positions of boxes according to the appropriate steps
+   // from the following list:
+-  if (isfinite(snap_to_lines_position_)) {
++  if (std::isfinite(snap_to_lines_position_)) {
+     // ↪ If cue’s WebVTT cue snap-to-lines flag is true
+     AdjustPositionWithSnapToLines();
+   } else {
+@@ -104,7 +104,7 @@ PhysicalSize VttCueLayoutAlgorithm::FirstInlineBoxSize(
+ LayoutUnit VttCueLayoutAlgorithm::ComputeInitialPositionAdjustment(
+     LayoutUnit max_dimension,
+     const gfx::Rect& controls_rect) {
+-  DCHECK(isfinite(snap_to_lines_position_));
++  DCHECK(std::isfinite(snap_to_lines_position_));
+ 
+   // 4. Let line be cue's computed line.
+   // 5. Round line to an integer by adding 0.5 and then flooring it.
+diff --git a/src/3rdparty/chromium/third_party/blink/renderer/core/streams/miscellaneous_operations.cc b/src/3rdparty/chromium/third_party/blink/renderer/core/streams/miscellaneous_operations.cc
+index baf918e761..669c6e536b 100644
+--- a/src/3rdparty/chromium/third_party/blink/renderer/core/streams/miscellaneous_operations.cc
++++ b/src/3rdparty/chromium/third_party/blink/renderer/core/streams/miscellaneous_operations.cc
+@@ -504,7 +504,7 @@ CORE_EXPORT double ValidateAndNormalizeHighWaterMark(
+   // https://streams.spec.whatwg.org/#validate-and-normalize-high-water-mark
+   // 2. If highWaterMark is NaN or highWaterMark < 0, throw a RangeError
+   //    exception.
+-  if (isnan(high_water_mark) || high_water_mark < 0) {
++  if (std::isnan(high_water_mark) || high_water_mark < 0) {
+     exception_state.ThrowRangeError(
+         "A queuing strategy's highWaterMark property must be a nonnegative, "
+         "non-NaN number");
+diff --git a/src/3rdparty/chromium/third_party/blink/renderer/core/streams/queue_with_sizes.cc b/src/3rdparty/chromium/third_party/blink/renderer/core/streams/queue_with_sizes.cc
+index 52b040dc1a..2d8e3b66f5 100644
+--- a/src/3rdparty/chromium/third_party/blink/renderer/core/streams/queue_with_sizes.cc
++++ b/src/3rdparty/chromium/third_party/blink/renderer/core/streams/queue_with_sizes.cc
+@@ -15,7 +15,7 @@ namespace {
+ 
+ // https://streams.spec.whatwg.org/#is-finite-non-negative-number
+ bool IsFiniteNonNegativeNumber(double v) {
+-  return isfinite(v) && v >= 0;
++  return std::isfinite(v) && v >= 0;
+ }
+ 
+ }  // namespace
+diff --git a/src/3rdparty/chromium/third_party/blink/renderer/core/style/style_crossfade_image.cc b/src/3rdparty/chromium/third_party/blink/renderer/core/style/style_crossfade_image.cc
+index 24ca0feb65..4127423fb9 100644
+--- a/src/3rdparty/chromium/third_party/blink/renderer/core/style/style_crossfade_image.cc
++++ b/src/3rdparty/chromium/third_party/blink/renderer/core/style/style_crossfade_image.cc
+@@ -10,6 +10,8 @@
+ #include "third_party/blink/renderer/core/style/style_generated_image.h"
+ #include "third_party/blink/renderer/platform/graphics/crossfade_generated_image.h"
+ 
++using std::isnan;
++
+ namespace blink {
+ 
+ StyleCrossfadeImage::StyleCrossfadeImage(cssvalue::CSSCrossfadeValue& value,
+diff --git a/src/3rdparty/chromium/third_party/blink/renderer/platform/graphics/color.cc b/src/3rdparty/chromium/third_party/blink/renderer/platform/graphics/color.cc
+index 42e38fe748..e8d015bc3f 100644
+--- a/src/3rdparty/chromium/third_party/blink/renderer/platform/graphics/color.cc
++++ b/src/3rdparty/chromium/third_party/blink/renderer/platform/graphics/color.cc
+@@ -40,6 +40,10 @@
+ #include "third_party/skia/include/core/SkColor.h"
+ #include "ui/gfx/color_conversions.h"
+ 
++using std::isfinite;
++using std::isinf;
++using std::isnan;
++
+ namespace blink {
+ 
+ const Color Color::kBlack = Color(0xFF000000);
+diff --git a/src/3rdparty/chromium/third_party/pdfium/core/fpdfapi/page/cpdf_psengine.cpp b/src/3rdparty/chromium/third_party/pdfium/core/fpdfapi/page/cpdf_psengine.cpp
+index da7b00dc09..ce589fb74b 100644
+--- a/src/3rdparty/chromium/third_party/pdfium/core/fpdfapi/page/cpdf_psengine.cpp
++++ b/src/3rdparty/chromium/third_party/pdfium/core/fpdfapi/page/cpdf_psengine.cpp
+@@ -19,6 +19,8 @@
+ #include "third_party/base/check_op.h"
+ #include "third_party/base/notreached.h"
+ 
++using std::isnan;
++
+ namespace {
+ 
+ struct PDF_PSOpName {
+diff --git a/src/3rdparty/chromium/third_party/pdfium/fxjs/cjs_publicmethods.cpp b/src/3rdparty/chromium/third_party/pdfium/fxjs/cjs_publicmethods.cpp
+index 0377d9376e..493ddda3f5 100644
+--- a/src/3rdparty/chromium/third_party/pdfium/fxjs/cjs_publicmethods.cpp
++++ b/src/3rdparty/chromium/third_party/pdfium/fxjs/cjs_publicmethods.cpp
+@@ -41,6 +41,8 @@
+ #include "third_party/base/numerics/safe_conversions.h"
+ #include "v8/include/v8-container.h"
+ 
++using std::isnan;
++
+ // static
+ const JSMethodSpec CJS_PublicMethods::GlobalFunctionSpecs[] = {
+     {"AFDate_Format", AFDate_Format_static},
+diff --git a/src/3rdparty/chromium/third_party/pdfium/fxjs/xfa/cfxjse_formcalc_context.cpp b/src/3rdparty/chromium/third_party/pdfium/fxjs/xfa/cfxjse_formcalc_context.cpp
+index cae2f73054..e0a0c9e1aa 100644
+--- a/src/3rdparty/chromium/third_party/pdfium/fxjs/xfa/cfxjse_formcalc_context.cpp
++++ b/src/3rdparty/chromium/third_party/pdfium/fxjs/xfa/cfxjse_formcalc_context.cpp
+@@ -50,6 +50,8 @@
+ #include "xfa/fxfa/parser/gced_locale_iface.h"
+ #include "xfa/fxfa/parser/xfa_utils.h"
+ 
++using std::isnan;
++
+ using pdfium::fxjse::kClassTag;
+ using pdfium::fxjse::kFuncTag;
+ 

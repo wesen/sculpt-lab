@@ -1,0 +1,14 @@
+diff --git a/repos/gems/sculpt/leitzentrale/default b/repos/gems/sculpt/leitzentrale/default
+index 13f891fce361f12e5f678ed42694fee0c7fc6578..ee485c5e0713c615dd41b659cfc2ec77ec393ac0 100644
+--- a/repos/gems/sculpt/leitzentrale/default
++++ b/repos/gems/sculpt/leitzentrale/default
+@@ -55,7 +55,8 @@ config
+     + service Gui                 | + child fader
+     + any-service                 | + parent
+ 
+-+ start nitpicker | caps: 200 | ram: 14M
++. Allow the control GUI to retain its mappings on a 1920 by 1080 seL4 desktop.
+++ start nitpicker | caps: 400 | ram: 14M
+   + provides
+     + service Gui
+     + service Capture

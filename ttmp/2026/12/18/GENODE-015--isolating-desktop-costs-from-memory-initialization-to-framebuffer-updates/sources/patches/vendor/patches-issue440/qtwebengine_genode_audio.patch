@@ -1,0 +1,878 @@
+qtwebengine_genode_audio.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+
+---
+ src/3rdparty/chromium/media/BUILD.gn               |    3 
+ src/3rdparty/chromium/media/audio/BUILD.gn         |   12 +
+ .../media/audio/genode/audio_manager_genode.cc     |  177 ++++++++++++++++++++
+ .../media/audio/genode/audio_manager_genode.h      |   62 +++++++
+ src/3rdparty/chromium/media/audio/oss/oss_input.cc |  161 ++++++++++++++++++
+ src/3rdparty/chromium/media/audio/oss/oss_input.h  |   88 ++++++++++
+ .../chromium/media/audio/oss/oss_output.cc         |  158 ++++++++++++++++++
+ src/3rdparty/chromium/media/audio/oss/oss_output.h |   83 +++++++++
+ src/3rdparty/chromium/media/media_options.gni      |    3 
+ .../chromium/services/audio/input_sync_writer.cc   |   15 ++
+ 10 files changed, 761 insertions(+), 1 deletion(-)
+ create mode 100644 src/3rdparty/chromium/media/audio/genode/audio_manager_genode.cc
+ create mode 100644 src/3rdparty/chromium/media/audio/genode/audio_manager_genode.h
+ create mode 100644 src/3rdparty/chromium/media/audio/oss/oss_input.cc
+ create mode 100644 src/3rdparty/chromium/media/audio/oss/oss_input.h
+ create mode 100644 src/3rdparty/chromium/media/audio/oss/oss_output.cc
+ create mode 100644 src/3rdparty/chromium/media/audio/oss/oss_output.h
+
+diff --git a/src/3rdparty/chromium/media/BUILD.gn b/src/3rdparty/chromium/media/BUILD.gn
+index 57e7fc5b82..43c3af74a2 100644
+--- a/src/3rdparty/chromium/media/BUILD.gn
++++ b/src/3rdparty/chromium/media/BUILD.gn
+@@ -105,6 +105,9 @@ config("media_config") {
+   if (use_cras) {
+     defines += [ "USE_CRAS" ]
+   }
++  if (use_oss) {
++    defines += [ "USE_OSS" ]
++  }
+ }
+ 
+ # Internal grouping of the configs necessary to support sub-folders having their
+diff --git a/src/3rdparty/chromium/media/audio/BUILD.gn b/src/3rdparty/chromium/media/audio/BUILD.gn
+index e80a92c660..c44c6f5655 100644
+--- a/src/3rdparty/chromium/media/audio/BUILD.gn
++++ b/src/3rdparty/chromium/media/audio/BUILD.gn
+@@ -269,7 +269,17 @@ jumbo_source_set("audio") {
+     deps += [ "//media/base/android:media_jni_headers" ]
+   }
+ 
+-  if ((is_linux || is_chromeos) && !use_sndio) {
++  if (use_oss) {
++    sources += [
++      "genode/audio_manager_genode.cc",
++      "oss/oss_input.cc",
++      "oss/oss_input.h",
++      "oss/oss_output.cc",
++      "oss/oss_output.h"
++    ]
++  }
++
++  if ((is_linux || is_chromeos) && !use_sndio && !use_oss) {
+     sources += [ "linux/audio_manager_linux.cc" ]
+   }
+ 
+diff --git a/src/3rdparty/chromium/media/audio/genode/audio_manager_genode.cc b/src/3rdparty/chromium/media/audio/genode/audio_manager_genode.cc
+new file mode 100644
+index 0000000000..93437afe0d
+--- /dev/null
++++ b/src/3rdparty/chromium/media/audio/genode/audio_manager_genode.cc
+@@ -0,0 +1,177 @@
++// Copyright (c) 2012 The Chromium Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "base/metrics/histogram_macros.h"
++#include "base/memory/ptr_util.h"
++
++#include "media/audio/genode/audio_manager_genode.h"
++
++#include "media/audio/audio_device_description.h"
++#include "media/audio/audio_output_dispatcher.h"
++#if defined(USE_OSS)
++#include "media/audio/oss/oss_input.h"
++#include "media/audio/oss/oss_output.h"
++#else
++#include "media/audio/fake_audio_manager.h"
++#endif
++#include "media/base/limits.h"
++#include "media/base/media_switches.h"
++
++namespace media {
++
++enum GenodeAudioIO {
++  kOss,
++  kAudioIOMax = kOss
++};
++
++#if defined(USE_OSS)
++
++// Maximum number of output streams that can be open simultaneously.
++static const int kMaxOutputStreams = 2;
++
++// Default sample rate for input and output streams.
++static const int kDefaultSampleRateGenode = 44100;
++
++void AddDefaultDevice(AudioDeviceNames* device_names) {
++  DCHECK(device_names->empty());
++  device_names->push_front(AudioDeviceName::CreateDefault());
++}
++
++bool AudioManagerGenode::HasAudioOutputDevices() {
++  return true;
++}
++
++bool AudioManagerGenode::HasAudioInputDevices() {
++  return true;
++}
++
++void AudioManagerGenode::GetAudioInputDeviceNames(
++    AudioDeviceNames* device_names) {
++  DCHECK(device_names->empty());
++  AddDefaultDevice(device_names);
++}
++
++void AudioManagerGenode::GetAudioOutputDeviceNames(
++    AudioDeviceNames* device_names) {
++  AddDefaultDevice(device_names);
++}
++
++#if defined(USE_OSS)
++const char* AudioManagerGenode::GetName() {
++  return "OSS";
++}
++#endif
++
++AudioParameters AudioManagerGenode::GetInputStreamParameters(
++    const std::string& device_id) {
++  static const int kDefaultInputBufferSize = 1024;
++
++  int user_buffer_size = GetUserBufferSize();
++  int buffer_size = user_buffer_size ?
++      user_buffer_size : kDefaultInputBufferSize;
++
++  return AudioParameters(
++      AudioParameters::AUDIO_PCM_LOW_LATENCY, ChannelLayoutConfig::Stereo(),
++      kDefaultSampleRateGenode, buffer_size);
++}
++
++AudioManagerGenode::AudioManagerGenode(std::unique_ptr<AudioThread> audio_thread,
++                                         AudioLogFactory* audio_log_factory)
++    : AudioManagerBase(std::move(audio_thread),
++                       audio_log_factory) {
++  DLOG(WARNING) << "AudioManagerGenode";
++  SetMaxOutputStreamsAllowed(kMaxOutputStreams);
++}
++
++AudioManagerGenode::~AudioManagerGenode() {
++  Shutdown();
++}
++
++AudioOutputStream* AudioManagerGenode::MakeLinearOutputStream(
++    const AudioParameters& params,
++    const LogCallback& log_callback) {
++  DCHECK_EQ(AudioParameters::AUDIO_PCM_LINEAR, params.format());
++  return MakeOutputStream(params);
++}
++
++AudioOutputStream* AudioManagerGenode::MakeLowLatencyOutputStream(
++    const AudioParameters& params,
++    const std::string& device_id,
++    const LogCallback& log_callback) {
++  DLOG_IF(ERROR, !device_id.empty()) << "Not implemented!";
++  DCHECK_EQ(AudioParameters::AUDIO_PCM_LOW_LATENCY, params.format());
++  return MakeOutputStream(params);
++}
++
++AudioInputStream* AudioManagerGenode::MakeLinearInputStream(
++    const AudioParameters& params,
++    const std::string& device_id,
++    const LogCallback& log_callback) {
++  DCHECK_EQ(AudioParameters::AUDIO_PCM_LINEAR, params.format());
++  return MakeInputStream(params);
++}
++
++AudioInputStream* AudioManagerGenode::MakeLowLatencyInputStream(
++    const AudioParameters& params,
++    const std::string& device_id,
++    const LogCallback& log_callback) {
++  DCHECK_EQ(AudioParameters::AUDIO_PCM_LOW_LATENCY, params.format());
++  return MakeInputStream(params);
++}
++
++AudioParameters AudioManagerGenode::GetPreferredOutputStreamParameters(
++    const std::string& output_device_id,
++    const AudioParameters& input_params) {
++  // TODO(tommi): Support |output_device_id|.
++  DLOG_IF(ERROR, !output_device_id.empty()) << "Not implemented!";
++  static const int kDefaultOutputBufferSize = 4*2048;
++
++  ChannelLayoutConfig channel_layout_config = ChannelLayoutConfig::Stereo();
++  int sample_rate = kDefaultSampleRateGenode;
++  int buffer_size = kDefaultOutputBufferSize;
++  if (input_params.IsValid()) {
++    sample_rate = input_params.sample_rate();
++    channel_layout_config = input_params.channel_layout_config();
++    buffer_size = std::min(buffer_size, input_params.frames_per_buffer());
++  }
++
++  int user_buffer_size = GetUserBufferSize();
++  if (user_buffer_size)
++    buffer_size = user_buffer_size;
++
++  return AudioParameters(
++      AudioParameters::AUDIO_PCM_LOW_LATENCY,
++      channel_layout_config, sample_rate, buffer_size);
++}
++
++AudioInputStream* AudioManagerGenode::MakeInputStream(
++    const AudioParameters& params) {
++  DLOG(WARNING) << "MakeInputStream";
++  return new OssAudioInputStream(this,
++             AudioDeviceDescription::kDefaultDeviceId, params);
++}
++
++AudioOutputStream* AudioManagerGenode::MakeOutputStream(
++    const AudioParameters& params) {
++  DLOG(WARNING) << "MakeOutputStream";
++  return new OssAudioOutputStream(params, this);
++}
++#endif
++
++std::unique_ptr<media::AudioManager> CreateAudioManager(
++    std::unique_ptr<AudioThread> audio_thread,
++    AudioLogFactory* audio_log_factory) {
++  DLOG(WARNING) << "CreateAudioManager";
++#if defined(USE_OSS)
++  UMA_HISTOGRAM_ENUMERATION("Media.GenodeAudioIO", kOss, kAudioIOMax + 1);
++  return std::make_unique<AudioManagerGenode>(std::move(audio_thread),
++                                              audio_log_factory);
++#else
++  return std::make_unique<FakeAudioManager>(std::move(audio_thread),
++                                            audio_log_factory);
++#endif
++
++}
++
++}  // namespace media
+diff --git a/src/3rdparty/chromium/media/audio/genode/audio_manager_genode.h b/src/3rdparty/chromium/media/audio/genode/audio_manager_genode.h
+new file mode 100644
+index 0000000000..57097e5716
+--- /dev/null
++++ b/src/3rdparty/chromium/media/audio/genode/audio_manager_genode.h
+@@ -0,0 +1,62 @@
++// Copyright (c) 2012 The Chromium Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef MEDIA_AUDIO_GENODE_AUDIO_MANAGER_GENODE_H_
++#define MEDIA_AUDIO_GENODE_AUDIO_MANAGER_GENODE_H_
++
++#include <set>
++
++#include "base/compiler_specific.h"
++#include "base/memory/ref_counted.h"
++#include "base/threading/thread.h"
++#include "media/audio/audio_manager_base.h"
++
++namespace media {
++
++class MEDIA_EXPORT AudioManagerGenode : public AudioManagerBase {
++ public:
++  AudioManagerGenode(std::unique_ptr<AudioThread> audio_thread,
++                     AudioLogFactory* audio_log_factory);
++  ~AudioManagerGenode() override;
++
++  // Implementation of AudioManager.
++  bool HasAudioOutputDevices() override;
++  bool HasAudioInputDevices() override;
++  void GetAudioInputDeviceNames(AudioDeviceNames* device_names) override;
++  void GetAudioOutputDeviceNames(AudioDeviceNames* device_names) override;
++  AudioParameters GetInputStreamParameters(
++      const std::string& device_id) override;
++  const char* GetName() override;
++
++  // Implementation of AudioManagerBase.
++  AudioOutputStream* MakeLinearOutputStream(
++      const AudioParameters& params,
++      const LogCallback& log_callback) override;
++  AudioOutputStream* MakeLowLatencyOutputStream(
++      const AudioParameters& params,
++      const std::string& device_id,
++      const LogCallback& log_callback) override;
++  AudioInputStream* MakeLinearInputStream(
++      const AudioParameters& params,
++      const std::string& device_id,
++      const LogCallback& log_callback) override;
++  AudioInputStream* MakeLowLatencyInputStream(
++      const AudioParameters& params,
++      const std::string& device_id,
++      const LogCallback& log_callback) override;
++
++ protected:
++  AudioParameters GetPreferredOutputStreamParameters(
++      const std::string& output_device_id,
++      const AudioParameters& input_params) override;
++
++ private:
++  // Called by MakeLinearOutputStream and MakeLowLatencyOutputStream.
++  AudioOutputStream* MakeOutputStream(const AudioParameters& params);
++  AudioInputStream* MakeInputStream(const AudioParameters& params);
++};
++
++}  // namespace media
++
++#endif  // MEDIA_AUDIO_GENODE_AUDIO_MANAGER_GENODE_H_
+diff --git a/src/3rdparty/chromium/media/audio/oss/oss_input.cc b/src/3rdparty/chromium/media/audio/oss/oss_input.cc
+new file mode 100644
+index 0000000000..3d4cb3efb6
+--- /dev/null
++++ b/src/3rdparty/chromium/media/audio/oss/oss_input.cc
+@@ -0,0 +1,161 @@
++// Copyright 2013 The Chromium Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include <fcntl.h>
++#include <sys/soundcard.h>
++
++#include "base/logging.h"
++#include "media/base/audio_timestamp_helper.h"
++#include "media/audio/genode/audio_manager_genode.h"
++#include "media/audio/audio_manager.h"
++#include "media/audio/oss/oss_input.h"
++
++namespace media {
++
++static const SampleFormat kSampleFormatAI = kSampleFormatS16;
++
++void *OssAudioInputStream::ThreadEntry(void *arg) {
++  OssAudioInputStream* self = static_cast<OssAudioInputStream*>(arg);
++
++  self->ThreadLoop();
++  return NULL;
++}
++
++OssAudioInputStream::OssAudioInputStream(AudioManagerBase* manager,
++                                             const std::string& device_name,
++                                             const AudioParameters& params)
++    : manager(manager),
++      params(params),
++      audio_bus(AudioBus::Create(params)),
++      state(kClosed) {
++}
++
++OssAudioInputStream::~OssAudioInputStream() {
++  if (state != kClosed)
++    Close();
++}
++
++AudioInputStream::OpenOutcome OssAudioInputStream::Open() {
++
++  if (state != kClosed)
++    return OpenOutcome::kFailed;
++
++  if (params.format() != AudioParameters::AUDIO_PCM_LINEAR &&
++      params.format() != AudioParameters::AUDIO_PCM_LOW_LATENCY) {
++    LOG(WARNING) << "Unsupported audio format.";
++    return OpenOutcome::kFailed;
++  }
++
++  read_fd = open("/dev/dsp", O_RDONLY);
++  if (read_fd == -1) {
++    LOG(ERROR) << "Couldn't open audio device.";
++    return OpenOutcome::kFailed;
++  }
++
++  state = kStopped;
++  buffer = new char[audio_bus->frames() * params.GetBytesPerFrame(kSampleFormatAI)];
++  return OpenOutcome::kSuccess;
++}
++
++void OssAudioInputStream::Start(AudioInputCallback* cb) {
++
++  StartAgc();
++
++  state = kRunning;
++  hw_delay = 0;
++  callback = cb;
++  if (pthread_create(&thread, NULL, &ThreadEntry, this) != 0) {
++    LOG(ERROR) << "Failed to create real-time thread for recording.";
++    state = kStopped;
++  }
++}
++
++void OssAudioInputStream::Stop() {
++
++  if (state == kStopped)
++    return;
++
++  state = kStopWait;
++  pthread_join(thread, NULL);
++  state = kStopped;
++
++  StopAgc();
++}
++
++void OssAudioInputStream::Close() {
++
++  if (state == kClosed)
++    return;
++
++  if (state == kRunning)
++    Stop();
++
++  state = kClosed;
++  delete [] buffer;
++  close(read_fd);
++
++  manager->ReleaseInputStream(this);
++}
++
++double OssAudioInputStream::GetMaxVolume() {
++  // Not supported
++  return 0.0;
++}
++
++void OssAudioInputStream::SetVolume(double volume) {
++  // Not supported. Do nothing.
++}
++
++double OssAudioInputStream::GetVolume() {
++  // Not supported.
++  return 0.0;
++}
++
++bool OssAudioInputStream::IsMuted() {
++  // Not supported.
++  return false;
++}
++
++void OssAudioInputStream::SetOutputDeviceForAec(
++    const std::string& output_device_id) {
++  // Not supported.
++}
++
++void OssAudioInputStream::ThreadLoop(void) {
++  size_t todo, n;
++  char *data;
++  unsigned int nframes;
++  double normalized_volume = 0.0;
++
++  nframes = audio_bus->frames();
++
++  while (state == kRunning) {
++
++    GetAgcVolume(&normalized_volume);
++
++    // read one block
++    todo = nframes * params.GetBytesPerFrame(kSampleFormatAI);
++    data = buffer;
++    while (todo > 0) {
++      n = read(read_fd, data, todo);
++      if (n == 0)
++        return;	// unrecoverable I/O error
++      todo -= n;
++      data += n;
++    }
++    //hw_delay -= nframes;
++
++    // convert frames count to TimeDelta
++    const base::TimeDelta delay = AudioTimestampHelper::FramesToTime(hw_delay,
++      params.sample_rate());
++
++    // push into bus
++    audio_bus->FromInterleaved<SignedInt16SampleTypeTraits>(reinterpret_cast<int16_t*>(buffer), nframes);
++
++    // invoke callback
++    callback->OnData(audio_bus.get(), base::TimeTicks::Now() - delay, 1.0, {});
++  }
++}
++
++}  // namespace media
+diff --git a/src/3rdparty/chromium/media/audio/oss/oss_input.h b/src/3rdparty/chromium/media/audio/oss/oss_input.h
+new file mode 100644
+index 0000000000..5e196adc8b
+--- /dev/null
++++ b/src/3rdparty/chromium/media/audio/oss/oss_input.h
+@@ -0,0 +1,88 @@
++// Copyright 2013 The Chromium Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef MEDIA_AUDIO_SNDIO_SNDIO_INPUT_H_
++#define MEDIA_AUDIO_SNDIO_SNDIO_INPUT_H_
++
++#include <stdint.h>
++#include <string>
++
++#include "base/compiler_specific.h"
++#include "base/memory/weak_ptr.h"
++#include "base/time/time.h"
++#include "media/audio/agc_audio_stream.h"
++#include "media/audio/audio_io.h"
++#include "media/audio/audio_device_description.h"
++#include "media/base/audio_parameters.h"
++
++namespace media {
++
++class AudioManagerBase;
++
++// Implementation of AudioOutputStream using sndio(7)
++class OssAudioInputStream : public AgcAudioStream<AudioInputStream> {
++ public:
++  // Pass this to the constructor if you want to attempt auto-selection
++  // of the audio recording device.
++  static const char kAutoSelectDevice[];
++
++  // Create a PCM Output stream for the SNDIO device identified by
++  // |device_name|. If unsure of what to use for |device_name|, use
++  // |kAutoSelectDevice|.
++  OssAudioInputStream(AudioManagerBase* audio_manager,
++                     const std::string& device_name,
++                     const AudioParameters& params);
++
++  ~OssAudioInputStream() override;
++
++  // Implementation of AudioInputStream.
++  OpenOutcome Open() override;
++  void Start(AudioInputCallback* callback) override;
++  void Stop() override;
++  void Close() override;
++  double GetMaxVolume() override;
++  void SetVolume(double volume) override;
++  double GetVolume() override;
++  bool IsMuted() override;
++  void SetOutputDeviceForAec(const std::string& output_device_id) override;
++
++ private:
++
++  enum StreamState {
++    kClosed,            // Not opened yet
++    kStopped,           // Device opened, but not started yet
++    kRunning,           // Started, device playing
++    kStopWait           // Stopping, waiting for the real-time thread to exit
++  };
++
++  // C-style call-backs
++  static void* ThreadEntry(void *arg);
++
++  // Continuously moves data from the device to the consumer
++  void ThreadLoop();
++  // Our creator, the audio manager needs to be notified when we close.
++  AudioManagerBase* manager;
++  // Parameters of the source
++  AudioParameters params;
++  // We store data here for consumer
++  std::unique_ptr<AudioBus> audio_bus;
++  // Call-back that consumes recorded data
++  AudioInputCallback* callback;  // Valid during a recording session.
++
++  // Handle of the OSS audio device
++  int read_fd;
++
++  // Current state of the stream
++  enum StreamState state;
++  // High priority thread running ThreadLoop()
++  pthread_t thread;
++  // Number of frames buffered in the hardware
++  int hw_delay;
++  // Temporary buffer where data is stored sndio-compatible format
++  char* buffer;
++};
++
++}  // namespace media
++
++#endif  // MEDIA_AUDIO_SNDIO_SNDIO_INPUT_H_
+diff --git a/src/3rdparty/chromium/media/audio/oss/oss_output.cc b/src/3rdparty/chromium/media/audio/oss/oss_output.cc
+new file mode 100644
+index 0000000000..918e962531
+--- /dev/null
++++ b/src/3rdparty/chromium/media/audio/oss/oss_output.cc
+@@ -0,0 +1,158 @@
++// Copyright (c) 2012 The Chromium Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include <fcntl.h>
++#include <sys/soundcard.h>
++
++#include "base/logging.h"
++#include "base/time/time.h"
++#include "base/time/default_tick_clock.h"
++#include "media/audio/audio_manager_base.h"
++#include "media/base/audio_timestamp_helper.h"
++#include "media/audio/oss/oss_output.h"
++
++namespace media {
++
++static const SampleFormat kSampleFormatAO = kSampleFormatS16;
++
++void *OssAudioOutputStream::ThreadEntry(void *arg) {
++  OssAudioOutputStream* self = static_cast<OssAudioOutputStream*>(arg);
++
++  self->ThreadLoop();
++  return NULL;
++}
++
++OssAudioOutputStream::OssAudioOutputStream(const AudioParameters& params,
++                                               AudioManagerBase* manager)
++    : manager(manager),
++      params(params),
++      audio_bus(AudioBus::Create(params)),
++      up_mixing(false),
++      state(kClosed),
++      mutex(PTHREAD_MUTEX_INITIALIZER) {
++}
++
++OssAudioOutputStream::~OssAudioOutputStream() {
++  if (state != kClosed)
++    Close();
++}
++
++bool OssAudioOutputStream::Open() {
++
++  if (params.format() != AudioParameters::AUDIO_PCM_LINEAR &&
++      params.format() != AudioParameters::AUDIO_PCM_LOW_LATENCY) {
++    LOG(WARNING) << "Unsupported audio format.";
++    return false;
++  }
++
++  if (params.channels() < 2)
++    up_mixing = true;
++
++  write_fd = open("/dev/dsp", O_WRONLY);
++  if (write_fd == -1) {
++    LOG(ERROR) << "Couldn't open audio device.";
++    return false;
++  }
++
++  int fragment = (16 << 16) | 11;
++  ioctl(write_fd, SNDCTL_DSP_SETFRAGMENT, &fragment);
++
++  state = kStopped;
++  volpending = 0;
++  vol = 0;
++  buffer = new char[audio_bus->frames() * params.GetBytesPerFrame(kSampleFormatAO)];
++  return true;
++}
++
++void OssAudioOutputStream::Close() {
++  if (state == kClosed)
++    return;
++  if (state == kRunning)
++    Stop();
++  state = kClosed;
++  delete [] buffer;
++  close(write_fd);
++  manager->ReleaseOutputStream(this);  // Calls the destructor
++}
++
++void OssAudioOutputStream::Start(AudioSourceCallback* callback) {
++  state = kRunning;
++  source = callback;
++  if (pthread_create(&thread, NULL, &ThreadEntry, this) != 0) {
++    LOG(ERROR) << "Failed to create real-time thread.";
++    state = kStopped;
++  }
++}
++
++void OssAudioOutputStream::Stop() {
++  if (state == kStopped)
++    return;
++  state = kStopWait;
++  pthread_join(thread, NULL);
++  state = kStopped;
++}
++
++void OssAudioOutputStream::SetVolume(double v) {
++  pthread_mutex_lock(&mutex);
++  vol = v * 255;
++  volpending = 1;
++  pthread_mutex_unlock(&mutex);
++}
++
++void OssAudioOutputStream::GetVolume(double* v) {
++  pthread_mutex_lock(&mutex);
++  *v = vol * (1. / 255);
++  pthread_mutex_unlock(&mutex);
++}
++
++void OssAudioOutputStream::Flush() {}
++
++void OssAudioOutputStream::ThreadLoop(void) {
++  int avail, count, result;
++
++  static short up_mixing_buffer[16u << 10];
++
++  while (state == kRunning) {
++    // Update volume if needed
++    pthread_mutex_lock(&mutex);
++    if (volpending) {
++      volpending = 0;
++    }
++    pthread_mutex_unlock(&mutex);
++
++    // Get data to play
++    const base::TimeDelta delay =
++        AudioTimestampHelper::FramesToTime(0 /* hw_delay */, params.sample_rate());
++    count = source->OnMoreData(delay, base::TimeTicks::Now(), {}, audio_bus.get());
++    audio_bus->ToInterleaved<SignedInt16SampleTypeTraits>(
++        count, reinterpret_cast<int16_t*>(buffer));
++
++    if (count == 0) {
++      // We have to submit something to the device
++      count = audio_bus->frames();
++      memset(buffer, 0, count * params.GetBytesPerFrame(kSampleFormatAO));
++      LOG(WARNING) << "No data to play, running empty cycle.";
++    }
++
++    // Submit data to the device
++    if (up_mixing) {
++      short *p = (short*)buffer;
++      int const avail = count * params.GetBytesPerFrame(kSampleFormatAO);
++      for (int j = 0, i = 0; i < avail / 2; i++) {
++        up_mixing_buffer[j++] = p[i];
++        up_mixing_buffer[j++] = p[i];
++      }
++      result = write(write_fd, up_mixing_buffer, avail * 2);
++    } else {
++      avail = count * params.GetBytesPerFrame(kSampleFormatAO);
++      result = write(write_fd, buffer, avail);
++    }
++    if (result == 0) {
++      LOG(WARNING) << "Audio device disconnected.";
++      break;
++    }
++  }
++}
++
++}  // namespace media
+diff --git a/src/3rdparty/chromium/media/audio/oss/oss_output.h b/src/3rdparty/chromium/media/audio/oss/oss_output.h
+new file mode 100644
+index 0000000000..d81dd680f1
+--- /dev/null
++++ b/src/3rdparty/chromium/media/audio/oss/oss_output.h
+@@ -0,0 +1,83 @@
++// Copyright (c) 2012 The Chromium Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef MEDIA_AUDIO_SNDIO_SNDIO_OUTPUT_H_
++#define MEDIA_AUDIO_SNDIO_SNDIO_OUTPUT_H_
++
++#include <pthread.h>
++
++#include "base/time/tick_clock.h"
++#include "base/time/time.h"
++#include "media/audio/audio_io.h"
++
++namespace media {
++
++class AudioManagerBase;
++
++// Implementation of AudioOutputStream using sndio(7)
++class OssAudioOutputStream : public AudioOutputStream {
++ public:
++  // The manager is creating this object
++  OssAudioOutputStream(const AudioParameters& params,
++                         AudioManagerBase* manager);
++  virtual ~OssAudioOutputStream();
++
++  // Implementation of AudioOutputStream.
++  bool Open() override;
++  void Close() override;
++  void Start(AudioSourceCallback* callback) override;
++  void Stop() override;
++  void SetVolume(double volume) override;
++  void GetVolume(double* volume) override;
++  void Flush() override;
++
++ private:
++  enum StreamState {
++    kClosed,            // Not opened yet
++    kStopped,           // Device opened, but not started yet
++    kRunning,           // Started, device playing
++    kStopWait           // Stopping, waiting for the real-time thread to exit
++  };
++
++  // C-style call-backs
++  static void OnMoveCallback(void *arg, int delta);
++  static void OnVolCallback(void *arg, unsigned int vol);
++  static void* ThreadEntry(void *arg);
++
++  // Continuously moves data from the producer to the device
++  void ThreadLoop(void);
++
++  // Our creator, the audio manager needs to be notified when we close.
++  AudioManagerBase* manager;
++  // Parameters of the source
++  AudioParameters params;
++  // Source stores data here
++  std::unique_ptr<AudioBus> audio_bus;
++  // Call-back that produces data to play
++  AudioSourceCallback* source;
++
++  // Handle of the OSS audio device
++  int write_fd;
++
++  bool up_mixing;
++
++  // Handle of the audio device
++  struct sio_hdl* hdl;
++  // Current state of the stream
++  enum StreamState state;
++  // High priority thread running ThreadLoop()
++  pthread_t thread;
++  // Protects vol, volpending and hw_delay
++  pthread_mutex_t mutex;
++  // Current volume in the 0..SIO_MAXVOL range
++  int vol;
++  // Set to 1 if volumes must be refreshed in the realtime thread
++  int volpending;
++  // Temporary buffer where data is stored in OSS-compatible format
++  char* buffer;
++};
++
++}  // namespace media
++
++#endif  // MEDIA_AUDIO_SNDIO_SNDIO_OUTPUT_H_
+diff --git a/src/3rdparty/chromium/media/media_options.gni b/src/3rdparty/chromium/media/media_options.gni
+index 776b858c7a..e64268ae91 100644
+--- a/src/3rdparty/chromium/media/media_options.gni
++++ b/src/3rdparty/chromium/media/media_options.gni
+@@ -205,6 +205,9 @@ declare_args() {
+   # Enable runtime selection of sndio(7)
+   use_sndio = false
+ 
++  # Enable runtime selection of oss
++  use_oss = true
++
+   # Alsa should be used on all non-Android, non-Mac POSIX systems - with the
+   # exception of CastOS desktop builds.
+   #
+diff --git a/src/3rdparty/chromium/services/audio/input_sync_writer.cc b/src/3rdparty/chromium/services/audio/input_sync_writer.cc
+index a88571c1ba..d4367d3995 100644
+--- a/src/3rdparty/chromium/services/audio/input_sync_writer.cc
++++ b/src/3rdparty/chromium/services/audio/input_sync_writer.cc
+@@ -153,11 +153,23 @@ void InputSyncWriter::Write(const media::AudioBus* data,
+   // that hasn't been read yet. The renderer side sends a signal over the socket
+   // each time it has read data. Here, we read those verifications before
+   // writing. We verify that each buffer index is in sequence.
++#if defined(OS_GENODE)
++  /* 'SyncSocket::Peek() is currently not implemented for Genode */
++  size_t number_of_indices_available = 1;
++#else
+   size_t number_of_indices_available = socket_->Peek() / sizeof(uint32_t);
++#endif
+   if (number_of_indices_available > 0) {
+     auto indices = std::make_unique<uint32_t[]>(number_of_indices_available);
++#if defined(OS_GENODE)
++    size_t bytes_received = socket_->ReceiveWithTimeout(
++        &indices[0], number_of_indices_available * sizeof(indices[0]),
++        base::Milliseconds(10));
++    if (bytes_received > 0) {
++#else
+     size_t bytes_received = socket_->Receive(
+         &indices[0], number_of_indices_available * sizeof(indices[0]));
++#endif
+     CHECK_EQ(number_of_indices_available * sizeof(indices[0]), bytes_received);
+     for (size_t i = 0; i < number_of_indices_available; ++i) {
+       ++next_read_buffer_index_;
+@@ -165,6 +177,9 @@ void InputSyncWriter::Write(const media::AudioBus* data,
+       CHECK_GT(number_of_filled_segments_, 0u);
+       --number_of_filled_segments_;
+     }
++#if defined(OS_GENODE)
++    }
++#endif
+   }
+ 
+   const size_t segment_count = audio_buses_.size();

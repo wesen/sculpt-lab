@@ -1,0 +1,100 @@
+qtwebengine_genode_no_partial_munmap.patch
+
+From: Christian Prochaska <christian.prochaska@genode-labs.com>
+
+Fix the following error:
+
+[FATAL:page_allocator_internals_posix.h(264)] Check failed: . : Invalid argument (22)
+
+Fix page faults during the JetStream2 benchmark caused
+by 'munmap()' unmapping everything instead of only 'pre_slack'.
+---
+ .../page_allocator_internals_posix.h               |    9 +++++++++
+ src/3rdparty/chromium/v8/src/heap/mark-compact.cc  |    3 +++
+ src/3rdparty/chromium/v8/src/heap/paged-spaces.cc  |    3 +++
+ .../chromium/v8/src/heap/read-only-heap.cc         |    3 +++
+ 4 files changed, 18 insertions(+)
+
+diff --git a/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h b/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
+index 2825bc668f..9ce8e7a76f 100644
+--- a/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
++++ b/src/3rdparty/chromium/base/allocator/partition_allocator/src/partition_alloc/page_allocator_internals_posix.h
+@@ -272,7 +272,12 @@ void SetSystemPagesAccessInternal(
+ }
+ 
+ void FreePagesInternal(uintptr_t address, size_t length) {
++#if defined(OS_GENODE)
++  /* don't crash on partial unmap attempts */
++  munmap(reinterpret_cast<void*>(address), length);
++#else
+   PA_PCHECK(0 == munmap(reinterpret_cast<void*>(address), length));
++#endif
+ }
+ 
+ uintptr_t TrimMappingInternal(uintptr_t base_address,
+@@ -285,12 +290,16 @@ uintptr_t TrimMappingInternal(uintptr_t base_address,
+   // We can resize the allocation run. Release unneeded memory before and after
+   // the aligned range.
+   if (pre_slack) {
++#if !defined(OS_GENODE)
+     FreePages(base_address, pre_slack);
++#endif
+     ret = base_address + pre_slack;
+   }
++#if !defined(OS_GENODE)
+   if (post_slack) {
+     FreePages(ret + trim_length, post_slack);
+   }
++#endif
+   return ret;
+ }
+ 
+diff --git a/src/3rdparty/chromium/v8/src/heap/mark-compact.cc b/src/3rdparty/chromium/v8/src/heap/mark-compact.cc
+index 1412371aaf..5665937081 100644
+--- a/src/3rdparty/chromium/v8/src/heap/mark-compact.cc
++++ b/src/3rdparty/chromium/v8/src/heap/mark-compact.cc
+@@ -829,8 +829,11 @@ void MarkCompactCollector::Finish() {
+   // Release empty pages now, when the pointer-update phase is done.
+   heap_->memory_allocator()->ReleaseQueuedPages();
+ 
++#ifndef V8_OS_GENODE
++  /* shrinking of pages via partial munmap() is currently not supported on Genode */
+   // Shrink pages if possible after processing and filtering slots.
+   ShrinkPagesToObjectSizes(heap_, heap_->lo_space());
++#endif
+ 
+ #ifdef DEBUG
+   DCHECK(state_ == SWEEP_SPACES || state_ == RELOCATE_OBJECTS);
+diff --git a/src/3rdparty/chromium/v8/src/heap/paged-spaces.cc b/src/3rdparty/chromium/v8/src/heap/paged-spaces.cc
+index 81c02fbac7..65a0e20013 100644
+--- a/src/3rdparty/chromium/v8/src/heap/paged-spaces.cc
++++ b/src/3rdparty/chromium/v8/src/heap/paged-spaces.cc
+@@ -281,10 +281,13 @@ void PagedSpaceBase::ShrinkImmortalImmovablePages() {
+   }
+   DCHECK(!heap()->deserialization_complete());
+   ResetFreeList();
++#ifndef V8_OS_GENODE
++  /* shrinking of pages via partial munmap() is currently not supported on Genode */
+   for (Page* page : *this) {
+     DCHECK(page->IsFlagSet(Page::NEVER_EVACUATE));
+     ShrinkPageToHighWaterMark(page);
+   }
++#endif
+ }
+ 
+ bool PagedSpaceBase::TryExpand(LocalHeap* local_heap, AllocationOrigin origin) {
+diff --git a/src/3rdparty/chromium/v8/src/heap/read-only-heap.cc b/src/3rdparty/chromium/v8/src/heap/read-only-heap.cc
+index 06e1875538..d1d35f98ec 100644
+--- a/src/3rdparty/chromium/v8/src/heap/read-only-heap.cc
++++ b/src/3rdparty/chromium/v8/src/heap/read-only-heap.cc
+@@ -219,7 +219,10 @@ void SoleReadOnlyHeap::InitializeFromIsolateRoots(Isolate* isolate) {
+ 
+ void ReadOnlyHeap::InitFromIsolate(Isolate* isolate) {
+   DCHECK(roots_init_complete_);
++#ifndef V8_OS_GENODE
++  /* shrinking of pages via partial munmap() is currently not supported on Genode */
+   read_only_space_->ShrinkPages();
++#endif
+   if (IsReadOnlySpaceShared()) {
+     std::shared_ptr<ReadOnlyArtifacts> artifacts(
+         *read_only_artifacts_.Pointer());
