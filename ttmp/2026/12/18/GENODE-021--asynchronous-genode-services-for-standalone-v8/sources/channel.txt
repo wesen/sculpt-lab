@@ -1,0 +1,8 @@
+[init -> runtime -> alpha] standalone V8 12.2.281.28 role=svc_alpha
+[init -> runtime -> beta] standalone V8 12.2.281.28 role=svc_beta
+[init -> runtime -> records] records echo token=1 bytes=12317
+[init -> runtime -> records] records echo token=2 bytes=12318
+[init -> runtime -> records] records echo token=3 bytes=19
+[init -> runtime -> beta] CHANNEL PASS svc_beta utf8=12288 overlap=busy oversize=rejected reuse=yes
+[init -> runtime -> records] records echo token=4 bytes=20
+[init -> runtime -> alpha] CHANNEL PASS svc_alpha utf8=12288 overlap=busy oversize=rejected reuse=yes

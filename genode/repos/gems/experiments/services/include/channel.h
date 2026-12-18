@@ -1,0 +1,122 @@
+#pragma once
+#include <base/attached_dataspace.h>
+#include <base/attached_ram_dataspace.h>
+#include <base/heap.h>
+#include <libc/component.h>
+#include <report_session/connection.h>
+#include <root/component.h>
+#include <util/list.h>
+#include <util/arg_string.h>
+#include <string>
+
+namespace Channel {
+using namespace Genode;
+constexpr size_t capacity = 16 * 4096; // sixteen legacy Report records
+struct Handler {
+    virtual ~Handler() = default;
+    virtual void request(unsigned, std::string const &) = 0;
+    virtual void response(std::string const &) = 0;
+};
+struct Session;
+struct Link : List<Link>::Element { Session &session; explicit Link(Session &s) : session(s) { } };
+struct Session : Rpc_object<Report::Session> {
+    Link link { *this };
+    List<Link> &sessions;
+    Handler &handler;
+    Attached_ram_dataspace data;
+    Signal_context_capability ready {};
+    unsigned &sequence, token = 0;
+    std::string payload {};
+    enum { IDLE, PENDING, RUNNING, READY } phase = IDLE;
+
+    void dispatch() {
+        if (phase != PENDING) return;
+        phase = RUNNING;
+        Libc::with_libc([&] {
+            auto const copy = std::move(payload);
+            handler.request(token, copy);
+        });
+    }
+    Signal_handler<Session> work;
+    Session(Env &env, List<Link> &list, Handler &h, unsigned &seq)
+    : sessions(list), handler(h), data(env.ram(),env.rm(),capacity),
+      sequence(seq), work(env.ep(), *this, &Session::dispatch) { sessions.insert(&link); }
+    ~Session() { sessions.remove(&link); }
+
+    Dataspace_capability dataspace() override { return data.cap(); }
+    void submit(size_t len) override {
+        if (phase != IDLE || !len || len > capacity) return;
+        payload.assign(data.local_addr<char>(),len);
+        token = ++sequence;
+        phase = PENDING;
+        work.local_submit();
+    }
+    void notify() {
+        if (ready.valid() && phase == READY) Signal_transmitter(ready).submit();
+    }
+    void response_sigh(Signal_context_capability cap) override { ready=cap; notify(); }
+    void finish(std::string const &reply) {
+        payload = reply.empty() || reply.size()>capacity ? R"({"error":"reply size"})" : reply;
+        phase = READY;
+        notify();
+    }
+    size_t obtain_response() override {
+        if (phase != READY) return 0;
+        Genode::memcpy(data.local_addr<char>(),payload.data(),payload.size());
+        phase = IDLE;
+        return payload.size();
+    }
+};
+
+struct Root : Root_component<Session> {
+    Env &env;
+    Handler &handler;
+    unsigned sequence = 0;
+    List<Link> sessions {};
+    Root(Env &e, Allocator &heap, Handler &h)
+    : Root_component<Session>(&e.ep().rpc_ep(), &heap),env(e),handler(h) {
+        env.parent().announce(env.ep().manage(*this));
+    }
+    Create_result _create_session(char const *args) override {
+        if (Arg_string::find_arg(args,"buffer_size").aligned_size()!=capacity)
+            throw Service_denied();
+        if (Arg_string::find_arg(args,"ram_quota").aligned_size()<capacity)
+            throw Insufficient_ram_quota();
+        return *new (md_alloc()) Session(env,sessions,handler,sequence);
+    }
+    // Look up a live request at completion. A disconnected client leaves no pointer.
+    void finish(unsigned token, std::string const &reply) {
+        for (Link *l=sessions.first(); l; l=l->next()) {
+            auto *s=&l->session;
+            if (s->phase==Session::RUNNING && s->token==token) { s->finish(reply); return; }
+        }
+    }
+};
+
+struct Client {
+    Handler &handler;
+    Report::Connection connection;
+    Attached_dataspace data;
+    bool pending = false;
+    void receive() {
+        Libc::with_libc([&] {
+            size_t len = connection.obtain_response();
+            if (!pending || !len || len > data.size()) return;
+            std::string const copy(data.local_addr<char>(),len);
+            pending = false;
+            handler.response(copy);
+        });
+    }
+    Signal_handler<Client> signal;
+    Client(Env &e, Handler &h)
+    : handler(h),connection(e,"call",capacity),data(e.rm(),connection.dataspace()),
+      signal(e.ep(),*this,&Client::receive) { connection.response_sigh(signal); }
+    bool send(std::string const &text) {
+        if (pending || text.empty() || text.size()>capacity || text.size()>data.size()) return false;
+        Genode::memcpy(data.local_addr<char>(),text.data(),text.size());
+        pending=true;
+        connection.submit(text.size());
+        return true;
+    }
+};
+}

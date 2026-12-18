@@ -8,6 +8,7 @@ profile=atlas
 stage=/dev/shm/desk19/pack
 case ${1:-} in
   notes|notes-test) profile=$1; stage=/dev/shm/genode18;;
+  channel|notebook) profile=$1; stage=/dev/shm/genode21;;
   '') repos/gems/experiments/desktop_shell/stage;;
   *) stage=/dev/shm/desk19/variant; repos/gems/experiments/desktop_shell/stage;;
 esac

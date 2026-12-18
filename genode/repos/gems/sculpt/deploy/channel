@@ -1,0 +1,25 @@
+deploy | info: Native session qualification
++ option board   | required: yes
++ option sculpt  | required: yes
++ option managed | required: yes
++ option recall_fs
++ option system_clock
+
++ child records | pkg: lab/pkg/records/local
+  + connect
+    + rtc       | + child system_clock
+    + rm        | + parent
+    + fs recall | + child recall_fs
+
++ child alpha | pkg: lab/pkg/js_svc_alpha/local
+  + connect
+    + rtc         | + child system_clock
+    + rm          | + parent
+    + report call | + child records
+
++ child beta | pkg: lab/pkg/js_svc_beta/local
+  + connect
+    + rtc         | + child system_clock
+    + rm          | + parent
+    + report call | + child records
+-

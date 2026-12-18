@@ -1,0 +1,31 @@
+#!/bin/bash
+# Run from Genode source with the standalone V8 archive and depot available.
+set -euo pipefail
+src=$PWD/repos/gems/experiments/services
+cross=$PWD/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-
+out=$PWD/depot/lab/bin/x86_64/records/local
+mkdir -p depot/lab/src/records
+test -e depot/lab/src/records/local || ln -s "$src" depot/lab/src/records/local
+if [[ -f $out.build/Makefile ]]; then
+    make -j2 -C "$out.build" SERVICE_ROOT="$PWD" CROSS_DEV_PREFIX="$cross"
+    mkdir -p "$out"
+    cp -L "$out.build/bin/records" "$out/"
+else
+    make -j2 -f tool/depot/mk/build_bin_archive records/local \
+        USER=lab SPEC=x86_64 DEPOT_DIR="$PWD/depot" KEEP_BUILD_DIR=1 \
+        SERVICE_ROOT="$PWD" CROSS_DEV_PREFIX="$cross"
+fi
+repos/gems/experiments/js_services/build "$PWD/depot" services
+js=repos/gems/experiments/js_services
+raw=depot/lab/raw/records/local
+pkg=depot/lab/pkg/records/local
+mkdir -p "$raw" "$pkg"
+sed -e '/+ rom role/d' -e '/+ rom service.js/d' -e '/+ rom icudtl.dat/d' \
+    -e '/^+ vfs$/a\  + dir data | + fs | label: recall -> / | writeable: yes' "$js/raw/service.config" > "$raw/records.config"
+sed -e '/^lab/d' "$js/pkg/archives" > "$pkg/archives"
+printf 'lab/src/records/local\nlab/raw/records/local\n' >>"$pkg/archives"
+sed -e 's/js_service/records/g' -e 's/service.config/records.config/g' -e '/+ rom role/d' \
+    -e '/+ rom service.js/d' -e '/+ rom icudtl.dat/d' \
+    -e '/^+ content/i\  + file_system | label: recall | writeable: yes\n+ provides\n  + report' "$js/pkg/runtime" > "$pkg/runtime"
+tool/hid check "$pkg/runtime"
+tool/depot/dependencies lab/pkg/x86_64/records/local >/dev/null

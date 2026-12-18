@@ -43,7 +43,10 @@ install_role() {
         cp "$src/raw/service.config" "$raw/"
     fi
     printf %s "$role" >"$raw/role"
-    if [[ $role == notes* ]]; then
+    if [[ $role == svc_* ]]; then
+        local service=$src/../services/js
+        sed -e "/\/\* application \*\//r $service/$entry.js" "$service/runtime.js" >"$raw/service.js"
+    elif [[ $role == notes* ]]; then
         local entry=${role#notes_}
         if [[ $role == notes ]]; then entry=service; fi
         cp "$src/../workspace/dist/notes/$entry.js" "$raw/service.js"
@@ -53,6 +56,11 @@ install_role() {
         cp "$src/raw/$role.js" "$raw/service.js"
     fi
 }
+if [[ ${2:-} == services ]]; then
+    entry=check
+    for role in svc_alpha svc_beta; do install_role "$role" 'report call'; done
+    exit 0
+fi
 if [[ ${2:-} == notes ]]; then
     for role in notes notes_fault; do
         install_role "$role" 'file_system | label: recall | writeable: yes' 'rom request' 'report state'

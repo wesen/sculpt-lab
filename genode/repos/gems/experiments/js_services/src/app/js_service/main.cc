@@ -136,6 +136,11 @@ struct Engine {
     }
 };
 
+}
+
+#include <agent.h>
+
+namespace Services {
 /* Translate the parent's HID resource report into rows. Only names from this
    deployment are exported. Numbers come from the PD's stats and allocation. */
 static std::string resources(Genode::Node const &report)
@@ -172,6 +177,7 @@ struct Main {
     Storage const storage = notes ? Storage {"/data/note.json", "/data/note.tmp"}
                                   : Storage {"/data/collection.json", "/data/collection.tmp"};
     Engine engine;
+    Genode::Constructible<Agent> agent;
     bool stopped = false;
     std::string committed;
 
@@ -248,7 +254,9 @@ struct Main {
             pub.construct(env, name, name, report_bytes);
             pub->enabled(true);
         };
-        if (role == "store" || notes) {
+        if (role.starts_with("svc_")) {
+            agent.construct(env,engine,role);
+        } else if (role == "store" || notes) {
             enable(output, "state");
             committed = read_file(storage.current, true);
             if (notes) receive("boot", generation());

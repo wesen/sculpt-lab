@@ -1,0 +1,52 @@
+#pragma once
+#include <channel.h>
+
+namespace Services {
+struct Agent : Channel::Handler {
+    Libc::Env &env;
+    Engine &engine;
+    Genode::Sliced_heap heap;
+    Channel::Client client;
+    Genode::Constructible<Channel::Root> root;
+
+    static void send(v8::FunctionCallbackInfo<v8::Value> const &args) {
+        auto &self = *static_cast<Agent *>(args.Data().As<v8::External>()->Value());
+        auto iso=args.GetIsolate();
+        args.GetReturnValue().Set(false);
+        if (args.Length()!=3 || !args[0]->IsString() || !args[1]->IsUint32() || !args[2]->IsString()) return;
+        if (args[2].As<v8::String>()->Utf8Length(iso)>int(Channel::capacity)) return;
+        v8::String::Utf8Value op(iso,args[0]), s(iso,args[2]);
+        if (!*op || !*s) return;
+        auto token=args[1].As<v8::Uint32>()->Value();
+        std::string text(*s,s.length());
+        bool ok=true;
+        if (!strcmp(*op,"call")) ok=self.client.send(text);
+        else if (!strcmp(*op,"reply") && self.root.constructed()) self.root->finish(token,text);
+        else if (!strcmp(*op,"log")) Genode::log(text.c_str());
+        else ok=false;
+        args.GetReturnValue().Set(ok);
+    }
+    void event(char const *topic,std::string const &text) {
+        try {
+            engine.invoke(topic,text,[](auto const &,auto const &,auto const &) {});
+            engine.isolate->PerformMicrotaskCheckpoint();
+        } catch (Failure const &f) {
+            Genode::error(f.reason);
+            env.parent().exit(1);
+        }
+    }
+    void request(unsigned id,std::string const &value) override {
+        auto key=std::to_string(id);
+        event(key.c_str(),value);
+    }
+    void response(std::string const &value) override { event("response",value); }
+    Agent(Libc::Env &e, Engine &v, std::string const &role)
+    : env(e),engine(v),heap(env.ram(),env.rm()),client(e,*this) {
+        v.run([&](v8::Local<v8::Context> ctx) {
+            auto function=v8::Function::New(ctx,send,v8::External::New(v.isolate,this)).ToLocalChecked();
+            return ctx->Global()->Set(ctx,v.string("host"),function).FromMaybe(false);
+        });
+        event("start",role);
+    }
+};
+}

@@ -12,12 +12,16 @@ dd if="$image" of="$tmp/volume" bs=1M iflag=skip_bytes,count_bytes \
     skip=$((512*start)) count=$((512*length)) conv=sparse status=none
 debugfs -R "rdump /depot $tmp" "$tmp/volume"
 core=depot/cproc/bin/x86_64/qt6_webengine/2026-10-27-a/libQt6WebEngineCore.lib.so
-if [[ ${2:-} == notes-test || ${2:-} == notes || ${2:-} == native || -d "$tmp/depot/lab/raw/native_alpha" ||
+if [[ ${2:-} == channel || ${2:-} == notes-test || ${2:-} == notes || ${2:-} == native || -d "$tmp/depot/lab/raw/native_alpha" ||
       ${2:-} == desktop || ${2:-} == web-browser || -d "$tmp/depot/lab/raw/web_browser" ||
       ${2:-} == workspace || ${2:-} == blink || -d "$tmp/depot/lab/raw/blink_window" ]]; then
     app=depot/lab/bin/x86_64/native_html/local/native_html
     packages=(native_alpha native_beta native_html duo_layouter)
-    if [[ ${2:-} == notes-test ]]; then
+    if [[ ${2:-} == channel ]]; then
+        app=depot/lab/bin/x86_64/js_service/local/js_service
+        packages=(js_service js_svc_alpha js_svc_beta records)
+        test -s "$tmp/depot/lab/bin/x86_64/records/local/records"
+    elif [[ ${2:-} == notes-test ]]; then
         app=depot/lab/bin/x86_64/js_service/local/js_service
         packages=(js_service js_notes_fault js_notes_probe)
         test ! -e "$tmp/depot/lab/bin/x86_64/blink_window"
