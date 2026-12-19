@@ -10,6 +10,10 @@ BLINK := $(BLINK_ROOT)/build/blink
 DOCUMENT := $(BLINK)/out/obj/third_party/blink/genode/libdocument.a
 INC_DIR += $(PRG_DIR)/../../../renderer
 CC_CXX_WARN_STRICT =
+ifneq (,$(findstring -DFLEET_NATIVE,$(CC_OPT_main)))
+EXT_OBJECTS += -Wl,--wrap=mmap,--wrap=munmap
+CC_OPT_pool += -DFLEET_NATIVE
+endif
 EXT_OBJECTS += -Wl,--no-whole-archive $(DOCUMENT) -Wl,-Map,$(BLINK)/window.map
 
 $(TARGET): $(DOCUMENT)

@@ -1,0 +1,56 @@
+--- a/src/lib/libc/kernel.cc
++++ b/src/lib/libc/kernel.cc
+@@ -55,21 +54,0 @@
+-extern "C" {
+-	extern long _jemalloc_data_start;
+-	extern long _jemalloc_data_end;
+-	extern long _jemalloc_bss_start;
+-	extern long _jemalloc_bss_end;
+-}
+-
+-
+-void Libc::Kernel::_save_initial_jemalloc_state()
+-{
+-	addr_t const jemalloc_data_start = (addr_t)&_jemalloc_data_start,
+-	             jemalloc_data_end   = (addr_t)&_jemalloc_data_end;
+-	size_t const jemalloc_data_bytes = jemalloc_data_end - jemalloc_data_start;
+-
+-	_initial_jemalloc_state = _heap.alloc(jemalloc_data_bytes);
+-
+-	Genode::memcpy(_initial_jemalloc_state, &_jemalloc_data_start,
+-	               jemalloc_data_bytes);
+-}
+-
+-
+@@ -88,16 +66,0 @@
+-
+-
+-	/* reset jemalloc state */
+-
+-	addr_t const jemalloc_data_start = (addr_t)&_jemalloc_data_start,
+-	             jemalloc_data_end   = (addr_t)&_jemalloc_data_end;
+-	size_t const jemalloc_data_bytes = jemalloc_data_end - jemalloc_data_start;
+-
+-	Genode::memcpy(&_jemalloc_data_start, _initial_jemalloc_state,
+-	               jemalloc_data_bytes);
+-
+-	addr_t const jemalloc_bss_start = (addr_t)&_jemalloc_bss_start,
+-	             jemalloc_bss_end   = (addr_t)&_jemalloc_bss_end;
+-	size_t const jemalloc_bss_bytes = jemalloc_bss_end - jemalloc_bss_start;
+-
+-	Genode::bzero(&_jemalloc_bss_start, jemalloc_bss_bytes);
+@@ -440,12 +402,0 @@
+-
+-	/* import jemalloc state from parent */
+-
+-	addr_t const jemalloc_data_start = (addr_t)&_jemalloc_data_start,
+-	             jemalloc_data_end   = (addr_t)&_jemalloc_data_end;
+-	size_t const jemalloc_data_bytes = jemalloc_data_end - jemalloc_data_start;
+-	_clone_connection->memory_content(&_jemalloc_data_start, jemalloc_data_bytes);
+-
+-	addr_t const jemalloc_bss_start = (addr_t)&_jemalloc_bss_start,
+-	             jemalloc_bss_end   = (addr_t)&_jemalloc_bss_end;
+-	size_t const jemalloc_bss_bytes = jemalloc_bss_end - jemalloc_bss_start;
+-	_clone_connection->memory_content(&_jemalloc_bss_start, jemalloc_bss_bytes);
+@@ -551 +501,0 @@
+-	_save_initial_jemalloc_state();

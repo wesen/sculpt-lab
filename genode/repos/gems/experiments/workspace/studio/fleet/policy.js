@@ -54,6 +54,7 @@ function graph(entries){
         route('Gui')
         route('Report | label: call','child '+p.id)
       }else{
+        route('ROM | label: libc.lib.so','parent | label: worker_libc.lib.so')
         route('ROM | label: role','parent | label: '+(p.network?'web':'worker')+'.role')
         route('Report | label: control')
         if(p.database==='private'||p.id==='files')route('Report | label: call')

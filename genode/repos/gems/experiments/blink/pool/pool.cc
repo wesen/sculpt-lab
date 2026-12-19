@@ -176,6 +176,13 @@ void init_chromium_pool(Genode::Env &env)
 
 void report_chromium_pool()
 {
+#if defined(FLEET_NATIVE) && defined(BLINK_WINDOW_POOL)
+    {
+        auto &s = code_state();
+        Mutex::Guard guard(s.mutex);
+        Genode::log("CODE_BACKED ",s.range.constructed() ? s.range->backed : 0UL);
+    }
+#endif
     unsigned chunks = 0, supers = 0;
     if (locked(false, [&] (Constructible<Pool> &pool) {
         if (!pool.constructed() || !pool->active) return false;

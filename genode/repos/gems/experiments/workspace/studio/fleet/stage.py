@@ -52,6 +52,10 @@ assets=raw('fleet',{'worker.role':'svc_worker','web.role':'svc_web',
 if documents:
     for role in ('relay','desktop_notes','relay_preview'):
         assets.update(raw('fleet',{role+'.role':role,role+'.html':(documents/(role+'.html')).read_text()}))
+# The loader still requests libc.lib.so. Only the worker route substitutes it.
+worker_lib = lab/'raw/fleet/local/worker_libc.lib.so'
+subprocess.run(['bash', here/'build-worker-libc.sh', worker_lib], check=True)
+assets.add(worker_lib.name)
 for source in (lab/'raw/notebook/local').iterdir():
     if source.name not in assets:
         shutil.copyfile(source,lab/'raw/fleet/local'/source.name)

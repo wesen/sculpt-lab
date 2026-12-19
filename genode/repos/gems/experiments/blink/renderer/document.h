@@ -37,6 +37,10 @@ int blink_start(const struct Blink_callbacks *, const char *html, size_t length,
                 const char *icu_path, const char *resources_path,
                 int width, int height);
 void blink_pump(void);
+#ifdef FLEET_HEAP
+struct Fleet_heap_sample;
+int blink_heap_sample(struct Fleet_heap_sample *);
+#endif
 /* Writable XRGB8888 buffer, width and height as supplied to blink_start(). */
 int blink_paint(void *pixels, size_t stride_bytes);
 /* Supply the current left button state on motion as well as transitions. */

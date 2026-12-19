@@ -1,6 +1,9 @@
 // A trusted, self-contained HTML application. No WebContents, network
 // service, or second V8 context participates in this document.
 #include "document.h"
+#ifdef FLEET_HEAP
+#include "fleet_heap_sample.h"
+#endif
 
 #include <algorithm>
 #include <memory>
@@ -354,6 +357,19 @@ extern "C" int blink_start(const Blink_callbacks* callbacks,
 extern "C" void blink_pump() {
   base::RunLoop().RunUntilIdle();
 }
+
+#ifdef FLEET_HEAP
+extern "C" int blink_heap_sample(Fleet_heap_sample* out) {
+  if (!app || app->main_world.IsEmpty())
+    return 0;
+  auto* state = ToScriptStateForMainWorld(app->frame.Get());
+  if (!state || !state->ContextIsValid())
+    return 0;
+  ScriptState::Scope scope(state);
+  out->read<v8::HeapStatistics>(state->GetIsolate());
+  return 1;
+}
+#endif
 
 extern "C" int blink_paint(void* pixels, size_t stride_bytes) {
   auto info = SkImageInfo::Make(app->size.width(), app->size.height(),

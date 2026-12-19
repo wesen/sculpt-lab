@@ -18,6 +18,10 @@
 #include <channel.h>
 #include <timer_session/connection.h>
 
+#ifdef FLEET_NATIVE
+#include "mapping_probe.h"
+#endif
+
 namespace Local {
 
 struct Window : Document_input, Channel::Handler {
@@ -36,6 +40,19 @@ struct Window : Document_input, Channel::Handler {
         blink_state("changed",value.data(),value.size());
     }
     Genode::Constructible<Timer::Connection> timer;
+#ifdef FLEET_HEAP
+    unsigned heap_ticks = 0;
+    void sample_heap(char const *phase) {
+        Fleet_heap_sample stats {};
+        if (closing || !blink_heap_sample(&stats)) return;
+#ifdef FLEET_NATIVE
+        report_chromium_pool();
+        report_mappings();
+        capacity_sample(env, phase);
+#endif
+        report_heap(env,stats,phase);
+    }
+#endif
     void tick() {
         Libc::with_libc([&] {
             // A page can update after a DOM timer without a new application reply.
@@ -43,6 +60,13 @@ struct Window : Document_input, Channel::Handler {
                 try { paint(); } catch (Failure const &f) { fail(f); }
             } else if (studio) blink_pump();
             else blink_state("tick","null",4);
+#ifdef FLEET_HEAP
+            // Four 250 ms Studio pulses match the worker's one-second cadence.
+            if (studio && presented && ++heap_ticks == 4) {
+                heap_ticks = 0;
+                sample_heap("window");
+            }
+#endif
         });
     }
     Genode::Signal_handler<Window> pulse {env.ep(), *this, &Window::tick};
@@ -99,6 +123,9 @@ struct Window : Document_input, Channel::Handler {
             Genode::log("PRESENT frame=", presented, " rows=", d.rows,
                         " first=", d.rows ? d.first : 0u, " past=", d.past,
                         " raster_us=", painted - start, " publish_us=", end - painted);
+#ifdef FLEET_HEAP
+            if (presented == 1) sample_heap("presented");
+#endif
             if (presented == 1 || presented == 12) {
                 report_chromium_pool();
 #ifdef FLEET_CAPACITY

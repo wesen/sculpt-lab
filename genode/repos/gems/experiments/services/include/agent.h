@@ -51,6 +51,19 @@ struct Agent : Channel::Handler, Http::Handler {
     void dispatch(char const *route,std::string const &body) override { event(route,body); }
     Libc::Env &env;
     Engine &engine;
+#ifdef FLEET_HEAP
+    // Keep the JS service's one-shot alarm independent of profiling.
+    Genode::Constructible<Timer::Connection> sampler;
+    void sample_heap() {
+        Libc::with_libc([&] {
+            v8::Isolate::Scope scope(engine.isolate);
+            Fleet_heap_sample stats {};
+            stats.read<v8::HeapStatistics>(engine.isolate);
+            report_heap(env,stats,"worker");
+        });
+    }
+    Genode::Signal_handler<Agent> sample_signal {env.ep(),*this,&Agent::sample_heap};
+#endif
     Genode::Sliced_heap heap;
     Genode::Signal_handler<Agent> alarm;
     Genode::Constructible<Graph> graph;
@@ -146,6 +159,13 @@ struct Agent : Channel::Handler, Http::Handler {
             inbox.construct(*this,"inbox");
         }
         event("start",role);
+#ifdef FLEET_HEAP
+        if (control.constructed()) {
+            sampler.construct(env);
+            sampler->sigh(sample_signal);
+            sampler->trigger_periodic(1000000);
+        }
+#endif
         if (role=="svc_app" || role=="svc_studio" || graph.constructed() || control.constructed()) {
             clock.construct(env);
             if (control.constructed() || graph.constructed()) clock->sigh(alarm);

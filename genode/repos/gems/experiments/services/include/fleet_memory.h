@@ -31,3 +31,14 @@ static void capacity_sample(Genode::Env &env, char const *phase)
                 " mapped=",value("stats.mapped")," reserved=",value("stats.retained"));
 }
 #endif
+
+#ifdef FLEET_HEAP
+#include <fleet_heap_sample.h>
+static void report_heap(Genode::Env &env, Fleet_heap_sample const &s, char const *phase)
+{
+    Genode::log("JSHEAP ", phase, " pd=", env.pd().stats().ram.used.value,
+                " used=", s.used, " total=", s.total, " physical=", s.physical,
+                " external=", s.external, " native=", s.native,
+                " executable=", s.executable, " limit=", s.limit, " contexts=", s.contexts);
+}
+#endif
