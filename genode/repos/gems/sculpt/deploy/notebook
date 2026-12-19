@@ -1,0 +1,34 @@
+deploy | info: Notes on Atlas
++ option board   | required: yes
++ option sculpt  | required: yes
++ option managed | required: yes
++ option recall_fs
++ option system_clock
++ option atlas_wm
++ option black_hole
++ child records | pkg: lab/pkg/records/local
+  + connect
+    + rtc       | + child system_clock
+    + rm        | + parent
+    + fs recall | + child recall_fs
+
++ child application | pkg: lab/pkg/js_svc_app/local
+  + connect
+    + rtc         | + child system_clock
+    + rm          | + parent
+    + report call | + child records
+
++ child http | pkg: lab/pkg/js_svc_http/local
+  + connect
+    + rtc         | + child system_clock
+    + rm          | + parent
+    + nic         | + child network | label: http
+    + report call | + child application
+
++ child notes | pkg: lab/pkg/notebook/local
+  + connect
+    + rtc         | + child system_clock
+    + rm          | + parent
+    + gui         | + child wm
+    + report call | + child application
+-

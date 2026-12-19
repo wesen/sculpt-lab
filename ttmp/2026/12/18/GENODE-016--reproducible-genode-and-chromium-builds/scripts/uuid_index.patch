@@ -1,0 +1,9 @@
+--- a/components/bookmarks/browser/uuid_index.h
++++ b/components/bookmarks/browser/uuid_index.h
+@@ -25,2 +25,6 @@
+   }
++
++  bool operator()(const base::Uuid& uuid1, const BookmarkNode* n2) const {
++    return (*this)(n2, uuid1);
++  }
+ };

@@ -68,7 +68,9 @@ if [[ -n ${3:-} ]]; then
     fi
     drive="file=$3,format=qcow2"
 fi
+nic=user,model=e1000
+if [[ ${10:-} == notebook ]]; then nic+=,hostfwd=tcp:127.0.0.1:8080-:80; fi
 exec qemu-system-x86_64 -machine "$machine" "${extra[@]}" -cpu host \
     -smp "$cpus" -m "$ram" -vga none -device VGA,xres=1920,yres=1080 \
-    -drive "$drive" -nic user,model=e1000 \
+    -drive "$drive" -nic "$nic" \
     -serial stdio -display "$display" -monitor unix:../"$name".sock,server=on,wait=off

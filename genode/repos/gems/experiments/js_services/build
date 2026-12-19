@@ -57,6 +57,32 @@ install_role() {
     fi
 }
 if [[ ${2:-} == services ]]; then
+    if [[ $3 == notebook ]]; then
+        entry=app
+        install_role svc_app 'report call'
+        sed -i '/^+ content/i+ provides\n  + report' "$depot/lab/pkg/js_svc_app/local/runtime"
+        entry=http
+        install_role svc_http 'report call' nic
+        pkg=$depot/lab/pkg/js_svc_http/local
+        raw=$depot/lab/raw/js_svc_http/local
+        echo cproc/src/vfs_lwip/2026-10-22 >>"$pkg/archives"
+        sed -i '/^+ content/a\  + rom index.html\n  + rom vfs_lwip.lib.so' "$pkg/runtime"
+        sed -i '/^+ vfs$/a\  + dir socket | + lwip | dhcp: yes\n  + rom index.html | binary: no
+                /^+ libc$/a\  |    socket: /socket' "$raw/service.config"
+        # The same document is mounted in both clients.
+        cp "$src/../services/js/index.html" "$raw/"
+        mkdir -p "$depot/lab/"{raw,pkg}/notebook/local
+        cp "$depot/lab/raw/notes/local/"* "$depot/lab/raw/notebook/local/"
+        printf notebook >"$depot/lab/raw/notebook/local/role"
+        cp "$raw/index.html" "$depot/lab/raw/notebook/local/"
+        sed 's@raw/notes/@raw/notebook/@' "$depot/lab/pkg/notes/local/archives" >"$depot/lab/pkg/notebook/local/archives"
+        sed '/rom state/d;s/report request/report call/' "$depot/lab/pkg/notes/local/runtime" >"$depot/lab/pkg/notebook/local/runtime"
+        for role in js_svc_http js_svc_app notebook; do
+            tool/hid check "$depot/lab/pkg/$role/local/runtime"
+            tool/depot/dependencies lab/pkg/x86_64/$role/local >/dev/null
+        done
+        exit 0
+    fi
     entry=check
     if [[ ${3:-} == database ]]; then entry=store-test; fi
     for role in svc_alpha svc_beta; do install_role "$role" 'report call'; done

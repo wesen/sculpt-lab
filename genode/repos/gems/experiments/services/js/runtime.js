@@ -24,6 +24,8 @@
       try {current.resolve(JSON.parse(text))} catch {current.reject(Error('invalid reply'))}
     } else if (topic==='start') {
       start(text).catch(e=>log('FAIL '+e.message))
+    } else if (topic.startsWith('GET ') || topic.startsWith('POST ')) {
+      serve(topic,text).catch(()=>host('http',400,'{"error":"invalid request"}'))
     } else {
       Promise.resolve().then(()=>handle(JSON.parse(text))).then(
         value=>reply(Number(topic),value),()=>reply(Number(topic),{error:'invalid request'}))

@@ -1,0 +1,19 @@
+[init -> runtime -> application] standalone V8 12.2.281.28 role=svc_app
+[init -> runtime -> records] SQLite {"integrity":"ok","version":"3.44.2","journal":"delete","count":0}
+[init -> runtime -> http] lwIP Nic interface up address=10.0.80.2 netmask=255.255.255.0 gateway=10.0.80.1 nameserver=10.0.2.3
+[init -> runtime -> http] standalone V8 12.2.281.28 role=svc_http
+[init -> runtime -> http] HTTP listening on port 80
+[init -> runtime -> shell] DESK mounted notes id=2
+GET /health 200 22 bytes
+GET / 200 189 bytes
+GET /health 200 22 bytes
+POST /api 200 86 bytes
+GET /api/notes 200 77 bytes
+POST /api 400 19 bytes
+POST /api 400 19 bytes
+POST /api 400 19 bytes
+POST /api 400 27 bytes
+POST /api 400 21 bytes
+GET /missing 404 17 bytes
+GET /health 200 22 bytes
+Framing, split UTF-8, SQLite round trip, origin, disconnect and recovery passed.

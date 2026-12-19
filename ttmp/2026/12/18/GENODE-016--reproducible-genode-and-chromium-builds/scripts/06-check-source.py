@@ -15,6 +15,9 @@ phone = work / "repos/gems/experiments/blink/patches/third_party/libphonenumber/
 assert phone.read_bytes() == (ticket / "scripts/libphonenumber.patch").read_bytes()
 distiller = work / "repos/gems/experiments/blink/patches/components/resources/components_resources.grd.patch"
 assert distiller.read_bytes() == (ticket / "scripts/distiller.patch").read_bytes()
+assert (work / "repos/gems/experiments/blink/patches/components/dom_distiller/core/url_utils.h.patch").read_bytes() == (ticket / "scripts/url_utils.patch").read_bytes()
+assert (work / "repos/gems/experiments/blink/patches/components/bookmarks/browser/uuid_index.h.patch").read_bytes() == (ticket / "scripts/uuid_index.patch").read_bytes()
+assert (work / "repos/gems/experiments/blink/patches/components/plus_addresses/plus_address_types.h.patch").read_bytes() == (ticket / "scripts/plus_address_types.patch").read_bytes()
 assert (work / "repos/gems/experiments/blink/patches/components/assist_ranker/ranker_example_util.cc.patch").read_bytes() == (ticket / "scripts/ranker_example_util.patch").read_bytes()
 entries = subprocess.check_output(["git", "ls-tree", "-r", "-z", pin]).split(b"\0")
 checked = 0

@@ -1,0 +1,8 @@
+--- a/components/dom_distiller/core/url_utils.h
++++ b/components/dom_distiller/core/url_utils.h
+@@ -6,3 +6,4 @@
+ #define COMPONENTS_DOM_DISTILLER_CORE_URL_UTILS_H_
+-
++
++#include <stdint.h>
+ #include <string>

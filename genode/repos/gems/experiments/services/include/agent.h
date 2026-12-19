@@ -1,8 +1,11 @@
 #pragma once
 #include <channel.h>
+#include <http.h>
 
 namespace Services {
-struct Agent : Channel::Handler {
+struct Agent : Channel::Handler, Http::Handler {
+    Genode::Constructible<Http> http;
+    void dispatch(char const *route,std::string const &body) override { event(route,body); }
     Libc::Env &env;
     Engine &engine;
     Genode::Sliced_heap heap;
@@ -22,6 +25,8 @@ struct Agent : Channel::Handler {
         bool ok=true;
         if (!strcmp(*op,"call")) ok=self.client.send(text);
         else if (!strcmp(*op,"reply") && self.root.constructed()) self.root->finish(token,text);
+        else if ((!strcmp(*op,"http") || !strcmp(*op,"page")) && self.http.constructed())
+            self.http->finish(token,text,!strcmp(*op,"page"));
         else if (!strcmp(*op,"log")) Genode::log(text.c_str());
         else ok=false;
         args.GetReturnValue().Set(ok);
@@ -47,6 +52,8 @@ struct Agent : Channel::Handler {
             return ctx->Global()->Set(ctx,v.string("host"),function).FromMaybe(false);
         });
         event("start",role);
+        if (role=="svc_app") root.construct(env,heap,*this);
+        if (role=="svc_http") http.construct(env,*this);
     }
 };
 }

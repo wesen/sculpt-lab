@@ -25,6 +25,7 @@ The experiments use x86-64 Sculpt. My everyday test platform is **base-hw under 
 | Independent V8 processes | [JavaScript services](genode/repos/gems/experiments/js_services/) |
 | Native asynchronous sessions | [Report replies and V8 promises](genode/repos/gems/experiments/services/) · [two-client results](ttmp/2026/12/18/GENODE-021--asynchronous-genode-services-for-standalone-v8/sources/channel.txt) |
 | SQLite service | [Transactions and FTS5](genode/repos/gems/experiments/services/include/database.h) · [cold boot evidence](ttmp/2026/12/18/GENODE-022--sqlite-as-a-genode-service/sources/recovery.txt) |
+| V8 HTTP server | [Socket host](genode/repos/gems/experiments/services/include/http.h) · [JavaScript routes](genode/repos/gems/experiments/services/js/http.js) · [QEMU checks](ttmp/2026/12/18/GENODE-023--serving-http-with-v8-on-sculpt/sources/http.txt) |
 | A local HTML document with a native Gui session | [Blink host](genode/repos/gems/experiments/blink/) |
 | A Chromium client that can browse the web | [Web browser](genode/repos/gems/experiments/web_browser/) |
 | A desktop with HTML window chrome | [Atlas](genode/repos/gems/experiments/desktop_shell/) and [window manager changes](genode/repos/gems/src/server/wm/) |

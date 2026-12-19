@@ -11,15 +11,29 @@
 #include <memory>
 #include <string>
 #include "local_input.h"
+#include <channel.h>
+#include <timer_session/connection.h>
 
 namespace Local {
 
-struct Window : Document_input {
+struct Window : Document_input, Channel::Handler {
     Libc::Env &env;
     bool const desktop;
     std::string const role = read("/role");
     bool const panel = role == "panel";
-    bool const notes = role == "notes";
+    bool const notebook = role == "notebook";
+    bool const notes = notebook || role == "notes";
+    Genode::Constructible<Channel::Client> application;
+    Genode::Constructible<Timer::Connection> timer;
+    void tick() {
+        Libc::with_libc([&] { blink_state("tick","null",4); });
+    }
+    Genode::Signal_handler<Window> pulse {env.ep(), *this, &Window::tick};
+    void request(unsigned,std::string const &) override { }
+    void response(std::string const &value) override {
+        blink_state("state",value.data(),value.size());
+        try { paint(); } catch (Failure const &f) { fail(f); }
+    }
     // Each profile assigns the same rectangle in its Sculpt layouter.
     Gui::Area const area = notes ? Gui::Area {800,768}
                          : !panel ? Gui::Area {464,480}
@@ -81,7 +95,7 @@ struct Window : Document_input {
         }
     };
     Genode::Constructible<Subscription> state, metrics, notice, result, offer;
-    Genode::Constructible<Genode::Reporter> request, evaluate;
+    Genode::Constructible<Genode::Reporter> outgoing, evaluate;
 
     void send(Genode::Constructible<Genode::Reporter> &out, char const *s, size_t n) {
         if (!out.constructed() || n >= report_bytes || memchr(s, 0, n)) {
@@ -103,7 +117,9 @@ struct Window : Document_input {
         },
         [] (void *p, char const *s, size_t n) {
             auto &w = *static_cast<Window *>(p);
-            w.send(w.request, s, n);
+            if (w.notebook) {
+                if (!w.application->send(std::string(s,n))) Genode::error("notebook request refused");
+            } else w.send(w.outgoing, s, n);
         }
     };
 
@@ -138,9 +154,10 @@ struct Window : Document_input {
         Genode::log("blink starting ", role.c_str(), " ", area.w, "x", area.h);
         if (fb.size() < size_t(area.w)*area.h*sizeof(uint32_t))
             throw Failure {"short GUI mapping"};
-        if (panel || notes) {
-            request.construct(env, "request");
-            request->enabled(true);
+        if (notebook) application.construct(env,*this);
+        else if (panel || notes) {
+            outgoing.construct(env, "request");
+            outgoing->enabled(true);
         }
         if (panel) {
             evaluate.construct(env, "evaluate");
@@ -150,7 +167,11 @@ struct Window : Document_input {
         if (!blink_start(&callbacks, html.data(), html.size(), "/icudtl.dat",
                          "/blink_resources.pak", area.w, area.h))
             throw Failure {"renderer startup"};
-        if (panel || notes) state.construct(*this, "state");
+        if (notebook) {
+            timer.construct(env);
+            timer->sigh(pulse);
+            timer->trigger_periodic(1000000); // one refresh opportunity per second
+        } else if (panel || notes) state.construct(*this, "state");
         if (panel) {
             metrics.construct(*this, "metrics");
             notice.construct(*this, "notice");
