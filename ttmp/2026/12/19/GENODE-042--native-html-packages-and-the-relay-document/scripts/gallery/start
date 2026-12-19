@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "$(realpath "$0")")"
+workspace=/home/manuel/code/others/sculpt-lab/source/repos/gems/experiments/workspace
+NODE_PATH="$workspace/node_modules" pnpm --dir "$workspace" exec esbuild "$PWD/app.tsx" \
+  --alias:react="$workspace/node_modules/react" --alias:react-dom="$workspace/node_modules/react-dom" \
+  --alias:react-redux="$workspace/node_modules/react-redux" --alias:@reduxjs/toolkit="$workspace/node_modules/@reduxjs/toolkit" \
+  --alias:lucide-react="$workspace/node_modules/lucide-react" --bundle --minify --outdir="$PWD/dist" --log-level=warning --target=chrome122
+exec python3 server.py

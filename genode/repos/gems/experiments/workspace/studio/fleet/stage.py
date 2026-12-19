@@ -3,6 +3,9 @@
 from pathlib import Path
 import subprocess
 import shutil
+import sys
+documents=Path(sys.argv[1]) if len(sys.argv)>1 else None
+extensions=['../relay/system-manager','../relay/compute-manager'] if documents else []
 lab=Path('depot/lab')
 here=Path(__file__).resolve().parent
 runtime=(here.parents[2]/'services/js/runtime.js').read_text()
@@ -27,6 +30,8 @@ def archives(name):
     return [s for s in read('pkg',name,'archives').splitlines() if s!='lab/raw/'+name+'/local']
 def program(*names):
     code='\n'.join((here/(name+'.js')).read_text() for name in names)
+    if documents and 'manager' in names:
+        code+='\nconst dashboardTemplate='+(documents/'dashboard.json').read_text()+'\n'
     script=runtime.replace('/* application */',code)
     subprocess.run(['node','--check'],input=script,text=True,check=True)
     return script
@@ -37,13 +42,16 @@ def raw(name,data):
         (path/key).write_text(value)
     return set(data)
 raw('manager',{'role':'svc_manager','service.config':read('raw','js_svc_app','service.config'),
-               'service.js':program('policy','manager')})
+               'service.js':program('policy','manager',*extensions)})
 package('manager',archives('js_svc_app'),read('pkg','js_svc_app','runtime').split('+ content')[0].rstrip()+'\n  + rom',modules('js_svc_app'))
 assets=raw('fleet',{'worker.role':'svc_worker','web.role':'svc_web',
     'service.config':read('raw','js_svc_app','service.config'),
     'web.config':read('raw','js_svc_http','service.config'),
     'service.js':program('worker'),'notes.config':read('raw','notebook','notes.config'),
     'role':'studio','index.html':read('raw','notebook','index.html')})
+if documents:
+    for role in ('relay','desktop_notes','relay_preview'):
+        assets.update(raw('fleet',{role+'.role':role,role+'.html':(documents/(role+'.html')).read_text()}))
 for source in (lab/'raw/notebook/local').iterdir():
     if source.name not in assets:
         shutil.copyfile(source,lab/'raw/fleet/local'/source.name)

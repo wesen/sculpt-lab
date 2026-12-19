@@ -1,0 +1,11 @@
+{
+  "id":"vault","title":"Model Vault","version":1,
+  "database":"none","window":false,"network":false,
+  "resources":{"ram":64,"caps":1024},"imports":[],
+  "exports":{
+    "provision":{"args":"string","result":"boolean"},
+    "lock":{"args":"null","result":"boolean"},
+    "status":{"args":"null","result":"string"},
+    "run":{"args":"string","result":"string"}
+  }
+}

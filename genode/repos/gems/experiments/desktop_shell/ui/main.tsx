@@ -16,11 +16,16 @@ declare const genode: {
 declare const FLEET:boolean
 type Placement={id:string,x:number,y:number,hidden:boolean}
 type Theme='slate'|'sage'
-type Package={id:string,title:string,version:number,state:string,epoch:number,window:boolean,network:boolean,
+type Package={badge?:number,id:string,title:string,version:number,state:string,epoch:number,window:boolean,network:boolean,
   database:string,imports:string[],resources:{ram:number,caps:number}}
 type Catalog={apps:Package[],pending:Package[],events:string[],settings:{layout:Placement[],apps:string[],theme:Theme,restore:boolean}}
 type Tab='Library'|'Review'|'Activity'|'Settings'
-let waiting=false,initialized=false
+let waiting=false,initialized=false,dirty=false
+function quickNote(){
+  const win=store.getState().stack.find(w=>w.app==='fleet/desktop_notes')
+  if(win)apply(action.activate(win.id))
+  ask('quick')
+}
 function ask(action='list',fields:object={}){
   if(waiting)return
   waiting=true
@@ -69,7 +74,7 @@ function Launcher({s}:{s:State}){
         const id=p.id,alive=p.state!=='stopped'
         const Icon=p.window?AppWindow:Network
         return <div className="entry" key={id}>
-          <div><button onClick={()=>launch(p,s)}><Icon/><span><b>{p.title}</b>{p.state} · v{p.version}{alive?' · epoch '+p.epoch:''}</span></button>
+          <div><button onClick={()=>launch(p,s)}><Icon/><span><b>{p.title}{p.badge?' · '+p.badge+' unread':''}</b>{p.state} · v{p.version}{alive?' · epoch '+p.epoch:''}</span></button>
           {alive?<button onClick={()=>ask('stop',{id})}>Stop</button>:<button onClick={()=>ask('start',{id})}>Start</button>}
           <button aria-label={'Details '+id} onClick={()=>pick(detail===id?'':id)}><ChevronDown/></button></div>
           {detail===id&&<div><Grants p={p}/><button onClick={()=>ask(alive?'restart':'uninstall',{id})}>{alive?'Restart':'Uninstall'}</button></div>}
@@ -244,6 +249,11 @@ window.addEventListener('mouseup',()=>{
 })
 window.addEventListener('keydown',e=>{
   const state=store.getState()
+  if(FLEET&&e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='n'){
+    e.preventDefault()
+    quickNote()
+    return
+  }
   const panel=state.inspector
   if(panel) {
     e.preventDefault()
@@ -298,6 +308,10 @@ function Desktop({state:s}:{state:State}) {
           <Icon/>{name}<i/>
         </button>
       })}</div>
+      {FLEET&&s.catalog?.apps.filter(p=>p.id==='desktop_notes').map(p=>
+        <button key={p.id} className="tile" title="Quick note (Ctrl+Shift+N)" onClick={quickNote}>
+          <NotebookPen/> Quick note{p.badge?' · '+p.badge:''}
+        </button>)}
       <button className={s.inspector?'selected':'tile'} onClick={()=>inspect(s.inspector?null:{})}><Network/> Components</button>
       <button className="tile" onClick={()=>{if(s.inspector) inspect(null);apply(action.arrange())}}><Columns2/>Arrange</button>
       <span className="status"><i/> {tasks.length} {tasks.length===1?'window':'windows'}</span>
@@ -317,9 +331,14 @@ function Desktop({state:s}:{state:State}) {
   </main>
 }
 genode.onstate=(topic,text)=>{
+  if(topic==='catalog'){
+    if(waiting)dirty=true
+    else ask()
+  }
   if(topic==='fleet'){
     waiting=false
     apply(action.catalog(JSON.parse(text)))
+    if(dirty){dirty=false;ask()}
   }
   if(topic==='components' && store.getState().inspector) {
     const children:Child[]=JSON.parse(text)

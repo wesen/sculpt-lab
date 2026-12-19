@@ -23,7 +23,9 @@ struct Window : Document_input, Channel::Handler {
     bool const desktop;
     std::string const role = read("/role");
     bool const panel = role == "panel";
-    bool const studio = role == "studio";
+    bool const workbench = role == "relay";
+    bool const html_client = workbench || role == "desktop_notes" || role == "relay_preview";
+    bool const studio = html_client || role == "studio";
     bool const notebook = studio || role == "notebook";
     bool const notes = notebook || role == "notes";
     Genode::Constructible<Channel::Client> application;
@@ -34,7 +36,10 @@ struct Window : Document_input, Channel::Handler {
     Genode::Constructible<Timer::Connection> timer;
     void tick() {
         Libc::with_libc([&] {
-            if (studio) blink_pump();
+            // A page can update after a DOM timer without a new application reply.
+            if (html_client) {
+                try { paint(); } catch (Failure const &f) { fail(f); }
+            } else if (studio) blink_pump();
             else blink_state("tick","null",4);
         });
     }
@@ -45,7 +50,8 @@ struct Window : Document_input, Channel::Handler {
         try { paint(); } catch (Failure const &f) { fail(f); }
     }
     // Each profile assigns the same rectangle in its Sculpt layouter.
-    Gui::Area const area = notes ? Gui::Area {800,768}
+    Gui::Area const area = workbench ? Gui::Area {1440,900}
+                         : notes ? Gui::Area {800,768}
                          : !panel ? Gui::Area {464,480}
                          : desktop ? Gui::Area {800,992} : Gui::Area {1024,768};
     Gui::Connection gui {env};

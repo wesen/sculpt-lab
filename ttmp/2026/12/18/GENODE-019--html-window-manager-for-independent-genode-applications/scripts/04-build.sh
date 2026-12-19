@@ -3,8 +3,7 @@ set -euo pipefail
 x=$PWD/repos/gems/experiments/desktop_shell
 export PATH="$PWD/build/venv/bin:$PWD/build/utils/usr/bin:/home/manuel/.local/share/pnpm:/home/manuel/.nvm/versions/node/v24.18.0/bin:/usr/local/bin:/usr/bin:/usr/sbin:/bin"
 cross=$PWD/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-
-b=/dev/shm/desk19/native
-mkdir -p /dev/shm/desk19
+b=$PWD/build/atlas-wm
 case "$1" in
   wm)
     if [[ ! -e $b/Makefile ]]; then ./tool/create_builddir x86_64 BUILD_DIR="$b"; fi

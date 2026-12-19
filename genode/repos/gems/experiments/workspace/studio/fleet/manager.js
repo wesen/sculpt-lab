@@ -4,6 +4,8 @@ const running=new Map(), installed=new Map(), logs=new Map(), staged=new Map()
 let serial=0,jobSequence=0,catalogQueue
 const now=()=>host('time',0,'')
 const events=[]
+let catalogGeneration=0
+function notifyAtlas(){host('changed',++catalogGeneration,'')}
 let settings={theme:'sage',restore:false,layout:[],apps:[]}
 function plan(p){
   const order=new Map(),visiting=new Set()
@@ -12,6 +14,7 @@ function plan(p){
     if(visiting.has(pkg.id))throw Error('dependency cycle '+pkg.id)
     visiting.add(pkg.id)
     for(const grant of pkg.imports){
+      if(pkg.optional?.includes(grant))continue
       const [id,method]=grant.split('.'),provider=installed.get(id)
       if(!provider||!Object.hasOwn(provider.exports,method))throw Error('missing '+grant)
       visit(provider)
@@ -42,20 +45,28 @@ function supervise(report){
     const id=name.replace(/_ui$/,''),a=running.get(id)
     if(!a||a.epoch!==Number(version))continue
     note(id,'exit '+name+' epoch='+version)
+    if(ephemeral(id)){lifecycle('stop',a.pkg);continue}
     // One automatic recovery per manual launch, including the companion window.
     lifecycle(a.recovered?'stop':'restart',a.pkg)
     if(!a.recovered)running.get(id).recovered=true
   }
 }
 function summary(p){
-  return {...describe(p),network:p.network,database:p.database,imports:p.imports,resources:p.resources}
+  return {...describe(p),badge:running.get(p.id)?.badge||0,network:p.network,database:p.database,imports:p.imports,resources:p.resources}
 }
 function snapshot(){
   return {apps:Array.from(installed.values(),summary),pending:Array.from(staged.values(),summary),events,settings}
 }
 async function desktop(r){
   const {action,id,version}=r
-  if(action==='save'){
+  if(action==='quick'){
+    const notes=installed.get('desktop_notes')
+    if(!notes)throw Error('install Desktop Notes')
+    await launch(notes)
+    const a=running.get(notes.id)
+    if(!a.ready)await new Promise((ok,reject)=>a.listeners.push({ok,reject}))
+    await invoke(null,notes.id,'quick',null)
+  }else if(action==='save'){
     if(!['sage','slate'].includes(r.theme)||!Array.isArray(r.layout))throw Error('settings')
     const layout=r.layout.filter(w=>installed.get(w.id)?.window&&Number.isFinite(w.x)&&Number.isFinite(w.y))
       .map(({id,x,y,hidden})=>({id,x,y,hidden:!!hidden}))
@@ -78,6 +89,7 @@ function note(id,message){
     events.unshift(id+' · '+message)
     while(JSON.stringify(events).length>4096)events.pop()
   }
+  if(/^(install|uninstalled|start|ready|retired|staged|pending installation|declined|reload)\b/.test(message))notifyAtlas()
   log('Fleet '+id+' '+message)
 }
 async function db(sql,values={},init=false){
@@ -134,6 +146,8 @@ function lifecycle(op,p){
   retire(old)
   if(op==='stop')running.delete(p.id)
   else running.set(p.id,desired.get(p.id))
+  if(typeof computeRetire==='function')computeRetire(old)
+  if(old&&p.id==='vault')disconnectVault()
   note(p.id,op+' epoch='+(running.get(p.id)?.epoch||0))
   return describe(p)
 }
@@ -157,6 +171,7 @@ function dispatch(a,command){
 async function invoke(caller,id,method,args){
   const a=running.get(id)
   if(!validName(id)||!validName(method)||caller&&!caller.pkg.imports.includes(id+'.'+method))throw Error('grant')
+  if(id==='vault'&&caller&&(caller.pkg.id!=='relay'||method!=='run'))throw Error('vault grant')
   if(a?.updating)throw Error('updating')
   if(!a?.ready||!Object.hasOwn(a.pkg.exports,method))throw Error('unknown export')
   const sig=a.pkg.exports[method]
@@ -207,6 +222,21 @@ async function handle(r,token){
   if(r.epoch!==a.epoch)throw Error('retired worker')
   if(r.op==='wait')return receive(a,r)
   // These are reserved operator-installed identities, bound by init's session labels.
+  if(r.op==='badge'&&a.pkg.id==='desktop_notes'){
+    if(!Number.isSafeInteger(r.n)||r.n<0)throw Error('badge')
+    a.badge=r.n
+    notifyAtlas()
+    return {}
+  }
+  if(r.op==='inference'&&a.pkg.id==='vault')return inference(r.data)
+  if(r.op==='compute'&&typeof compute==='function'&&(a.pkg.id==='relay'||ephemeral(a.pkg.id))){
+    try{return {value:a.pkg.id==='relay'?compute(r.data):computeChild(a,r.data)}}
+    catch(e){return {error:e.message}}
+  }
+  if(r.op==='desktop'&&a.pkg.id==='relay'&&typeof systemAction==='function'){
+    try{return {value:await systemAction(a,r.data)}}
+    catch(e){return {error:e.message}}
+  }
   if(r.op==='observe'&&['monitor','console'].includes(a.pkg.id))
     return {value:observation(a.pkg.id==='console')}
   if(r.op==='project'&&a.pkg.id==='console'){
@@ -262,6 +292,7 @@ async function command(r){
   }
   if(['install','stage','reload'].includes(r.op)){
     const p=r.package
+    if(ephemeral(p.id))throw Error('reserved worker')
     check(p)
     graph([{pkg:p,epoch:1}])
     const old=installed.get(p.id),a=running.get(p.id)
@@ -324,6 +355,30 @@ async function command(r){
   if(r.op==='discover')return discover(a)
   if(r.op==='call')return {value:await invoke(null,r.id,r.method,r.args)}
   throw Error('command')
+}
+function ephemeral(id){return id==='relay_task'||id==='relay_preview'}
+
+// There is one control request per worker. Only the operator can supply the
+// answer. Its frame is unsolicited, distinct from an ordinary CLI reply.
+let bridgeSerial=0, pendingInference
+function inference(data){
+  if(pendingInference)return {error:'transport busy'}
+  return new Promise(resolve=>{
+    const id=++bridgeSerial
+    pendingInference={id,resolve}
+    host('ack',0,JSON.stringify({inference:id,data}))
+  })
+}
+function bridgeReply({id,value}){
+  if(pendingInference&&pendingInference.id===id){
+    pendingInference.resolve({value})
+    pendingInference=undefined
+  }
+}
+function disconnectVault(){
+  pendingInference?.resolve({error:'vault retired'})
+  pendingInference=undefined
+  host('ack',0,JSON.stringify({inference:++bridgeSerial,data:{op:'lock'}}))
 }
 function manage(r){
   const result=catalogQueue.then(()=>command(r)).catch(e=>{log('Fleet error '+e.message);return {error:e.message}})

@@ -1,0 +1,12 @@
+{
+  "extends": "/home/manuel/code/others/sculpt-lab/source/repos/gems/experiments/workspace/tsconfig.json",
+  "include": ["app.tsx"],
+  "compilerOptions": {
+    "baseUrl": "/home/manuel/code/others/sculpt-lab/source/repos/gems/experiments/workspace/node_modules",
+    "jsx": "react",
+    "paths": {
+      "react": ["@types/react"],
+      "react-dom/*": ["@types/react-dom/*"]
+    }
+  }
+}

@@ -1,0 +1,11 @@
+.telemetry{font-variant-numeric:tabular-nums}
+.telemetry .row{justify-content:space-between;align-items:center}
+.telemetry h1{letter-spacing:-.04em}
+.telemetry .measures{display:flex;gap:12px;margin:18px 0 26px}
+.telemetry .measures button{flex:1;text-align:left;border:1px solid #d8ded9;color:#495b53;background:#f4f6f3;padding:14px 18px}
+.telemetry .measures button[aria-pressed=true]{border-color:#24524b;background:#24524b;color:white}
+.telemetry strong{display:block;font-size:28px;letter-spacing:-.04em;margin-top:7px}
+.telemetry p{color:#58675f;font-size:13px}
+.measure{display:grid;gap:16px;align-items:center;grid-template-columns:156px 1fr 72px;border-top:1px solid #e2e6e4;padding:8px 0}
+.measure div{background:#eff2f0}.measure i{display:block;background:#78a196;height:9px}
+.measure b{text-align:right}

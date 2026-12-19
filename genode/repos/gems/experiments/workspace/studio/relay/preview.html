@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Relay preview</title>
+<body style="margin:32px;background:#fbfbfa;color:#535750;font:14px Arial,sans-serif">
+<p role="status">Loading preview…</p>
+<script>
+(() => {
+  'use strict'
+  let html = ''
+  function read() {
+    const payload = {op:'read',offset:html.length}
+    genode.request(JSON.stringify({op:'relay',target:'compute',payload}))
+  }
+  genode.onstate = (topic,text) => {
+    if (topic !== 'state') return
+    try {
+      const {value,error} = JSON.parse(text)
+      if (error) throw Error(error)
+      html += value.text
+      if (!value.done) return read()
+      genode.onstate = null
+      delete window.genode
+      if (typeof window.genode !== 'undefined') throw Error('Preview unavailable')
+      document.open()
+      document.write(/<html[\s>]|<!doctype/i.test(html) ? html : '<!doctype html><meta charset="utf-8"><body>' + html)
+      document.close()
+    } catch (e) {
+      document.body.textContent = 'Unable to open preview. ' + e.message
+    }
+  }
+  read()
+})()
+</script>
+</body></html>

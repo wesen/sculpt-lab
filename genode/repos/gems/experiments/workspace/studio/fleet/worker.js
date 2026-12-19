@@ -129,16 +129,23 @@ async function prepare(pkg,boot){
     return r.version
   }
   if(pkg.id==='console')api.project=(op,fields)=>value(control({op:'project',action:op,...fields}))
+  if(['relay','relay_preview','relay_task'].includes(pkg.id))
+    api.compute=data=>value(control({op:'compute',data}))
+  if(pkg.origin==='dashboard')api.metrics=pkg.metrics
+  if(pkg.id==='relay')api.desktop=data=>value(control({op:'desktop',data}))
+  if(pkg.id==='vault')api.transport=data=>value(control({op:'inference',data}))
+  if(pkg.id==='desktop_notes')api.badge=n=>control({op:'badge',n})
   const service=new Function(pkg.service)()(api)
   for(const name of Object.keys(pkg.exports))
     if(!Object.hasOwn(service.methods||{},name)||typeof service.methods[name]!=='function')throw Error('missing method')
   if(pkg.window||pkg.network)await service.snapshot()
-  return {pkg,service,system:owner}
+  return {pkg,service,system:owner,api}
 }
 async function initialize(){
   const r=await control({op:'boot'})
   if(!r.pkg)throw Error('worker bootstrap')
   epoch=instance=r.epoch
+  if(r.pkg.id==='relay_task')delete globalThis.host
   active=await prepare(r.pkg,true)
   active.system.arm()
   log('Fleet worker '+active.pkg.id+' epoch='+epoch)
@@ -169,6 +176,14 @@ async function execute(r){
 async function view(r){
   const {pkg,service}=active
   const {id,title,version,view,css,html}=pkg
+  if(r.op==='relay'){
+    try{
+      if(id==='relay_preview'&&r.target==='compute')return {value:await active.api.compute(r.payload)}
+      if(id==='desktop_notes'&&r.target==='notes')return {value:await service.notes(r.payload)}
+      if(id==='relay')return {value:await service.relay(r.target,r.payload)}
+      return {error:'document grant'}
+    }catch(e){return {error:e.message}}
+  }
   if(r.op==='act'){
     if(r.instance!==instance)return {error:'stale instance'}
     if(!Object.hasOwn(service.actions,r.method))return {error:'unknown action'}

@@ -1,0 +1,12 @@
+{
+  "id": "desktop_notes",
+  "title": "Desktop Notes",
+  "version": 1,
+  "database": "private",
+  "window": true,
+  "document": true,
+  "network": false,
+  "resources": {"ram":64,"caps":1024},
+  "imports": [],
+  "exports": {"quick":{"args":"null","result":"number"}}
+}

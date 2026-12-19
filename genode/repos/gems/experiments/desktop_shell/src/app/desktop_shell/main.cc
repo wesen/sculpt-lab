@@ -53,6 +53,11 @@ struct Layer {
 
 struct Desktop : Document_input, Channel::Handler {
     Constructible<Channel::Client> fleet;
+    Constructible<Channel::Watch<Desktop>> changes;
+    void changed_generation(std::string const &value) {
+        blink_state("catalog",value.data(),value.size());
+        flush();
+    }
     void request(unsigned, std::string const &) override { }
     void response(std::string const &text) override {
         blink_state("fleet",text.data(),text.size());
@@ -246,7 +251,10 @@ struct Desktop : Document_input, Channel::Handler {
         [] (void *p, char const *s, size_t n) {
             auto &self = *static_cast<Desktop *>(p);
             if (n && s[0]=='{') {
-                if (!self.fleet.constructed()) self.fleet.construct(self.env,self,"desktop");
+                if (!self.fleet.constructed()) {
+                    self.fleet.construct(self.env,self,"desktop");
+                    self.changes.construct(self.env,self,"desktop");
+                }
                 if (!self.fleet->send(std::string(s,n))) warning("Atlas desktop request rejected");
             } else self.command(Node{Const_byte_range_ptr(s,n)});
         }

@@ -14,10 +14,13 @@ async function compile(name){
     globalName:'StudioModule',minify:true,jsx:'transform',tsconfigRaw:{compilerOptions:{jsx:'react'}},target:'chrome122'})
   return result.outputFiles[0].text+'\nreturn StudioModule.default'
 }
-const pkg={...meta,service:await compile('service.ts'),view:meta.window===false?'':await compile('view.tsx'),
-  html:meta.window===false?'':await file('header.html'),css:meta.window===false?'':await file('style.css'),
+const document=meta.document===true
+if(document&&(!meta.window||!['relay','desktop_notes'].includes(meta.id)))throw Error('no such ROM document')
+const embedded=meta.window!==false&&!document
+const pkg={...meta,service:await compile('service.ts'),view:!embedded?'':await compile('view.tsx'),
+  html:!embedded?'':await file('header.html'),css:!embedded?'':await file('style.css'),
   schema:meta.database==='none'?'':await file('schema.sql')}
-for(const code of (meta.window===false?[pkg.service]:[pkg.service,pkg.view]))if(typeof new Function('React',code)()!=='function')
+for(const code of (!embedded?[pkg.service]:[pkg.service,pkg.view]))if(typeof new Function('React',code)()!=='function')
   throw Error('the module needs a default function')
 const json=JSON.stringify(pkg)
 // Reserve room for the largest serialized catalog envelope on the 64 KiB session.

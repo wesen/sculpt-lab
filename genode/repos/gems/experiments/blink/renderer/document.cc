@@ -363,6 +363,9 @@ extern "C" int blink_paint(void* pixels, size_t stride_bytes) {
   auto surface = SkSurfaces::WrapPixels(info, pixels, stride_bytes);
   if (!surface)
     return 0;
+  // Genode supplies the frame clock. Blink lifecycle updates alone do not
+  // service requestAnimationFrame callbacks in a Page without a compositor.
+  app->page->Animate(base::TimeTicks::Now());
   auto& view = *app->frame->View();
   if (!view.UpdateAllLifecyclePhases(DocumentUpdateReason::kInspector)) {
     app->Log("Blink lifecycle did not reach paint");

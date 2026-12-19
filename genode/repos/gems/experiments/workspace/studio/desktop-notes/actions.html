@@ -1,0 +1,23 @@
+<nav class="tools" aria-label="Note tools">
+  <button id="back" class="link">← All notes</button>
+  <span id="mode"></span>
+  <div id="actions">
+    <button id="quick" class="link">Quick note</button>
+    <select id="template" aria-label="Add from template"><option value="">New from template</option></select>
+    <button id="import" class="link">Import</button>
+    <button id="export" class="link">Export</button>
+    <button id="delete" class="link">Delete all</button>
+  </div>
+</nav>
+<section id="transfer" hidden>
+  <h2 id="transfer-title"></h2>
+  <textarea id="content" aria-labelledby="transfer-title" rows="6" spellcheck="false"></textarea>
+  <div class="row">
+    <input id="input" type="file" accept=".md,.txt" multiple hidden>
+    <button id="choose" class="link">Choose .md or .txt</button>
+    <button id="archive" class="link">Save notes.md</button>
+    <span class="grow"></span>
+    <button id="cancel" class="link">Close</button>
+    <button id="apply" class="primary">Import</button>
+  </div>
+</section>

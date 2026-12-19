@@ -87,7 +87,7 @@ struct Agent : Channel::Handler, Http::Handler {
             self.env.parent().exit(1);
             return;
         }
-        if (!strcmp(*op,"alarm") && self.control.constructed() && self.clock.constructed())
+        if (!strcmp(*op,"alarm") && (self.graph.constructed() || self.control.constructed()) && self.clock.constructed())
             self.clock->trigger_once(token);
         else if (!strcmp(*op,"ack") && self.admin.constructed()) self.admin->acknowledge(text);
         else if (!strcmp(*op,"changed") && self.root.constructed()) self.root->changed(std::to_string(token));
@@ -148,7 +148,7 @@ struct Agent : Channel::Handler, Http::Handler {
         event("start",role);
         if (role=="svc_app" || role=="svc_studio" || graph.constructed() || control.constructed()) {
             clock.construct(env);
-            if (control.constructed()) clock->sigh(alarm);
+            if (control.constructed() || graph.constructed()) clock->sigh(alarm);
             root.construct(env,heap,*this);
         }
         if (role=="svc_http" || role=="svc_gateway" || role=="svc_web") http.construct(env,*this,role);

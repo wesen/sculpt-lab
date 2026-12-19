@@ -160,7 +160,7 @@ template<typename Owner> struct Watch : Handler {
     Owner &owner;
     Client client;
     void arm(std::string const &seen) { client.send("@watch:"+seen); }
-    Watch(Env &env,Owner &o):owner(o),client(env,*this) { arm("-"); }
+    Watch(Env &env,Owner &o,char const *label="call"):owner(o),client(env,*this,label) { arm("-"); }
     void request(unsigned,std::string const &) override { }
     void response(std::string const &generation) override {
         arm(generation);

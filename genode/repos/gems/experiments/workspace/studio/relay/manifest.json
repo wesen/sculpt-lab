@@ -1,0 +1,8 @@
+{
+  "id":"relay","title":"Relay","version":1,"document":true,
+  "database":"private","window":true,"network":false,
+  "resources":{"ram":64,"caps":1024},
+  "imports":["vault.run","monitor.sample","tasks.summary","notebook.summary","files.list"],
+  "optional":["monitor.sample","tasks.summary","notebook.summary","files.list"],
+  "exports":{}
+}

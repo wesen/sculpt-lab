@@ -8,6 +8,28 @@ This is my exploratory lab for trying out a few OS ideas on [Genode](https://gen
 
 *Atlas on base-hw under QEMU. The HTML desktop positions three separate Genode clients. Sketch owns its drawing surface. The browser and Folio own theirs.*
 
+## Desktop Notes, Relay and Atlas
+
+![Quick note and a separate generated chart mounted on Atlas](images/desktop-notes.png)
+
+The new experiments run two applications from Slop Computer. Desktop Notes uses the upstream actor, templates and page. Relay uses the original workbench in a native Blink window. Each application has a separate standalone V8 service. The model vault runs inside Sculpt. A trusted Linux operator process still imports the configured model grants and performs network transport. The guest uses a memory-only vault. A cold boot requires fresh provisioning.
+
+| Start here | Follow the implementation |
+| --- | --- |
+| [Desktop Notes](genode/repos/gems/experiments/workspace/studio/desktop-notes) | [Page](genode/repos/gems/experiments/workspace/studio/desktop-notes/page.js), [actor service](genode/repos/gems/experiments/workspace/studio/desktop-notes/service.ts), [document builder](genode/repos/gems/experiments/workspace/studio/desktop-notes/build.mjs) |
+| [Atlas](genode/repos/gems/experiments/desktop_shell) | [React shell and window controls](genode/repos/gems/experiments/desktop_shell/ui/main.tsx), [Components inspector](genode/repos/gems/experiments/desktop_shell/ui/components.tsx), [native view mounting](genode/repos/gems/experiments/desktop_shell/src/app/desktop_shell/main.cc) |
+| [Relay](genode/repos/gems/experiments/workspace/studio/relay) | [App service](genode/repos/gems/experiments/workspace/studio/relay/service.ts), [model vault](genode/repos/gems/experiments/workspace/studio/relay/vault), [operator transport](genode/repos/gems/experiments/workspace/studio/relay/host), [reviewed dashboard](genode/repos/gems/experiments/workspace/studio/relay/dashboard) |
+| [Fleet](genode/repos/gems/experiments/workspace/studio/fleet) | [Manager](genode/repos/gems/experiments/workspace/studio/fleet/manager.js), [session routes](genode/repos/gems/experiments/workspace/studio/fleet/policy.js), [application runtime](genode/repos/gems/experiments/workspace/studio/fleet/worker.js) |
+| [Blink](genode/repos/gems/experiments/blink) | [Document lifecycle](genode/repos/gems/experiments/blink/renderer/document.cc) and [framebuffer presentation](genode/repos/gems/experiments/blink/src/app/blink_window/main.cc) |
+
+The seven technical guides cover [packaging](guides/42.md), [persistent stores](guides/43.md), [model access](guides/44.md), [the workbench](guides/45.md), [generated programs](guides/46.md), [reviewed deployments](guides/47.md) and [Desktop Notes](guides/48.md).
+
+![Relay in the guest displaying a widget created by Qwen4 on Bling](images/relay.png)
+
+The [development harness](ttmp/2026/12/19/GENODE-042--native-html-packages-and-the-relay-document/scripts) assumes a prepared Genode tree, Chromium and standalone V8 build products, the earlier ticket tools and a separate [Slop Computer source checkout](https://github.com/go-go-golems/slop-computer). The upstream app directories used at `a96d1eb5` and `6932c8d6` were identical. Adjust the local path in the build script for another machine. The overlay contains the integration code. It does not distribute the Slop checkout, disk images or operator credentials.
+
+In a prepared tree, build the disk with `03-build.sh`, then use `07-launch.sh fixture gtk` from the Genode root. This starts two tmux sessions and uses an offline fixture. Only use `live` with a trusted guest and an explicitly authorized Pi setup. Stop the bridge and guest with `08-stop.sh`. The operator socket is privileged. Keep it private. The guest tests used the headless display option `none`.
+
 ## Questions I'm exploring
 
 - Can a V8 program run as a small, headless service with no graphical or network session?

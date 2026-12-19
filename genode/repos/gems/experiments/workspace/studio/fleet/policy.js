@@ -19,6 +19,7 @@ function check(p){
      !Number.isSafeInteger(p.resources?.ram)||p.resources.ram<64||
      !Number.isSafeInteger(p.resources.caps)||p.resources.caps<1024||
      !Array.isArray(p.imports)||!p.imports.every(n=>typeof n==='string'&&n.split('.').length===2&&n.split('.').every(validName))||
+     p.optional!==undefined&&(!Array.isArray(p.optional)||!p.optional.every(n=>p.imports.includes(n)))||
      !p.exports||Array.isArray(p.exports)||typeof p.exports!=='object'||
      !Object.entries(p.exports).every(([name,s])=>validName(name)&&signature(s?.args)&&signature(s?.result))||
      !['service','view','css','html','schema'].every(k=>typeof p[k]==='string'))throw Error('manifest')
@@ -26,7 +27,7 @@ function check(p){
   if(p.window)try{new Function('React',p.view)}catch(e){throw Error('view.js · '+e.message)}
 }
 function permissions(p){
-  return JSON.stringify([p.id,p.database,p.schema,p.resources,p.network,p.window,p.imports,p.exports])
+  return JSON.stringify([p.id,p.database,p.schema,p.resources,p.network,p.window,p.imports,p.optional,p.exports])
 }
 function graph(entries){
   const services=['CPU','PD','LOG','ROM','RM','Timer','Rtc','Report','Gui','Nic']
@@ -46,6 +47,10 @@ function graph(entries){
       const route=(name,target='parent')=>out.push('    + service '+name+' | + '+target)
       route('ROM | label: config','parent | label: '+(ui?'notes':p.network?'web':'service')+'.config')
       if(ui){
+        if(['relay','desktop_notes','relay_preview'].includes(p.id)){
+          route('ROM | label: index.html','parent | label: '+p.id+'.html')
+          route('ROM | label: role','parent | label: '+p.id+'.role')
+        }
         route('Gui')
         route('Report | label: call','child '+p.id)
       }else{
