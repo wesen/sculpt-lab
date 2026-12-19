@@ -8,7 +8,7 @@
 #include <channel.h>
 #include <algorithm>
 #include "local_input.h"
-#include "pool.h"
+#include "atlas.h"
 
 namespace Local {
 using namespace Genode;
@@ -19,7 +19,7 @@ using Rect = Gui::Rect;
 using Point = Gui::Point;
 using Area = Gui::Area;
 
-struct Window {
+struct Mounted_view {
     unsigned id, w, h;
     std::string app;
     bool mounted;
@@ -80,16 +80,16 @@ struct Desktop : Document_input, Channel::Handler {
     bool inspecting = false;
     Signal_handler<Desktop> registry {env.ep(), *this, &Desktop::changed};
     Signal_handler<Desktop> input {env.ep(), *this, &Desktop::events};
-    std::vector<Window> windows;
+    std::vector<Mounted_view> windows;
     unsigned serial = 0, frame = 0, chrome = 0, focused = ~0u;
     std::string pending;
 
-    Window *lookup(unsigned id) {
+    Mounted_view *lookup(unsigned id) {
         for (auto &win : windows) if (win.id == id) return &win;
         return nullptr;
     }
 
-    bool mount(Window &w) {
+    bool mount(Mounted_view &w) {
         if (w.mounted) return true;
         for (;;) {
             switch (mounts.associate(Id{w.id}, {})) {
@@ -263,7 +263,7 @@ struct Desktop : Document_input, Channel::Handler {
     void changed() {
         Libc::with_libc([&] {
             list.update();
-            std::vector<Window> next;
+            std::vector<Mounted_view> next;
             std::string data = "{\"serial\":" + std::to_string(++serial) + ",\"windows\":[";
             list.node().for_each_sub_node("window",[&] (Node const &n) {
                 unsigned id = n.attribute_value("id",0u);
@@ -314,11 +314,7 @@ struct Desktop : Document_input, Channel::Handler {
 };
 }
 
-void Libc::Component::construct(Libc::Env &env)
+void Atlas::start(Libc::Env &env)
 {
-    init_chromium_pool(env);
-    Libc::with_libc([&] {
-        try { static Local::Desktop desktop(env); }
-        catch (Local::Failure const &f) { Genode::error(f.what); env.parent().exit(1); }
-    });
+    static ::Local::Desktop desktop(env);
 }

@@ -16,14 +16,14 @@ case "$1" in
     cp -L "$b/bin/sketch" depot/lab/bin/x86_64/sketch/local/sketch
     ;;
   relink)
-    bin=depot/lab/bin/x86_64/desktop_shell/local
+    bin=depot/lab/bin/x86_64/blink_window/local
     make -j1 -C "$bin.build" BLINK_ROOT="$PWD" CROSS_DEV_PREFIX="$cross"
-    cp -L "$bin.build/bin/desktop_shell" "$bin/"
+    cp -L "$bin.build/bin/blink_window" "$bin/"
     ;;
   host)
-    mkdir -p depot/lab/src/desktop_shell
-    test -e depot/lab/src/desktop_shell/local || ln -s "$x" depot/lab/src/desktop_shell/local
-    make -j1 -f tool/depot/mk/build_bin_archive desktop_shell/local \
+    mkdir -p depot/lab/src/blink_window
+    test -e depot/lab/src/blink_window/local || ln -s "$PWD/repos/gems/experiments/blink" depot/lab/src/blink_window/local
+    make -j1 -f tool/depot/mk/build_bin_archive blink_window/local \
       USER=lab SPEC=x86_64 DEPOT_DIR="$PWD/depot" KEEP_BUILD_DIR=1 \
       BLINK_ROOT="$PWD" CROSS_DEV_PREFIX="$cross"
     ;;

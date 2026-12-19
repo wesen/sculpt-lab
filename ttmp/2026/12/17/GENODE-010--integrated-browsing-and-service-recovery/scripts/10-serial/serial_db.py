@@ -43,11 +43,13 @@ def event(us, raw):
     if match:
         component, seq, action, size = match.groups()
     mark = next((key for key, phrase in MILESTONES.items() if phrase in text), None)
+    if mark == "folio_frame" and " -> fleet -> " in text:
+        mark = None
     return us, text, component, seq, action, size, mark
 
 FIELD = re.compile(r"(?:^|\s)([a-zA-Z_]\w*)=(-?\d+|[a-zA-Z_]+)(?=\s|$)")
 
-def ingest(db, stream, mode, start=None, echo=False, finish=None):
+def ingest(db, stream, mode, start=None, echo=False, finish=None, observe=None):
     started = time.monotonic_ns() if start is None else start
     last = started
     for raw in stream:
@@ -60,6 +62,8 @@ def ingest(db, stream, mode, start=None, echo=False, finish=None):
         row = event(us, raw)
         with writer:
             result = db.execute("INSERT INTO events(us,line,component,seq,action,bytes,mark) VALUES(?,?,?,?,?,?,?)", row)
+            if observe:
+                observe(result.lastrowid, us, row[1])
             if row[4] is None:
                 for key, val in FIELD.findall(row[1]):
                     if val.lstrip("-").isdigit() and -(2**63) <= int(val) < 2**63:

@@ -44,6 +44,15 @@ def read(path, mode, query):
                         " order by id desc limit 100",args)
         info=json.loads(db.execute("select settings from run").fetchone()[0]) if "run" in tables else {}
         marks={r["mark"]:r["seconds"] for r in db.execute("select * from milestones")}
+        if "fleet_events" in tables:
+            marks.pop("folio_frame", None)
+            for r in db.execute("""select kind,min(us) from fleet_events
+                                   where kind in ('fleet_ready','atlas_frame') group by kind"""):
+                marks[r[0]]=r[1]/1e6
+            for r in db.execute("""select app,min(us) from fleet_events
+                                   where kind='app_ready' group by app"""):
+                marks[r[0]+"_ready"]=r[1]/1e6
+            marks=dict(sorted(marks.items(),key=lambda kv: kv[1] or 0))
         last=db.execute("select id,us from events order by id desc limit 1").fetchone()
         host="host" in tables
         elapsed=last["us"] if last else 0
@@ -84,6 +93,18 @@ def read(path, mode, query):
             m=re.search(r"\] duo (\w+) bytes=(\d+) caps=(\d+)",r[1])
             if m:
                 memory.setdefault(m[1],[int(m[2]),int(m[3])])
+        if "fleet_launch" in tables:
+            latest=rows(db,"select * from fleet_latest order by name")
+            memory={r["name"]:[r["used_bytes"],r["used_caps"]] for r in latest}
+            out["fleet"]=dict(
+                children=latest,
+                launches=rows(db,"select * from fleet_launch order by start_us"),
+                samples=rows(db,"select * from fleet_samples order by id desc limit 1"),
+                input=rows(db,"select * from fleet_actions where lower_us is not null order by begin_us"),
+                rom=rows(db,"""select server,object,path,bytes,max(refs) refs from fleet_rom
+                               where path glob '*/local/blink_window' or path glob '*/local/desktop_shell'
+                                  or path glob '*/local/js_service'
+                               group by server,object,path,bytes order by bytes desc"""))
         out["memory"]=memory
         return out
 

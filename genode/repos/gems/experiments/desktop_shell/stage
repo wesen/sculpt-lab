@@ -15,12 +15,12 @@ shell=$pkg/desktop_shell/local
 files=$raw/desktop_shell/local
 cp "$x/ui/dist/index.html" "$files/"
 cp "$raw"/folio/local/Lato-* "$files/"
-sed -e '/^  + rom role/d' "$raw/folio/local/folio.config" > "$files/desktop_shell.config"
-sed -e 's/caps: 10000/caps: 7952/' -e 's/binary: blink_window/binary: desktop_shell/' -e 's/folio.config/desktop_shell.config/g' \
-    -e 's/rom blink_window/rom desktop_shell/' -e '/^  + rom role/d' \
+sed -e '1s/^config$/config | atlas: yes/' -e '/^  + rom role/d' "$raw/folio/local/folio.config" > "$files/desktop_shell.config"
+sed -e 's/caps: 10000/caps: 7952/' -e 's/folio.config/desktop_shell.config/g' \
+    -e '/^  + rom role/d' \
     -e '/^  + rom state/,/^  + report evaluate/d' \
     -e '/^  + gui$/a\  + rom window_list\n  + rom components\n  + report' "$pkg/folio/local/runtime" > "$shell/runtime"
-sed -e 's@lab/src/blink_window@lab/src/desktop_shell@' -e 's@lab/raw/folio@lab/raw/desktop_shell@' \
+sed -e 's@lab/raw/folio@lab/raw/desktop_shell@' \
     "$pkg/folio/local/archives" > "$shell/archives"
 
 # Route only the exact shell identity. Never assign a role by client-selected suffix.

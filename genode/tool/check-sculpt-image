@@ -31,7 +31,7 @@ if [[ ${2:-} == fleet || ${2:-} == studio || ${2:-} == notebook || ${2:-} == cha
             uart=depot/lab/bin/x86_64/studio_serial/local/pc_uart
             cmp "$uart" "$tmp/$uart"
         fi
-        for binary in records blink_window desktop_shell; do
+        for binary in records blink_window; do
             test -s "$tmp/depot/lab/bin/x86_64/$binary/local/$binary"
         done
     elif [[ ${2:-} == notes-test ]]; then
@@ -59,6 +59,10 @@ if [[ ${2:-} == fleet || ${2:-} == studio || ${2:-} == notebook || ${2:-} == cha
             packages=(blink_window folio js_service js_store js_console js_monitor js_notices)
         fi
     fi
+    if [[ -d "$tmp/depot/lab/raw/desktop_shell" ]]; then
+        test ! -e "$tmp/depot/lab/bin/x86_64/desktop_shell"
+        grep -qx 'config | atlas: yes' "$tmp/depot/lab/raw/desktop_shell/local/desktop_shell.config"
+    fi
     for name in "${packages[@]}"; do
         for file in depot/lab/raw/"$name"/local/*; do cmp "$file" "$tmp/$file"; done
     done
@@ -70,7 +74,7 @@ import re, subprocess, sys
 root = Path(sys.argv[1])
 app = root / sys.argv[2]
 required_apps = {app}
-for target in ("js_service", "blink_window", "desktop_shell"):
+for target in ("js_service", "blink_window"):
     if target in sys.argv[3:]:
         required_apps.add(root / f"depot/lab/bin/x86_64/{target}/local/{target}")
 qt = re.compile(r'(^|[/_.-])(lib)?(qt|qgenode|qweb|qml|qquick|falkon)', re.I)
@@ -107,7 +111,7 @@ for f in sorted((root / "depot").rglob("*")):
         required_apps.remove(f)
         print(f.name, "NEEDED", *deps)
         required = {"ld.lib.so","libc.lib.so","libm.lib.so","stdcxx.lib.so"}
-        allowed = required | ({"expat.lib.so","nss3.lib.so"} if f.name in {"blink_window", "web_browser", "desktop_shell"} else set())
+        allowed = required | ({"expat.lib.so","nss3.lib.so"} if f.name in {"blink_window", "web_browser"} else set())
         if not required <= set(deps) <= allowed:
             raise SystemExit(f"Unexpected {f.name} dependencies: {deps}")
 if required_apps:

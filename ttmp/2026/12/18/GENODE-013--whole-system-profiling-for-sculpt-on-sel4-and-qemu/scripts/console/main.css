@@ -89,3 +89,10 @@ p{margin:20px}
 .context{margin-bottom:18px}
 .context .stats{margin:0;border:none;box-shadow:none}
 .context strong{font-size:21px}
+.fleet .retired{color:var(--sub);background:#f7f8f6}
+.fleet .retired small{margin-left:6px}
+.fleet .readings{display:flex;align-items:center;flex-wrap:wrap;gap:8px 24px;padding:12px 20px;border-top:1px solid var(--rule);font-size:13px}
+.fleet .readings strong{font-weight:500;color:var(--sub);min-width:116px}
+.fleet .readings code{color:var(--green);padding-left:6px}
+.fleet .readings button{padding:0}
+.fleet td,.fleet th{padding:8px 14px}

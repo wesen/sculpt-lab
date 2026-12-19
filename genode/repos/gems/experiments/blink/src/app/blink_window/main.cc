@@ -2,6 +2,7 @@
  * run on the libc component entrypoint that created the V8 context. */
 #include <base/attached_dataspace.h>
 #include <base/attached_ram_dataspace.h>
+#include "atlas.h"
 #include "damage.h"
 #include <base/attached_rom_dataspace.h>
 #include <gui_session/connection.h>
@@ -242,11 +243,17 @@ void Libc::Component::construct(Libc::Env &env)
 {
     init_chromium_pool(env);
     Libc::with_libc([&] {
-        bool desktop = false;
+        bool desktop = false, atlas = false;
         env.with_config([&] (Genode::Node const &config) {
             desktop = config.attribute_value("desktop", false);
+            atlas = config.attribute_value("atlas", false);
         });
-        try { static Local::Window window(env, desktop); }
+        try {
+            // The package selects Atlas. Only the shell receives its Gui and
+            // layout routes, even though all windows map this executable.
+            if (atlas) return Atlas::start(env);
+            static Local::Window window(env, desktop);
+        }
         catch (Local::Failure const &f) {
             Genode::error("local document: ", f.what);
             env.parent().exit(1);

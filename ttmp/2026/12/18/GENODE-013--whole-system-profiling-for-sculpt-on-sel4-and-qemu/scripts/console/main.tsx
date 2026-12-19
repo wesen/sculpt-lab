@@ -9,8 +9,13 @@ import './main.css'
 type Row={id:number,us:number|null,line:string,component?:string}
 type Point=Record<string,number>
 type Summary={restic?:number,stall?:number,name:string,seconds:number,count:number,marks:Point,host:boolean,status:string,spans:Row[],
- settings:{cpus?:number,ram?:number,memfd?:boolean,prealloc?:boolean,early?:boolean,image?:string}}
-type Run=Summary & {series:Point[], kvm:Point[], pressure:Point[], memory:Record<string,number[]>,
+ settings:{fleet?:boolean,cpus?:number,ram?:number,memfd?:boolean,prealloc?:boolean,early?:boolean,image?:string}}
+type Lifetime={app:string,epoch:number,start_us:number,retired_us:number|null,
+ worker_us:number|null,frame_us:number|null,app_us:number|null,rpc_count:number}
+type Fleet={launches:Lifetime[],children:{name:string,epoch:number,used_bytes:number,used_caps:number}[],
+ samples:{end_us:number}[],input:{label:string,begin_us:number,end_us:number,lower_us:number}[],
+ rom:{server:string,path:string,refs:number,object:number,bytes:number}[]}
+type Run=Summary & {fleet?:Fleet,series:Point[], kvm:Point[], pressure:Point[], memory:Record<string,number[]>,
  flushes:number, components:{component:string,lines:number,allocs:number,net:number|null}[],
  pauses:{seconds:number,silence_s:number,previous:string,following:string}[],errors:Row[]}
 const api=createApi({baseQuery:fetchBaseQuery({baseUrl:'/api/'}),endpoints:b=>({
@@ -23,7 +28,7 @@ const seconds=(v?:number)=>v==null?'—':v.toFixed(2)+' s'
 const n=(x?:number)=>x==null?'—':Math.round(x).toLocaleString('en-US')
 const memory=(r:Summary)=>r.settings.memfd?'memfd':r.settings.prealloc?'Preallocated':r.settings.ram?'Demand':'Serial'
 const time=(r:Row)=>r.us==null?'—':(r.us/1e6).toFixed(3)+' s'
-const title:Record<string,string>={loader:'Loader',cpu:'CPU discovery',user_space:'seL4 user space',init:'Genode init',timer:'Timer',storage_scan:'AHCI scan',browser_pd:'Web PD',browser_start:'Web started',browser_frame:'Web frame',folio_frame:'Folio frame'}
+const title:Record<string,string>={atlas_frame:'Atlas frame',fleet_ready:'Fleet ready',relay_ready:'Relay ready',desktop_notes_ready:'Notes ready',loader:'Loader',cpu:'CPU discovery',user_space:'seL4 user space',init:'Genode init',timer:'Timer',storage_scan:'AHCI scan',browser_pd:'Web PD',browser_start:'Web started',browser_frame:'Web frame',folio_frame:'Folio frame'}
 function difference(points:Point[],key:string){
  if(points.length<2||points[0][key]==null)return '—'
  return n(points.at(-1)![key]-points[0][key])
@@ -58,7 +63,9 @@ function Trace({run,jump}:{run:Run,jump:(at:number)=>void}){
  const [cursor,setCursor]=useState<number|null>(null)
  const lanes=useMemo(()=>laneData(run),[run])
  const end=Math.max(run.seconds,1),at=Math.min(cursor??end,end)
- const phases=[['Loader',0,run.marks.user_space],['Genode core',run.marks.user_space,run.marks.init],['Services',run.marks.init,run.marks.browser_start],['Web',run.marks.browser_start,run.marks.browser_frame],['After frame',run.marks.browser_frame,end]] as const
+ const phases=run.settings.fleet ? [
+  ['Boot',0,run.marks.init],['Services',run.marks.init,run.marks.atlas_frame],
+  ['Desktop',run.marks.atlas_frame,end]] as const : [['Loader',0,run.marks.user_space],['Genode core',run.marks.user_space,run.marks.init],['Services',run.marks.init,run.marks.browser_start],['Web',run.marks.browser_start,run.marks.browser_frame],['After frame',run.marks.browser_frame,end]] as const
  return <section className="card chart">
   <div className="head"><h2><Activity/> Activity</h2><small>{cursor==null?'Move to inspect · click for events':seconds(at)+'   /   '+seconds(end)}</small></div>
   <div className="plot">
@@ -79,6 +86,32 @@ function Trace({run,jump}:{run:Run,jump:(at:number)=>void}){
    {cursor!=null&&<i style={{left:(at/end*100)+'%'}}/>}
   </div></div>
   <div className="foot">Independent row scales · CPU in logical cores · KVM totals across vCPUs</div>
+ </section>
+}
+const ms=(us:number|null)=>us==null?'—':n(us/1000)
+function FleetPanel({data,jump}:{data:Fleet,jump:(at:number)=>void}){
+ const {children,launches,input,rom,samples}=data
+ const mib=(b:number)=>(b/1048576).toFixed(1)
+ const total=children.reduce((sum,x)=>sum+x.used_bytes,0)
+ return <section className="card context fleet">
+  <div className="head"><h2><Layers3/>Fleet applications</h2><small>{samples.length?
+    <>{children.length} children · {mib(total)} MiB used at {seconds(samples[0].end_us/1e6)}</>:'Awaiting init report'}</small></div>
+  <div className="scroll"><table><thead><tr>{['Application','Epoch','Start · s','Worker · ms','Frame · ms','App · ms','Worker MiB','View MiB','Caps','RPCs'].map(h=><th key={h}>{h}</th>)}</tr></thead>
+  <tbody>{launches.map(l=>{
+   const find=(name:string)=>children.find(c=>c.name===name&&c.epoch===l.epoch)
+   const worker=find(l.app),view=find(l.app+'_ui')
+   return <tr key={l.app+'/'+l.epoch} className={l.retired_us==null?'':'retired'}>
+    <td><button className="link" onClick={()=>jump(l.start_us/1e6)}>{l.app}<ArrowUpRight/></button>{l.retired_us!=null&&<small>retired</small>}</td>
+    <td>{l.epoch}</td><td>{(l.start_us/1e6).toFixed(2)}</td><td>{ms(l.worker_us)}</td>
+    <td>{ms(l.frame_us)}</td><td>{ms(l.app_us)}</td><td>{worker?mib(worker.used_bytes):'—'}</td>
+    <td>{view?mib(view.used_bytes):'—'}</td><td>{worker||view?n((worker?.used_caps??0)+(view?.used_caps??0)):'—'}</td>
+    <td>{n(l.rpc_count)}</td></tr>
+  })}</tbody></table></div>
+  <div className="foot">Times from manager start · memory from latest init report · RPCs logged by manager · select an application for events</div>
+  {input.length>0&&<div className="readings"><strong>Visible response</strong>{input.map(i=>
+   <button key={i.begin_us} onClick={()=>jump(i.end_us/1e6)}>{i.label} <code>{ms(i.lower_us-i.begin_us)}–{ms(i.end_us-i.begin_us)} ms</code></button>)}</div>}
+  {rom.length>0&&<div className="readings"><strong>Executable ROM</strong>{rom.map(x=>
+   <span key={x.server+x.object} title={x.server+' · object '+x.object}>{x.path.split('/').at(-1)} <code>{mib(x.bytes)} MiB · {x.refs} peak refs</code></span>)}</div>}
  </section>
 }
 function Compare({runs,select}:{runs:Summary[],select:(name:string)=>void}){
@@ -107,11 +140,12 @@ function App(){
  return <><header><div className="wrap top"><b className="brand"><Layers3/>Sculpt <span>Observatory</span></b><nav>{names.map((t,i)=><button className={tab===t?'active':''} key={t} onClick={()=>{setTab(t);setAt(undefined)}}>{[<Activity/>,<BarChart3/>,<Rows3/>][i]}{t}</button>)}</nav>
  <button className="pause" onClick={()=>pause(!paused)}>{paused?<Play/>:<Pause/>}{paused?'Resume':'Pause updates'}</button></div></header>
  <main className="wrap">
- <div className="intro"><div><div className="kicker"><i/>{paused?'PAUSED':current?.status?.toUpperCase()??'WAITING'} <span> / </span> QEMU · KVM · seL4</div><h1>{tab==='Overview'?'Boot timeline':tab==='Events'?'Event log':'Compare runs'}</h1></div>
+ <div className="intro"><div><div className="kicker"><i/>{paused?'PAUSED':current?.status?.toUpperCase()??'WAITING'} <span> / </span> QEMU · KVM · {current?.settings.fleet?'Fleet':'Genode'}</div><h1>{tab==='Overview'?'Boot timeline':tab==='Events'?'Event log':'Compare runs'}</h1></div>
  {current&&tab!=='Compare'&&<div className="run"><div className="picker"><select aria-label="Run" value={pin} onChange={e=>select(e.target.value)}><option value="">Follow latest · {current.name}</option>{runs.map(s=><option key={s.name} value={s.name}>{s.name}</option>)}</select><ChevronDown/></div><small>{[current.settings.cpus&&current.settings.cpus+' vCPU',current.settings.ram&&current.settings.ram/1024+' GiB',memory(current),n(current.count)+' lines'].filter(Boolean).join('  ·  ')}</small></div>}</div>
  {isError||bad?<p>Unable to read the local recorder.</p>:tab==='Compare'?<Compare runs={runs} select={select}/>:!r?<p>Waiting for a recording…</p>:tab==='Events'?<Events key={r.name} run={r} poll={poll} at={at} clear={()=>setAt(undefined)}/>:<>
- <div className="stats">{[['Genode init',r.marks.init],['4 KiB retype',phase(r)],['Web started',r.marks.browser_start],['First Web frame',r.marks.browser_frame]].map(([key,val])=><div key={key}><label>{key}</label><strong>{typeof val==='number'?val.toFixed(2):'—'}{val!=null&&<em> s</em>}</strong></div>)}</div>
+ <div className="stats">{(r.fleet?[['Genode init',r.marks.init],['Fleet ready',r.marks.fleet_ready],['Atlas frame',r.marks.atlas_frame],['Relay ready',r.marks.relay_ready]]:[['Genode init',r.marks.init],['4 KiB retype',phase(r)],['Web started',r.marks.browser_start],['First Web frame',r.marks.browser_frame]]).map(([key,val])=><div key={key}><label>{key}</label><strong>{typeof val==='number'?val.toFixed(2):'—'}{val!=null&&<em> s</em>}</strong></div>)}</div>
  {r.errors.length>0&&<button className="warning" onClick={()=>jump((r.errors[0].us??0)/1e6)}>{time(r.errors[0])} · {r.errors[0].line} <ChevronRight/></button>}
+ {r.fleet&&<FleetPanel data={r.fleet} jump={jump}/>}
  <div className="grid"><Trace run={r} jump={jump}/><section className="card"><div className="head"><h2><Clock3/> Milestones</h2></div>
  {Object.entries(r.marks).map(([key,val])=><button key={key} className="mark" onClick={()=>jump(val)}><span>{title[key]??key}</span><code>{seconds(val)}</code></button>)}
  <div className="foot">{n(r.flushes)} mapping cache warnings</div></section></div>

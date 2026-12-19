@@ -129,7 +129,11 @@ def main():
     ap.add_argument("--early",action="store_true",help="stop at init for the memory-size control")
     ap.add_argument("--sample-ms",type=int,default=1000,help="host and KVM counter sample period")
     ap.add_argument("--block-stats",action="store_true",help="also sample QMP disk read counters")
+    ap.add_argument("--fleet", action="store_true", help="record the Fleet operator deployment until QEMU exits")
+    ap.add_argument("--overlay", default="", help="writable qcow2 overlay")
     a = ap.parse_args()
+    if a.fleet and a.early:
+        ap.error("select either Fleet or the early init control")
     if a.sample_ms <= 0:
         ap.error("sample period must be positive")
     if not re.fullmatch(r"[a-zA-Z0-9_-]+",a.name):
@@ -145,9 +149,11 @@ def main():
         backend = "memfd-prealloc" if a.prealloc else "memfd"
     else:
         backend = "prealloc" if a.prealloc else "demand"
-    args = ["bash",str(HERE.parent/"03-boot.sh"),a.image,a.name,"",str(a.cpus),
+    args = ["bash",str(HERE.parent/"03-boot.sh"),a.image,a.name,a.overlay,str(a.cpus),
             str(a.ram),backend,str(sock),"gtk" if a.window else "none"]
-    with sqlite3.connect(path, check_same_thread=False) as db:
+    if a.fleet:
+        args.extend(["","fleet"])
+    with sqlite3.connect(path, check_same_thread=False, timeout=30) as db:
         db.executescript((HERE/"schema.sql").read_text())
         db.execute("PRAGMA synchronous=NORMAL")
         if a.block_stats:
@@ -164,6 +170,11 @@ def main():
             link.replace(dest/"latest.db")
         print(path,flush=True)
         start=time.monotonic_ns()
+        observe = None
+        if a.fleet:
+            from fleet_db import Fleet
+            observe = Fleet(db,start).observe
+            db.commit()
         with subprocess.Popen(args, stdout=subprocess.PIPE,stderr=subprocess.STDOUT) as child:
             db.execute("CREATE TABLE recorder(pid)")
             db.execute("INSERT INTO recorder VALUES(?)",(os.getpid(),))
@@ -176,25 +187,30 @@ def main():
                 wanted.discard(mark)
                 return not wanted
             watchdog=threading.Timer(300,child.terminate)
-            if not a.window:
+            if not a.window and not a.fleet:
                 watchdog.start()
             def stop(signum,frame):
                 child.terminate()
             signal.signal(signal.SIGTERM,stop)
             signal.signal(signal.SIGHUP,stop)
             try:
-                ingest(db,child.stdout,"live",start,echo=a.window,finish=None if a.window else finish)
+                ingest(db,child.stdout,"live",start,echo=a.window or a.fleet,
+                       finish=None if a.window or a.fleet else finish,observe=observe)
             finally:
                 done.set()
                 watchdog.cancel()
                 if child.poll() is None:
                     child.terminate()
                 sampler.join(timeout=2)
+        if a.fleet:
+            wanted = {"atlas_frame","fleet_ready"} - {r[0] for r in db.execute("SELECT DISTINCT kind FROM fleet_events")}
+            if child.returncode:
+                wanted.add("clean exit")
         print(path)
         for row in db.execute("select * from milestones"):
             print(*row)
         db.execute("CREATE TABLE finished(ok INTEGER)")
-        db.execute("INSERT INTO finished VALUES(?)",(int(not wanted or a.window),))
+        db.execute("INSERT INTO finished VALUES(?)",(int(not wanted or (a.window and not a.fleet)),))
         db.commit()
         if wanted and not a.window:
             raise SystemExit("Missing "+str(wanted))

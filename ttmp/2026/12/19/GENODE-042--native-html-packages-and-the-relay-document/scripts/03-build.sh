@@ -8,7 +8,6 @@ export PATH="$PWD/build/venv/bin:$PWD/build/utils/usr/bin:/home/manuel/.local/bi
 e=repos/gems/experiments
 if [[ ${1:-} != staged ]]; then
     bash "$here/04-frame.sh"
-    bash "$day"/GENODE-019--*/scripts/04-build.sh relink
     bash "$day"/GENODE-021--*/scripts/01-build.sh studio stage
 fi
 (cd "$e"/desktop_shell/ui; pnpm run check && node ../../workspace/build.mjs Fleet)
