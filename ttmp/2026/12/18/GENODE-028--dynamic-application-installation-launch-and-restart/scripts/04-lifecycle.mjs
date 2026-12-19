@@ -43,7 +43,7 @@ try{
     await page.getByText('Field observations').waitFor()
     for(let i=1;i<=3;i++){
       await click('Add observation')
-      await page.getByText(i+' entries this session').waitFor()
+      await page.getByText(i+(i===1?' entry':' entries')+' this session').waitFor()
     }
     const prev=await read()
     assert.deepEqual(prev.state,{total:3,clicks:3})

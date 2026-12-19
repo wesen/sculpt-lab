@@ -8,13 +8,21 @@ function database(name){
     return reply.value
   }
 }
-async function launch(pkg){
+function prepare(pkg){
   const query=database(pkg.id)
   const factory=new Function(pkg.service)()
   const service=factory({query})
   if(typeof service.snapshot!=='function')throw Error('missing snapshot')
-  await query(pkg.schema,{},true)
-  active={pkg,service}
+  return {pkg,service}
+}
+async function launch(pkg){
+  const next=prepare(pkg)
+  await database(pkg.id)(pkg.schema,{},true)
+  activate(next)
+}
+function activate(next){
+  active=next
+  const {pkg}=next
   instance++
   log('Studio launched '+pkg.id+' version='+pkg.version+' instance='+instance)
 }
@@ -41,14 +49,27 @@ async function install(pkg){
   await catalog(`INSERT INTO apps(id,package) VALUES(json_extract(?1,'$.id'),?1)`,pkg)
   await list()
 }
+async function reload(pkg){
+  validate(pkg)
+  if(pkg.id!==active.pkg.id||pkg.version<=active.pkg.version)
+    throw Error('expected a newer version of the active package')
+  if(pkg.schema!==active.pkg.schema)throw Error('schema change requires migration')
+  const next=prepare(pkg)
+  // The trusted package contract requires a read-only snapshot.
+  await next.service.snapshot()
+  await catalog("UPDATE apps SET package=?1 WHERE id=json_extract(?1,'$.id') RETURNING 1",pkg)
+  choices=choices.map(item=>item.id===pkg.id?{id:pkg.id,title:pkg.title}:item)
+  activate(next)
+}
 function publish(){host('changed',++generation,'')}
 function manage(command){
   return serialize(async()=>{
     const pkg=command.package
-    if(command.op!=='install')throw Error('operator command')
-    await install(pkg)
+    if(command.op==='install')await install(pkg)
+    else if(command.op==='reload')await reload(pkg)
+    else throw Error('operator command')
     publish()
-    log('Studio installed '+pkg.id+' version='+pkg.version)
+    log('Studio '+command.op+' '+pkg.id+' version='+pkg.version)
     return {installed:pkg.id,version:pkg.version}
   })
 }

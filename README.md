@@ -95,3 +95,44 @@ Choose **Activity** in Notebook. The application assigns an ID and records the o
 ![Notebook showing successful and conflicting saves on the same timeline](ttmp/2026/12/18/GENODE-025--live-inspection-for-javascript-services/sources/activity.png)
 
 On the guest, **Atlas → Components** exposes the configured routes and sampled resource use. Select **application**, then **records** to follow a save to the filesystem. The [activity replay](ttmp/2026/12/18/GENODE-025--live-inspection-for-javascript-services/scripts/) uses synthetic writes, an intentional conflict and a cold restart to test the inspector.
+
+## Installing and replacing an application in Studio
+
+Studio runs a V8 supervisor, a SQLite component and two views of one selected application. The [SDK](guides/26.md) packages service TypeScript, a React view, CSS, HTML and a schema. [Change notifications](guides/27.md) refresh the local Blink window and the host browser. The [catalog](guides/28.md) and [live reload](guides/29.md) guides cover installation and replacement.
+
+![Studio running a replacement Tally package in Atlas](ttmp/2026/12/18/GENODE-029--hot-reloading-javascript-and-html/sources/atlas.png)
+
+Use the prepared checkout described under Notebook above. Run from its Genode root. Set `TICKETS` to the absolute path of this repository's `ttmp/2026/12/18` directory. The boot script runs in the foreground inside tmux. Use a fresh overlay name for the first test. Keep the backing image unchanged for as long as its overlay is in use.
+
+```sh
+studio=$(echo "$TICKETS"/GENODE-026--*/scripts)
+sdk=repos/gems/experiments/workspace/studio
+bash "$studio/01-image.sh"
+tmux new-session -d -s studio-demo "bash '$studio/02-boot.sh' studio demo29 demo29"
+python3 -B "$studio/04-atlas.py" demo29 open
+```
+
+Visit [Studio on the host](http://127.0.0.1:8081/) and wait for **My tasks**. Install the example once and choose **Tally** in the selector.
+
+```sh
+python3 -B "$sdk/deploy.py" ../demo29.operator "$sdk/apps/tally"
+```
+
+Click **Add observation**. To change the button and the action together, build a temporary copy of the package and increase its version.
+
+```sh
+candidate=$(mktemp -d)
+cp -R "$sdk/apps/tally/." "$candidate/"
+sed -i 's/"version":1/"version":2/' "$candidate/manifest.json"
+sed -i 's/value=value+1/value=value+5/' "$candidate/service.ts"
+sed -i 's/Add observation/Add five observations/' "$candidate/view.tsx"
+python3 -B "$sdk/deploy.py" --reload ../demo29.operator "$candidate"
+```
+
+The next click should add five to the existing total. Restart creates fresh JavaScript state inside the same V8 process. The database stays on the overlay. Live replacement requires the active ID, a higher integer version and unchanged schema text. Only deploy trusted code. Access to the operator socket permits execution in the supervisor. The HTTP interface has no installation operation.
+
+The [replay scripts](ttmp/2026/12/18/GENODE-029--hot-reloading-javascript-and-html/scripts/) and [measured results](ttmp/2026/12/18/GENODE-029--hot-reloading-javascript-and-html/sources/evidence.txt) document the checks for compiler errors, incompatible packages, guest restarts and browser navigation. The tests use a separate clean overlay. To stop the demo, send `quit` to its QEMU monitor.
+
+```sh
+python3 -B "$TICKETS"/../17/GENODE-006--*/scripts/04-monitor.py demo29 quit
+```

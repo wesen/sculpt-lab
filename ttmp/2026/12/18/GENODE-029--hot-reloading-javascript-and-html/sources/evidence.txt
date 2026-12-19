@@ -1,0 +1,76 @@
+First run before UI copy and client queue changes
+Base tally 1 5 9 { total: 3, clicks: 0 } rgb(44, 94, 84)
+Compiler rejection ✘ [ERROR] Unexpected ")"
+Schema rejection Studio rejected tally
+Snapshot rejection Studio rejected tally
+tally 2 2506 package bytes
+Reloaded tally version 2 wire bytes 2532
+Verified replacement after ms 646
+Same document, zero navigations, stale instance rejected
+Final tally 2 6 11 { total: 8, clicks: 1 } rgb(97, 71, 128)
+COMPLETE
+Cold boot tally 2 { total: 8, clicks: 0 }
+COMPLETE
+Read and click overlap before correction
+Initial total 0 after independent write 1 after concurrent click 1
+Final run, clean overlay and updated client
+tally 1 2572 package bytes
+Installed tally version 1 wire bytes 2599
+Install visible after ms 1135
+Restart retained total=3, reset clicks=0, rejected stale action
+Catalog and data verified tally 1 5 { total: 3, clicks: 0 } { reads: 34, writes: 4, generation: 9, instance: 5 }
+Base tally 1 5 9 { total: 3, clicks: 0 } rgb(44, 94, 84)
+Compiler rejection ✘ [ERROR] Unexpected ")"
+Schema rejection Studio rejected tally
+Snapshot rejection Studio rejected tally
+tally 2 2577 package bytes
+Reloaded tally version 2 wire bytes 2603
+Verified replacement after ms 1156
+Same document, zero navigations, stale instance rejected
+Final tally 2 6 11 { total: 8, clicks: 1 } rgb(97, 71, 128)
+COMPLETE
+Identity before replacement
+04fff334e91b230622d9f9126f18b46a03a4320b8acdec77221b5decab3f4098  /dev/shm/genode21/fixed29.img
+51d9c6571f3703d5517405a1050d8e570cf88be7de57625427a6e7d573a1a667  depot/lab/bin/x86_64/js_service/local/js_service
+a1b5df3c503cafa26a15ed8ed3379d4b7f7346ff1a9fa8e05d6752655fcc9e80  depot/lab/bin/x86_64/records/local/records
+da7b0a771828428833dc879e6a5c148e42de794307fb6298018b266b6a8106c0  depot/lab/bin/x86_64/blink_window/local/blink_window
+cfd1de29fe8d6bedaab83da9f4b8573070d8e774df00b0b278da880140d5d296  depot/lab/bin/x86_64/desktop_shell/local/desktop_shell
+54ec7e12af7f32dd1697395754cf63938cd06f265dd493260fa2b86033f432dc  depot/lab/bin/x86_64/studio_serial/local/pc_uart
+qemu-system-x86",pid=1547122
+V8 supervisor startups 1
+Local Blink startups 1
+Identity after replacement
+04fff334e91b230622d9f9126f18b46a03a4320b8acdec77221b5decab3f4098  /dev/shm/genode21/fixed29.img
+51d9c6571f3703d5517405a1050d8e570cf88be7de57625427a6e7d573a1a667  depot/lab/bin/x86_64/js_service/local/js_service
+a1b5df3c503cafa26a15ed8ed3379d4b7f7346ff1a9fa8e05d6752655fcc9e80  depot/lab/bin/x86_64/records/local/records
+da7b0a771828428833dc879e6a5c148e42de794307fb6298018b266b6a8106c0  depot/lab/bin/x86_64/blink_window/local/blink_window
+cfd1de29fe8d6bedaab83da9f4b8573070d8e774df00b0b278da880140d5d296  depot/lab/bin/x86_64/desktop_shell/local/desktop_shell
+54ec7e12af7f32dd1697395754cf63938cd06f265dd493260fa2b86033f432dc  depot/lab/bin/x86_64/studio_serial/local/pc_uart
+qemu-system-x86",pid=1547122
+V8 supervisor startups 1
+Local Blink startups 1
+Guest trace during replacement
+[init -> runtime -> notes] blink starting studio 800x768
+[init -> runtime -> application] Studio launched tally version=1 instance=2
+[init -> runtime -> notes] blink Studio view tally instance=2 version=1 generation=3
+[init -> runtime -> notes] blink Studio view tally instance=2 version=1 generation=4
+[init -> runtime -> notes] blink Studio view tally instance=2 version=1 generation=5
+[init -> runtime -> notes] blink Studio view tally instance=2 version=1 generation=6
+[init -> runtime -> application] Studio launched tally version=1 instance=3
+[init -> runtime -> notes] blink Studio view tally instance=3 version=1 generation=7
+[init -> runtime -> application] Studio launched tally version=1 instance=5
+[init -> runtime -> notes] blink Studio view tally instance=5 version=1 generation=9
+[init -> runtime -> application] Studio request: schema change requires migration
+[init -> runtime -> application] Studio request: database
+[init -> runtime -> application] Studio launched tally version=2 instance=6
+[init -> runtime -> application] Studio reload tally version=2
+[init -> runtime -> notes] blink Studio view tally instance=6 version=2 generation=10
+[init -> runtime -> notes] blink Studio view tally instance=6 version=2 generation=11
+Cold recovery and concurrent click on version 2
+Cold boot tally 2 { total: 8, clicks: 0 }
+Initial total 8 after independent write 13 after concurrent click 18
+COMPLETE
+[init -> runtime -> application] Studio launched tally version=2 instance=2
+[init -> runtime -> notes] blink Studio view tally instance=2 version=2 generation=1
+[init -> runtime -> notes] blink Studio view tally instance=2 version=2 generation=2
+[init -> runtime -> notes] blink Studio view tally instance=2 version=2 generation=3

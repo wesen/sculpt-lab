@@ -24,8 +24,16 @@ const session=createSlice({name:'session',initialState:{snapshot:undefined as Sn
     pending(s,{payload}:PayloadAction<boolean>){s.busy=payload}
   }})
 let running=false,again=false
+let queued:{command:object,resolve:(ok:boolean)=>void}|undefined
 async function exchange(command?:object):Promise<boolean>{
-  if(running){if(!command)again=true;return false}
+  if(running){
+    if(!command){again=true;return false}
+    // A notification can start a read between rendering and the next click.
+    // Keep one command with its original instance, ahead of the next refresh.
+    if(queued||store.getState().session.busy)return false
+    flushSync(()=>{store.dispatch(session.actions.pending(true))})
+    return new Promise(resolve=>{queued={command,resolve}})
+  }
   running=true
   if(command)flushSync(()=>{store.dispatch(session.actions.pending(true))})
   try{
@@ -36,7 +44,11 @@ async function exchange(command?:object):Promise<boolean>{
   }finally{
     running=false
     if(command)flushSync(()=>{store.dispatch(session.actions.pending(false))})
-    if(again){again=false;void exchange()}
+    if(queued){
+      const next=queued
+      queued=undefined
+      void exchange(next.command).then(next.resolve)
+    }else if(again){again=false;void exchange()}
   }
 }
 const api=createApi({baseQuery:fakeBaseQuery<string>(),endpoints:b=>({

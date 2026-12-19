@@ -15,6 +15,7 @@ phone = work / "repos/gems/experiments/blink/patches/third_party/libphonenumber/
 assert phone.read_bytes() == (ticket / "scripts/libphonenumber.patch").read_bytes()
 distiller = work / "repos/gems/experiments/blink/patches/components/resources/components_resources.grd.patch"
 assert distiller.read_bytes() == (ticket / "scripts/distiller.patch").read_bytes()
+assert (work / "repos/gems/experiments/blink/patches/content/browser/browser_main_loop.h.patch").read_bytes() == (ticket / "scripts/speech-guard.patch").read_bytes()
 assert (work / "repos/gems/experiments/blink/patches/components/password_manager/core/browser/sync_credentials_filter.cc.patch").read_bytes() == (ticket / "scripts/signin-namespace.patch").read_bytes()
 assert (work / "repos/gems/experiments/blink/patches/components/autofill/core/common/unique_ids.h.patch").read_bytes() == (ticket / "scripts/field-id.patch").read_bytes()
 assert (work / "repos/gems/experiments/blink/patches/components/autofill/core/browser/BUILD.gn.patch").read_bytes() == (ticket / "scripts/autofill-jumbo.patch").read_bytes()

@@ -1,0 +1,5 @@
+--- a/content/browser/browser_main_loop.h
++++ b/content/browser/browser_main_loop.h
+@@ -374 +374 @@
+-#if defined(ENABLE_WEB_SPEECH)
++#if BUILDFLAG(ENABLE_WEB_SPEECH)
