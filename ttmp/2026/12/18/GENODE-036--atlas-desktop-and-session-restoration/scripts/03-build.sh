@@ -2,6 +2,7 @@
 set -euo pipefail
 here=$(dirname "$(realpath "$0")")
 day=$(realpath "$here"/../..)
+mkdir -p "$here/../sources/local"
 local=$(realpath "$here/../sources/local")
 export PATH="$PWD/build/venv/bin:$PWD/build/utils/usr/bin:/home/manuel/.local/bin:/home/manuel/.local/share/pnpm:/home/manuel/.nvm/versions/node/v24.18.0/bin:/usr/local/bin:/usr/bin:/bin"
 e=repos/gems/experiments
