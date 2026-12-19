@@ -43,6 +43,13 @@ dash('sculpt-memory').title('Sculpt · Window memory').group('Genode')
       .label('Fleet at full desktop').unit('MiB').id('fleet'),
     ui.stat(selected.select(e => ({v:e.data.pd}))).label('Selected window · PD').unit('MiB').id('pd'),
     ui.stat(selected.select(e => ({v:e.data.js}))).label('V8 used · first frame').unit('MiB').id('js'),
+    ui.table(tap.events(windowSample).where((e,p) => e.data.app.eq(p.app))
+      .select(e=>({run:e.run, window:e.data.app, pd:e.data.pd, js:e.data.js, cpp:e.data.cpp,
+        pool:e.data.pa, raster:e.data.raster})).order('run','desc'))
+      .title('Selected window across runs · PD at full desktop · engine and buffer observations in MiB').id('comparison').span(2),
+    ui.table(tap.events(request).where((e,p)=>e.data.app.eq(p.app)).where(e=>e.data.site.eq('V8 code range'))
+      .select(e=>({run:e.run, code_mib:e.data.mib})).order('run','desc'))
+      .title('V8 code range by run · MiB').id('code').span(1),
     ui.chart.line(tap.events(host).run(run)
         .select(e => ({seconds:e.data.elapsed_s, QEMU:e.data.qemu, memfd:e.data.guest_memfd})).order('seconds','asc'))
       .x('seconds').y('QEMU','memfd').unit('MiB').title('Resident RAM · seconds from recorder start').id('residency').span(3),
