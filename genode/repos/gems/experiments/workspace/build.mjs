@@ -3,14 +3,15 @@
 import { build } from 'esbuild'
 import { writeFile, mkdir } from 'node:fs/promises'
 
+const notebook = process.argv[2]==='Notebook'
 const options = {
   bundle: true, target: 'chrome122', minify: true, write: false,
   legalComments: 'inline', charset: 'utf8',
 }
 const [js, css] = await Promise.all([
-  build({...options, entryPoints: ['main.tsx'], format: 'iife',
+  build({...options, entryPoints: [notebook?'notebook/main.tsx':'main.tsx'], format: 'iife',
     define: {'process.env.NODE_ENV': '"production"'}}),
-  build({...options, entryPoints: ['workspace.css']}),
+  build({...options, entryPoints: [notebook?'notebook/ui.css':'workspace.css']}),
 ])
 const code = js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
 const html = `<!doctype html>
@@ -22,5 +23,5 @@ const html = `<!doctype html>
 </head>
 <body><div id="folio"></div><script>${code}</script></body></html>`
 await mkdir('dist', {recursive:true})
-await writeFile('dist/index.html',html)
-console.log('Folio document', Buffer.byteLength(html),'bytes')
+await writeFile(notebook?'dist/notebook.html':'dist/index.html',html)
+console.log(notebook?'Notebook document':'Folio document', Buffer.byteLength(html),'bytes')

@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["*.ts", "*.tsx", "notes/*.ts", "notes/*.tsx"]
+  "include": ["*.ts", "*.tsx", "notes/*.ts", "notes/*.tsx","notebook/*.tsx"]
 }

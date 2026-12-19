@@ -26,12 +26,13 @@ The experiments use x86-64 Sculpt. My everyday test platform is **base-hw under 
 | Native asynchronous sessions | [Report replies and V8 promises](genode/repos/gems/experiments/services/) · [two-client results](ttmp/2026/12/18/GENODE-021--asynchronous-genode-services-for-standalone-v8/sources/channel.txt) |
 | SQLite service | [Transactions and FTS5](genode/repos/gems/experiments/services/include/database.h) · [cold boot evidence](ttmp/2026/12/18/GENODE-022--sqlite-as-a-genode-service/sources/recovery.txt) |
 | V8 HTTP server | [Socket host](genode/repos/gems/experiments/services/include/http.h) · [JavaScript routes](genode/repos/gems/experiments/services/js/http.js) · [QEMU checks](ttmp/2026/12/18/GENODE-023--serving-http-with-v8-on-sculpt/sources/http.txt) |
+| Shared Notebook | [React editor](genode/repos/gems/experiments/workspace/notebook/) · [guest](ttmp/2026/12/18/GENODE-024--multi-client-notes-on-atlas-and-http/sources/remote.png) · [host](ttmp/2026/12/18/GENODE-024--multi-client-notes-on-atlas-and-http/sources/synced.png) · [conflict](ttmp/2026/12/18/GENODE-024--multi-client-notes-on-atlas-and-http/sources/conflict.png) |
 | A local HTML document with a native Gui session | [Blink host](genode/repos/gems/experiments/blink/) |
 | A Chromium client that can browse the web | [Web browser](genode/repos/gems/experiments/web_browser/) |
 | A desktop with HTML window chrome | [Atlas](genode/repos/gems/experiments/desktop_shell/) and [window manager changes](genode/repos/gems/src/server/wm/) |
 | A document that outlives its renderer | [Notes](genode/repos/gems/experiments/workspace/notes/) |
 | Desktop configurations and service routes | [Sculpt profiles](genode/repos/gems/sculpt/) |
-| The next experiments | [Native sessions, SQLite, HTTP, multi-client Notes and live inspection](guides/) |
+| Service guides | [Native sessions, SQLite, HTTP, multi-client Notes and live inspection](guides/) |
 
 ![A saved note displayed by an independent Blink process](images/notes.png)
 
@@ -69,3 +70,18 @@ I normally test with two virtual CPUs, 8 GiB RAM, a 1920 × 1080 display and dis
 ## About this repository
 
 I'm publishing the source changes and the experiments so other people can read, reproduce and challenge the ideas. The private development histories, raw test logs and personal research vault stay separate. The public history begins with a snapshot of the work already done.
+
+## Running Notebook in a prepared lab tree
+
+Notebook is one experiment in sharing a JavaScript application between a local Blink view and a host browser. The V8 HTTP server, V8 application and native SQLite owner run as separate components. The browser can save a document in the guest. A stale save leaves its draft visible.
+
+Start from the Genode root with the standalone V8 and Blink archives built, the Atlas and GENODE-018 Notes packages staged, the workspace pnpm dependencies installed and the lab toolchain on PATH. Set TICKETS to the absolute path of this repository's `ttmp/2026/12/18` directory. The build reads and writes the lab depot and uses /dev/shm for images.
+
+```bash
+bash "$TICKETS"/GENODE-023--*/scripts/01-window.sh
+bash "$TICKETS"/GENODE-021--*/scripts/01-build.sh notebook
+mkdir -p "$TICKETS"/GENODE-021--*/sources/local
+bash "$TICKETS"/GENODE-021--*/scripts/02-boot.sh notebook demo "" notebook
+```
+
+Open [the host editor](http://127.0.0.1:8080/) after the guest logs its listener. This headless launcher uses a disposable snapshot and a loopback forward. The last argument enables forwarding. To retain test documents across boots, replace the empty argument with a new qcow2 path and keep the backing image unchanged. The service has no user authentication. Use generated notes.

@@ -1,0 +1,18 @@
+Notebook document 327557 bytes
+643105b3df7f366684a285926d9bf022faacb4dc4077b57010a1628a35067e07  repos/gems/experiments/workspace/dist/notebook.html
+4e8d16913a74f236495328b4f3b63220e1c755a087ec920cd28548dddcc1d38b  /dev/shm/genode21/edit24a.img
+Created Session routes
+Created A shared workspace
+Search passed
+Remote save r2
+Atlas edit visible on host at r3
+[init -> runtime -> shell] DESK mounted notes id=2
+[init -> runtime -> notes] blink notebook opened id=2 revision=1
+[init -> runtime -> leitzentrale -> manager] notes restarting notes version=1
+[init -> runtime -> shell] DESK mounted notes id=3
+[init -> runtime -> notes] blink notebook opened id=2 revision=3
+Cold boot
+[init -> runtime -> records] SQLite {"integrity":"ok","version":"3.44.2","journal":"delete","count":2}
+[init -> runtime -> shell] DESK mounted notes id=2
+[init -> runtime -> notes] blink notebook opened id=2 revision=3
+Atlas edit visible on host at r3

@@ -70,7 +70,8 @@ if [[ ${2:-} == services ]]; then
         sed -i '/^+ vfs$/a\  + dir socket | + lwip | dhcp: yes\n  + rom index.html | binary: no
                 /^+ libc$/a\  |    socket: /socket' "$raw/service.config"
         # The same document is mounted in both clients.
-        cp "$src/../services/js/index.html" "$raw/"
+        (cd "$src/../workspace"; pnpm run check; node build.mjs Notebook)
+        cp "$src/../workspace/dist/notebook.html" "$raw/index.html"
         mkdir -p "$depot/lab/"{raw,pkg}/notebook/local
         cp "$depot/lab/raw/notes/local/"* "$depot/lab/raw/notebook/local/"
         printf notebook >"$depot/lab/raw/notebook/local/role"

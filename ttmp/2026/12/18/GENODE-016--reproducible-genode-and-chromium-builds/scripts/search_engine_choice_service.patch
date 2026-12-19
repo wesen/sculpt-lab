@@ -1,0 +1,6 @@
+--- a/components/search_engines/search_engine_choice/search_engine_choice_service.h
++++ b/components/search_engines/search_engine_choice/search_engine_choice_service.h
+@@ -8,2 +8,3 @@
+ #include "base/memory/raw_ref.h"
++#include <optional>
+ #include "base/memory/weak_ptr.h"

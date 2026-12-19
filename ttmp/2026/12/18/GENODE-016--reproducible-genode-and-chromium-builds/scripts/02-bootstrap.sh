@@ -15,6 +15,7 @@ overlay=repos/gems/experiments/blink/patches/third_party/openscreen/src/platform
 install -D -m644 "$here/openscreen.patch" "$work/$overlay"
 install -D -m644 "$here/libphonenumber.patch" "$work/repos/gems/experiments/blink/patches/third_party/libphonenumber/BUILD.gn.patch"
 install -D -m644 "$here/distiller.patch" "$work/repos/gems/experiments/blink/patches/components/resources/components_resources.grd.patch"
+install -D -m644 "$here/search_engine_choice_service.patch" "$work/repos/gems/experiments/blink/patches/components/search_engines/search_engine_choice/search_engine_choice_service.h.patch"
 install -D -m644 "$here/url_utils.patch" "$work/repos/gems/experiments/blink/patches/components/dom_distiller/core/url_utils.h.patch"
 install -D -m644 "$here/uuid_index.patch" "$work/repos/gems/experiments/blink/patches/components/bookmarks/browser/uuid_index.h.patch"
 install -D -m644 "$here/plus_address_types.patch" "$work/repos/gems/experiments/blink/patches/components/plus_addresses/plus_address_types.h.patch"
