@@ -26,6 +26,7 @@ struct Session : Rpc_object<Report::Session> {
     Attached_ram_dataspace data;
     Signal_context_capability ready {};
     unsigned &sequence, token = 0;
+    bool watching = false;
     std::string payload {};
     enum { IDLE, PENDING, RUNNING, READY } phase = IDLE;
 
@@ -56,6 +57,7 @@ struct Session : Rpc_object<Report::Session> {
     }
     void response_sigh(Signal_context_capability cap) override { ready=cap; notify(); }
     void finish(std::string const &reply) {
+        watching=false;
         payload = reply.empty() || reply.size()>capacity ? R"({"error":"reply size"})" : reply;
         phase = READY;
         notify();
@@ -83,6 +85,21 @@ struct Root : Root_component<Session> {
         if (Arg_string::find_arg(args,"ram_quota").aligned_size()<capacity)
             throw Insufficient_ram_quota();
         return *new (md_alloc()) Session(env,sessions,handler,sequence);
+    }
+    std::string generation {"0"};
+    void watch(unsigned token,std::string const &seen) {
+        for (Link *l=sessions.first(); l; l=l->next()) {
+            Session &s=l->session;
+            if (s.phase!=Session::RUNNING || s.token!=token) continue;
+            if (generation!=seen) s.finish(generation);
+            else s.watching=true;
+            return;
+        }
+    }
+    void changed(std::string const &value) {
+        generation=value;
+        for (Link *l=sessions.first(); l; l=l->next())
+            if (l->session.watching) l->session.finish(generation);
     }
     // Look up a live request at completion. A disconnected client leaves no pointer.
     void finish(unsigned token, std::string const &reply) {
@@ -117,6 +134,20 @@ struct Client {
         pending=true;
         connection.submit(text.size());
         return true;
+    }
+};
+
+// One extra Report session. Re-arm before notifying the UI so a change
+// during a repaint cannot be lost. The provider owns the waiting state.
+template<typename Owner> struct Watch : Handler {
+    Owner &owner;
+    Client client;
+    void arm(std::string const &seen) { client.send("@watch:"+seen); }
+    Watch(Env &env,Owner &o):owner(o),client(env,*this) { arm("-"); }
+    void request(unsigned,std::string const &) override { }
+    void response(std::string const &generation) override {
+        arm(generation);
+        owner.changed_generation(generation);
     }
 };
 }

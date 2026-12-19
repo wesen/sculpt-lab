@@ -63,7 +63,9 @@ function Studio(){
 flushSync(()=>createRoot(document.getElementById('studio')!).render(<Provider store={store}><Studio/></Provider>))
 if(local)genode.onstate=(topic,text)=>{
   if(topic==='state'){const fn=receive;receive=undefined;fn?.(JSON.parse(text))}
-  if(topic==='tick')void exchange()
+  if(topic==='changed')void exchange()
 }
-else setInterval(()=>void exchange(),1000)
-void exchange()
+else {
+  const stream=new EventSource('/events')
+  stream.onmessage=()=>void exchange()
+}

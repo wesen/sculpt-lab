@@ -13,6 +13,7 @@ struct Http {
     struct Handler { virtual void dispatch(char const *,std::string const &) = 0; };
     Handler &handler;
     bool const studio;
+    std::string generation {"0"};
     std::string const page = read_file("/index.html");
     Timer::Connection timer;
     int listener = -1;
@@ -22,6 +23,19 @@ struct Http {
         unsigned long since = 0;
         std::string bytes, route, output;
         size_t sent = 0;
+        bool streaming = false;
+        std::string delivered;
+        void stream(std::string const &generation) {
+            if (!streaming) {
+                streaming=true;
+                output="HTTP/1.1 200 OK\r\nConnection: close\r\nCache-Control: no-store\r\n"
+                       "Content-Type: text/event-stream\r\n\r\n";
+            }
+            if (delivered!=generation && !sent) {
+                output+="data: "+generation+"\n\n";
+                delivered=generation;
+            }
+        }
         void release() { close(fd); *this=Peer{}; }
         void respond(unsigned code,std::string const &body,bool html=false) {
             output="HTTP/1.1 "+std::to_string(code)+(code==200 ? " OK" : " Error")
@@ -83,7 +97,8 @@ struct Http {
             return COMPLETE;
         }
     };
-    std::array<Peer,2> peers {};
+    // Two browser subscribers plus the original two short-request slots.
+    std::array<Peer,4> peers {};
     Peer *pending=nullptr;
     void finish(unsigned code,std::string const &body,bool html) {
         if (!pending) return;
@@ -101,7 +116,13 @@ struct Http {
                 p.since=now;
             }
             // Close spare connections within one client test timeout.
-            if (now-p.since>5000) { p.release(); continue; }
+            if (p.streaming) {
+                char probe;
+                auto n=recv(p.fd,&probe,1,0);
+                if (n>=0 || (errno!=EAGAIN && errno!=EWOULDBLOCK)) { p.release(); continue; }
+                if (p.output.empty()) p.stream(generation);
+                if (p.output.empty()) continue;
+            } else if (now-p.since>5000) { p.release(); continue; }
             if (p.output.empty() && p.route.empty()) {
                 char buf[report_bytes];
                 auto n=recv(p.fd,buf,sizeof(buf),0);
@@ -114,6 +135,12 @@ struct Http {
                 case Peer::COMPLETE: break;
                 }
             }
+            if (studio && p.route=="GET /events" && !p.streaming) {
+                unsigned streams=0;
+                for (auto const &other:peers) if (other.streaming) ++streams;
+                if (streams<2) p.stream(generation);
+                else p.respond(503,"{}");
+            }
             if (p.output.empty() && !pending) {
                 pending=&p;
                 handler.dispatch(p.route.c_str(),p.bytes);
@@ -123,7 +150,10 @@ struct Http {
                 if (n<0 && (errno==EAGAIN || errno==EWOULDBLOCK)) break;
                 if (n<=0) { p.release(); break; }
                 p.sent+=n;
-                if (p.sent==p.output.size()) p.release();
+                if (p.sent==p.output.size()) {
+                    if (p.streaming) { p.output.clear(); p.sent=0; }
+                    else p.release();
+                }
             }
         }
     }

@@ -5,6 +5,8 @@
 namespace Services {
 struct Agent : Channel::Handler, Http::Handler {
     Genode::Constructible<Http> http;
+    Genode::Constructible<Channel::Watch<Agent>> watch;
+    void changed_generation(std::string const &value) { http->generation=value; }
     Genode::Constructible<Timer::Connection> clock;
     void dispatch(char const *route,std::string const &body) override { event(route,body); }
     Libc::Env &env;
@@ -29,7 +31,8 @@ struct Agent : Channel::Handler, Http::Handler {
             args.GetReturnValue().Set(double(timer.elapsed_us()));
             return;
         }
-        if (!strcmp(*op,"call")) ok=self.client.send(text);
+        if (!strcmp(*op,"changed") && self.root.constructed()) self.root->changed(std::to_string(token));
+        else if (!strcmp(*op,"call")) ok=self.client.send(text);
         else if (!strcmp(*op,"reply") && self.root.constructed()) self.root->finish(token,text);
         else if ((!strcmp(*op,"http") || !strcmp(*op,"page")) && self.http.constructed())
             self.http->finish(token,text,!strcmp(*op,"page"));
@@ -47,6 +50,7 @@ struct Agent : Channel::Handler, Http::Handler {
         }
     }
     void request(unsigned id,std::string const &value) override {
+        if (value.starts_with("@watch:")) { root->watch(id,value.substr(7)); return; }
         auto key=std::to_string(id);
         event(key.c_str(),value);
     }
@@ -63,6 +67,7 @@ struct Agent : Channel::Handler, Http::Handler {
             root.construct(env,heap,*this);
         }
         if (role=="svc_http" || role=="svc_gateway") http.construct(env,*this,role=="svc_gateway");
+        if (role=="svc_gateway") watch.construct(env,*this);
     }
 };
 }

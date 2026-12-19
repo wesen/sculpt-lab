@@ -25,6 +25,10 @@ struct Window : Document_input, Channel::Handler {
     bool const notebook = studio || role == "notebook";
     bool const notes = notebook || role == "notes";
     Genode::Constructible<Channel::Client> application;
+    Genode::Constructible<Channel::Watch<Window>> watch;
+    void changed_generation(std::string const &value) {
+        blink_state("changed",value.data(),value.size());
+    }
     Genode::Constructible<Timer::Connection> timer;
     void tick() {
         Libc::with_libc([&] { blink_state("tick","null",4); });
@@ -168,7 +172,8 @@ struct Window : Document_input, Channel::Handler {
         if (!blink_start(&callbacks, html.data(), html.size(), "/icudtl.dat",
                          "/blink_resources.pak", area.w, area.h))
             throw Failure {"renderer startup"};
-        if (notebook) {
+        if (studio) watch.construct(env,*this);
+        else if (notebook) {
             timer.construct(env);
             timer->sigh(pulse);
             timer->trigger_periodic(1000000); // one refresh opportunity per second

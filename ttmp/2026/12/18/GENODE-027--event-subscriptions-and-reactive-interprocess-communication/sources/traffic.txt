@@ -1,0 +1,14 @@
+idle reads in 3s 0 { reads: 3, writes: 0, generation: 0, instance: 1 }
+Both tabs received first change in ms 125
+Both tabs observed native toggle
+Reconnect and burst converged on generation 5
+idle reads in 3s 0 { reads: 22, writes: 5, generation: 5, instance: 1 }
+COMPLETE
+[init -> runtime -> notes] blink Studio view tasks instance=1 version=1 generation=0
+[init -> runtime -> application] Studio request: invalid task
+[init -> runtime -> notes] blink Studio view tasks instance=1 version=1 generation=1
+[init -> runtime -> notes] blink Studio view tasks instance=1 version=1 generation=2
+[init -> runtime -> notes] blink Studio view tasks instance=1 version=1 generation=2
+[init -> runtime -> notes] blink Studio view tasks instance=1 version=1 generation=3
+[init -> runtime -> notes] blink Studio view tasks instance=1 version=1 generation=4
+[init -> runtime -> notes] blink Studio view tasks instance=1 version=1 generation=5

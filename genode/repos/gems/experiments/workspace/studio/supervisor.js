@@ -40,7 +40,7 @@ function handle(request){
       return {error:'unknown action'}
     await methods[request.method](request.args)
     writes++
-    generation++
+    host('changed',++generation,'')
     return snapshot()
   })
 }
