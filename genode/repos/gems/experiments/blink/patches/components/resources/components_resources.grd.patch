@@ -12,3 +12,8 @@
 +      <part file="safe_browsing_resources.grdp" />
 +      <!--<part file="search_companion_resources.grdp" />-->
        <part file="security_interstitials_resources.grdp" />
+@@ -26,3 +26,3 @@
+       <part file="security_interstitials_resources.grdp" />
+-<!--       <part file="translate_resources.grdp" /> -->
++      <part file="translate_resources.grdp" />
+       <part file="web_app_error_page.grdp" />

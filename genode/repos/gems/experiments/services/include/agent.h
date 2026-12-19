@@ -5,6 +5,7 @@
 namespace Services {
 struct Agent : Channel::Handler, Http::Handler {
     Genode::Constructible<Http> http;
+    Genode::Constructible<Timer::Connection> clock;
     void dispatch(char const *route,std::string const &body) override { event(route,body); }
     Libc::Env &env;
     Engine &engine;
@@ -23,6 +24,11 @@ struct Agent : Channel::Handler, Http::Handler {
         auto token=args[1].As<v8::Uint32>()->Value();
         std::string text(*s,s.length());
         bool ok=true;
+        if (!strcmp(*op,"time") && (self.clock.constructed() || self.http.constructed())) {
+            auto &timer=self.clock.constructed() ? *self.clock : self.http->timer;
+            args.GetReturnValue().Set(double(timer.elapsed_us()));
+            return;
+        }
         if (!strcmp(*op,"call")) ok=self.client.send(text);
         else if (!strcmp(*op,"reply") && self.root.constructed()) self.root->finish(token,text);
         else if ((!strcmp(*op,"http") || !strcmp(*op,"page")) && self.http.constructed())
@@ -52,7 +58,10 @@ struct Agent : Channel::Handler, Http::Handler {
             return ctx->Global()->Set(ctx,v.string("host"),function).FromMaybe(false);
         });
         event("start",role);
-        if (role=="svc_app") root.construct(env,heap,*this);
+        if (role=="svc_app") {
+            clock.construct(env);
+            root.construct(env,heap,*this);
+        }
         if (role=="svc_http") http.construct(env,*this);
     }
 };

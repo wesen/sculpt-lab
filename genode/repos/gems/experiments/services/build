@@ -7,7 +7,7 @@ cross=$PWD/build/utils/usr/local/genode/tool/25.05/bin/genode-x86-
 out=$PWD/depot/lab/bin/x86_64/records/local
 mkdir -p depot/lab/src/records
 test -e depot/lab/src/records/local || ln -s "$src" depot/lab/src/records/local
-if [[ -f $out.build/Makefile ]]; then
+if [[ -f $out.build/Makefile && $out.build/etc/build.conf -nt $src/used_apis ]]; then
     make -j2 -C "$out.build" SERVICE_ROOT="$PWD" CROSS_DEV_PREFIX="$cross"
     mkdir -p "$out"
     cp -L "$out.build/bin/records" "$out/"

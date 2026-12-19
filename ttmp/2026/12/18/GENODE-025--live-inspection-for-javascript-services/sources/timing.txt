@@ -1,0 +1,159 @@
+Atlas editor only seconds 3.015 commands 3 snapshots 1
+History wrap, sequence, outcomes, private query and unknown operation passed.
+{
+  "recent": [
+    {
+      "id": 25,
+      "source": "HTTP",
+      "op": "unknown",
+      "status": "error",
+      "queueUs": 104,
+      "appUs": 173,
+      "httpUs": 581
+    },
+    {
+      "id": 24,
+      "source": "HTTP",
+      "op": "search",
+      "status": "ok",
+      "queueUs": 77,
+      "appUs": 1446,
+      "storageUs": 1151,
+      "httpUs": 1752
+    },
+    {
+      "id": 23,
+      "source": "HTTP",
+      "op": "save",
+      "status": "conflict",
+      "queueUs": 106,
+      "appUs": 2266,
+      "storageUs": 1913,
+      "httpUs": 2565
+    },
+    {
+      "id": 22,
+      "source": "HTTP",
+      "op": "save",
+      "status": "ok",
+      "queueUs": 93,
+      "appUs": 13436,
+      "storageUs": 13124,
+      "httpUs": 13766
+    },
+    {
+      "id": 21,
+      "source": "HTTP",
+      "op": "create",
+      "status": "ok",
+      "queueUs": 98,
+      "appUs": 14891,
+      "storageUs": 14553,
+      "httpUs": 15367
+    },
+    {
+      "id": 20,
+      "source": "HTTP",
+      "op": "list",
+      "status": "ok",
+      "queueUs": 78,
+      "appUs": 1381,
+      "storageUs": 1100,
+      "httpUs": 1642
+    },
+    {
+      "id": 19,
+      "source": "HTTP",
+      "op": "list",
+      "status": "ok",
+      "queueUs": 149,
+      "appUs": 1905,
+      "storageUs": 1481,
+      "httpUs": 2236
+    },
+    {
+      "id": 18,
+      "source": "HTTP",
+      "op": "list",
+      "status": "ok",
+      "queueUs": 116,
+      "appUs": 1949,
+      "storageUs": 1574,
+      "httpUs": 2257
+    },
+    {
+      "id": 17,
+      "source": "HTTP",
+      "op": "list",
+      "status": "ok",
+      "queueUs": 91,
+      "appUs": 1448,
+      "storageUs": 1095,
+      "httpUs": 1708
+    },
+    {
+      "id": 16,
+      "source": "HTTP",
+      "op": "list",
+      "status": "ok",
+      "queueUs": 105,
+      "appUs": 2984,
+      "storageUs": 2540,
+      "httpUs": 3376
+    },
+    {
+      "id": 15,
+      "source": "HTTP",
+      "op": "list",
+      "status": "ok",
+      "queueUs": 115,
+      "appUs": 1434,
+      "storageUs": 1088,
+      "httpUs": 1909
+    },
+    {
+      "id": 14,
+      "source": "HTTP",
+      "op": "list",
+      "status": "ok",
+      "queueUs": 171,
+      "appUs": 1942,
+      "storageUs": 1494,
+      "httpUs": 2283
+    }
+  ],
+  "totals": {
+    "ok": 23,
+    "conflict": 1,
+    "error": 1
+  },
+  "inspections": 4,
+  "depth": 12
+}
+Synthetic marker absent from serial and inspection replies.
+COMPLETE
+Two editors 3s commands 6 snapshots 1
+Host inspection and Atlas editor 3s commands 3 snapshots 4
+Host inspector updated during live writes.
+COMPLETE
+Host editor and Atlas inspection 3s commands 3 snapshots 4
+Both inspecting 3s commands 0 snapshots 7
+Host inspector updated during live writes.
+COMPLETE
+[init -> runtime -> records] SQLite {"integrity":"ok","version":"3.44.2","journal":"delete","count":3}
+[init -> runtime -> notes] blink notebook opened id=3 revision=2
+After restart {'ok': 5, 'conflict': 0, 'error': 0} first reader sample 1
+GET /health 200 22 bytes
+GET / 200 331925 bytes
+GET /health 200 22 bytes
+POST /api 200 86 bytes
+GET /api/notes 200 252 bytes
+POST /api 400 19 bytes
+POST /api 400 19 bytes
+POST /api 400 19 bytes
+POST /api 400 27 bytes
+POST /api 400 21 bytes
+GET /missing 404 17 bytes
+GET /health 200 22 bytes
+Framing, split UTF-8, SQLite round trip, origin, disconnect and recovery passed.
+COMPLETE

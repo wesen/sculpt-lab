@@ -42,3 +42,30 @@ footer span{margin-right:auto}
 [role=alert]{background:#f8eed9;color:#6b4b2d;padding:14px 16px;margin-bottom:14px;border-radius:6px;line-height:1.45}
 [role=alert] button{padding:6px 0 0}
 @media(max-width:700px){main{grid-template-columns:36% 1fr}article{padding:22px 16px}.title{font-size:24px}header{padding:0 12px}footer{flex-wrap:wrap}.location{display:none}}
+
+.inspect{margin-left:auto;color:var(--ink)}
+.new{margin-left:0}
+.monitor{grid-column:1/-1;padding:26px 28px 20px;display:flex;flex-direction:column;position:relative}
+.monitor h1{margin:0 0 6px;letter-spacing:-1px;font-size:28px}
+.monitor p{color:var(--muted);font-size:13px;line-height:1.5;margin:0}
+.monitor p span{margin:0 6px}
+.live{position:absolute;right:30px;top:36px;color:#286451;font-size:14px}
+.signal{display:inline-block;width:7px;height:7px;border-radius:100%;background:#37896b;margin-right:6px}
+.totals{display:grid;grid-template-columns:repeat(4,1fr);margin:23px 0 18px;border:1px solid var(--line);border-radius:9px;padding:16px 0;background:#f6f7f2}
+.totals div{padding:0 20px}
+.totals div+div{border-left:1px solid var(--line)}
+.totals small,th{text-transform:uppercase;font-weight:700;letter-spacing:1px;font-size:11px;color:var(--muted)}
+.totals b{display:block;font-size:27px;line-height:1.1;margin-top:7px}
+.history{overflow:auto;margin-bottom:14px;flex:1}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:right;padding:10px 9px;white-space:nowrap}
+th{position:sticky;top:0;background:var(--paper);z-index:2}
+td{border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+td:first-child{color:var(--muted)}
+th:nth-child(-n+4),td:nth-child(-n+4){text-align:left}
+td span{font-size:12px;font-weight:700;border-radius:5px;padding:3px 7px}
+.ok{color:#24634c;background:#e5efe7}
+.conflict{color:#7a5325;background:#f7ecd6}
+.error{color:#963d37;background:#fae6e3}
+.duration{position:relative;isolation:isolate}
+.duration i{position:absolute;right:0;top:5px;bottom:5px;background:#d4e5dd;z-index:-1}

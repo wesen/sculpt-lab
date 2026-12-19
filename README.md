@@ -27,6 +27,7 @@ The experiments use x86-64 Sculpt. My everyday test platform is **base-hw under 
 | SQLite service | [Transactions and FTS5](genode/repos/gems/experiments/services/include/database.h) · [cold boot evidence](ttmp/2026/12/18/GENODE-022--sqlite-as-a-genode-service/sources/recovery.txt) |
 | V8 HTTP server | [Socket host](genode/repos/gems/experiments/services/include/http.h) · [JavaScript routes](genode/repos/gems/experiments/services/js/http.js) · [QEMU checks](ttmp/2026/12/18/GENODE-023--serving-http-with-v8-on-sculpt/sources/http.txt) |
 | Shared Notebook | [React editor](genode/repos/gems/experiments/workspace/notebook/) · [guest](ttmp/2026/12/18/GENODE-024--multi-client-notes-on-atlas-and-http/sources/remote.png) · [host](ttmp/2026/12/18/GENODE-024--multi-client-notes-on-atlas-and-http/sources/synced.png) · [conflict](ttmp/2026/12/18/GENODE-024--multi-client-notes-on-atlas-and-http/sources/conflict.png) |
+| Service activity | [Request history](genode/repos/gems/experiments/services/js/app.js) · [timing samples](ttmp/2026/12/18/GENODE-025--live-inspection-for-javascript-services/sources/timing.txt) · [Atlas graph](ttmp/2026/12/18/GENODE-025--live-inspection-for-javascript-services/sources/graph.png) |
 | A local HTML document with a native Gui session | [Blink host](genode/repos/gems/experiments/blink/) |
 | A Chromium client that can browse the web | [Web browser](genode/repos/gems/experiments/web_browser/) |
 | A desktop with HTML window chrome | [Atlas](genode/repos/gems/experiments/desktop_shell/) and [window manager changes](genode/repos/gems/src/server/wm/) |
@@ -80,8 +81,15 @@ Start from the Genode root with the standalone V8 and Blink archives built, the 
 ```bash
 bash "$TICKETS"/GENODE-023--*/scripts/01-window.sh
 bash "$TICKETS"/GENODE-021--*/scripts/01-build.sh notebook
-mkdir -p "$TICKETS"/GENODE-021--*/sources/local
 bash "$TICKETS"/GENODE-021--*/scripts/02-boot.sh notebook demo "" notebook
 ```
 
 Open [the host editor](http://127.0.0.1:8080/) after the guest logs its listener. This headless launcher uses a disposable snapshot and a loopback forward. The last argument enables forwarding. To retain test documents across boots, replace the empty argument with a new qcow2 path and keep the backing image unchanged. The service has no user authentication. Use generated notes.
+
+### Inspecting a save
+
+Choose **Activity** in Notebook. The application assigns an ID and records the outcome of each command. The host view adds the server's application round trip. These durations overlap. The SQLite interval is part of the application time.
+
+![Notebook showing successful and conflicting saves on the same timeline](ttmp/2026/12/18/GENODE-025--live-inspection-for-javascript-services/sources/activity.png)
+
+On the guest, **Atlas → Components** exposes the configured routes and sampled resource use. Select **application**, then **records** to follow a save to the filesystem. The [activity replay](ttmp/2026/12/18/GENODE-025--live-inspection-for-javascript-services/scripts/) uses synthetic writes, an intentional conflict and a cold restart to test the inspector.
