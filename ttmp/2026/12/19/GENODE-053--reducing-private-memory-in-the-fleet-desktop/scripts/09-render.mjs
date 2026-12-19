@@ -13,14 +13,15 @@ const req=createRequire(join(day,readdirSync(day).find(f=>f.startsWith('GENODE-0
 const {chromium}=req('playwright-core')
 const tap=resolve(process.argv[2],'apps/tap')
 const trials=resolve(here,'../..',readdirSync(resolve(here,'../..')).find(f=>f.startsWith('GENODE-054--')),'sources')
-const folder=join(trials,'screenshots')
+const running=process.argv[3]==='running-heaps'
 const parent=resolve(here,'../..')
-
+const current=running?join(parent,readdirSync(parent).find(f=>f.startsWith('GENODE-055--')),'sources'):null
+const folder=join(running?current:trials,'screenshots')
 const read=f=>readFileSync(f,'utf8')
 const db=new DatabaseSync(':memory:')
 db.exec(read(join(tap,'sql/001_events.sql')))
 const insert=db.prepare('insert into events(ts,run,source,type,data) values(?,?,?,?,?)')
-for (const dir of [resolve(here,'../sources'),trials])
+for (const dir of (running?[current]:[resolve(here,'../sources'),trials]))
   for (const name of readdirSync(dir).filter(x=>x.endsWith('.ndjson')))
     for (const line of read(join(dir,name)).trim().split('\n')) {
       const e=JSON.parse(line)
@@ -29,7 +30,7 @@ for (const dir of [resolve(here,'../sources'),trials])
 mkdirSync(folder,{recursive:true})
 const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true})
 try {
- for (const [id,file] of [['fleet-footprint',join(here,'07-board.js')]]) {
+ for (const [id,file] of (running?[['running-heaps',join(current,'../scripts/08-board.js')]]:[['fleet-footprint',join(here,'07-board.js')]])) {
     if (process.argv[3] && process.argv[3]!==id) continue
     const p=await browser.newPage({viewport:{width:1440,height:1000}})
     const errors=[]
@@ -39,12 +40,12 @@ try {
     for (const file of ['verbs/lib/core.js','verbs/lib/dsl.js','verbs/lib/contract.js','verbs/lib/view.js','js/render.js'])
       await p.addScriptTag({path:join(tap,file)})
     const show=async (app,detail)=>{
-      const queries=await p.evaluate(({source,app,detail})=>{
+      const queries=await p.evaluate(({source,app,detail,running})=>{
         const scope=TapDSL.create({})
-        const idParams=(app,detail)=>detail?{app,detail}:{app}
+        const idParams=(app,detail)=>running?{trial:app,checkpoint:detail}:{app,detail}
         window.ir=scope.evaluateBoard(source).build({params:idParams(app,detail)})
         return Object.entries(ir.queries).map(([id,q])=>[id,q.sql,q.args])
-      },{source:read(file),app,detail})
+      },{source:read(file),app,detail,running})
       const data={}
       for (const [key,sql,args] of queries) {
         data[key]=db.prepare(sql).all(...args)
@@ -57,7 +58,10 @@ try {
       },data)
       assert.equal(await p.locator('.empty,.board-err,.panel-error').count(),0)
     }
-    for (const detail of ['probe53','share53','stage54'])
+    if(running) {
+      for (const checkpoint of ['held','repeat','full'])
+        for (const trial of ['native55','view55','apps55']) await show(trial,checkpoint)
+    } else for (const detail of ['probe53','share53','stage54'])
      for (const app of ['indexer','desktop_notes','files','notebook','tasks','monitor','relay','vault']) await show(app,detail)
 
 

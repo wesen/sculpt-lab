@@ -12,7 +12,12 @@ case "${1:-fixture}" in
 esac
 display=${2:-gtk}
 [[ "$display" == none || "$display" == gtk ]]
-seed=$(realpath "${3:-$out/release.img}")
+if [[ $# -ge 3 ]]; then
+    seed=$(realpath "$3")
+else
+    # Give the slab-worker desktop a fresh overlay. Never rebase a user's disk.
+    seed=$(realpath "$here"/../../GENODE-055--*/sources/local/fleet55.img)
+fi
 [[ -s "$seed" && "$seed" == *.img ]]
 # Preserve the original desktop disk. Every other seed gets a sibling overlay.
 overlay="${seed%.img}.desktop"

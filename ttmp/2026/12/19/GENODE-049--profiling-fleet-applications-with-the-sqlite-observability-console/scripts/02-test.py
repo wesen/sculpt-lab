@@ -13,6 +13,22 @@ def trace(lines):
     return db
 
 class FleetTest(unittest.TestCase):
+    def test_running_heap(self):
+        suffix=(" pd=100 used=10 total=20 physical=15 external=2 native=1"
+                " executable=0 limit=400 contexts=1")
+        worker="fleet -> x] JSHEAP worker"+suffix
+        view="fleet -> x_ui] JSHEAP window"+suffix
+        frame="fleet -> x_ui] PRESENT frame=1 rows=1 first=0 past=1 raster_us=1 publish_us=2"
+        db=trace(["manager] Fleet x start epoch=1", worker,
+                  "manager] Fleet x ready epoch=1", worker, view, frame,
+                  "fleet -> x_ui] JSHEAP presented"+suffix,view,
+                  "manager] Fleet x retired epoch=1",worker,view,
+                  "manager] Fleet x restart epoch=2",frame,view,
+                  "manager] Fleet x ready epoch=2",view,worker])
+        self.assertEqual(db.execute("SELECT child,epoch,used FROM fleet_heap_ready ORDER BY event_id").fetchall(),
+                         [("x",1,10),("x_ui",1,10),("x_ui",2,10),("x",2,10)])
+        self.assertEqual(db.execute("SELECT count(*) FROM fleet_heap WHERE phase='presented'").fetchone(),(1,))
+
     def test_epoch(self):
         frame="fleet -> x_ui] PRESENT frame=1 rows=90 first=0 past=90 raster_us=41 publish_us=77"
         db=trace(["manager] Fleet x start epoch=1","manager] Fleet x ready epoch=1",frame,

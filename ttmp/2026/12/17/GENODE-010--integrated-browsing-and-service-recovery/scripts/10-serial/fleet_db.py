@@ -40,14 +40,41 @@ MANAGER = re.compile(r"^\[init -> runtime -> manager\] Fleet (.+)$")
 UI = re.compile(r"^\[init -> runtime -> fleet -> (\w+)_ui\] (.+)$")
 ROM = re.compile(r"^\[([^]]+)\] ROMUSE object=(\d+) bytes=(\d+) refs=(\d+) path=(\S+)$")
 
+HEAP_SCHEMA = """
+CREATE TABLE IF NOT EXISTS fleet_heap(
+    event_id INTEGER PRIMARY KEY REFERENCES events(id), us INTEGER, child TEXT, phase TEXT,
+    pd INTEGER, used INTEGER, total INTEGER, physical INTEGER, external INTEGER,
+    native INTEGER, executable INTEGER, heap_limit INTEGER, contexts INTEGER
+);
+CREATE VIEW IF NOT EXISTS fleet_heap_ready AS
+SELECT h.*, l.app,l.epoch
+FROM fleet_heap h JOIN fleet_launch l
+ ON h.child=case when h.phase='worker' then l.app else l.app||'_ui' end
+ AND h.us>=l.start_us+l.worker_us
+ AND (l.retired_us IS NULL OR h.us<l.retired_us)
+WHERE h.phase='worker' OR (h.phase='window' AND h.us>=l.start_us+l.frame_us
+ AND h.us>=l.start_us+coalesce(l.app_us,0));
+"""
+HEAP = re.compile(r"^\[init -> runtime -> fleet -> (\w+)\] JSHEAP (presented|window|worker) "
+                  r"pd=(\d+) used=(\d+) total=(\d+) physical=(\d+) external=(\d+) "
+                  r"native=(\d+) executable=(\d+) limit=(\d+) contexts=(\d+)$")
+
+def observe_heap(db, event_id, us, line):
+    if m := HEAP.fullmatch(line):
+        db.execute("INSERT OR REPLACE INTO fleet_heap VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                   (event_id,us,m[1],m[2],*map(int,m.groups()[2:])))
+
 class Fleet:
     def __init__(self, db, start):
         self.db = db
         self.active = {}
-        db.executescript(SCHEMA)
+        db.executescript(SCHEMA + HEAP_SCHEMA)
         db.execute("INSERT INTO fleet_clock VALUES(?)", (start,))
 
     def observe(self, event_id, us, line):
+        if "] JSHEAP " in line:
+            observe_heap(self.db,event_id,us,line)
+            return
         data = [None]*5
         if m := ROM.fullmatch(line):
             self.db.execute("INSERT INTO fleet_rom VALUES(?,?,?,?,?,?)", (event_id,*m.groups()))

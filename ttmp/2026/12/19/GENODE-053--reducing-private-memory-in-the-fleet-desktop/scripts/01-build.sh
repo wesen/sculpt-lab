@@ -2,6 +2,7 @@
 set -euo pipefail
 here=$(dirname "$(realpath "$0")")
 out=$(realpath "$here/../sources/local")
+if [[ $1 == --output ]];then out=$(realpath "$2");shift 2;fi
 name=$1
 app=$2
 shift 2
