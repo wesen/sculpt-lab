@@ -21,7 +21,8 @@ struct Window : Document_input, Channel::Handler {
     bool const desktop;
     std::string const role = read("/role");
     bool const panel = role == "panel";
-    bool const notebook = role == "notebook";
+    bool const studio = role == "studio";
+    bool const notebook = studio || role == "notebook";
     bool const notes = notebook || role == "notes";
     Genode::Constructible<Channel::Client> application;
     Genode::Constructible<Timer::Connection> timer;
@@ -182,7 +183,7 @@ struct Window : Document_input, Channel::Handler {
             blink_state("ready", "null", 4);
         }
         gui.enqueue<Gui::Session::Command::Title>(view.id(),
-            Gui::Title(notes ? "Notes" : panel ? "Workspace" : "Counter ", panel || notes ? "" : role.c_str()));
+            Gui::Title(studio ? "Studio" : notes ? "Notes" : panel ? "Workspace" : "Counter ", panel || notes ? "" : role.c_str()));
         view.geometry({{0,0},area});
         paint();
         gui.input.sigh(input);

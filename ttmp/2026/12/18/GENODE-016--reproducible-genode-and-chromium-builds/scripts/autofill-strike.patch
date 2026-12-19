@@ -1,0 +1,4 @@
+--- a/components/autofill/core/browser/strike_databases/strike_database_base.h
++++ b/components/autofill/core/browser/strike_databases/strike_database_base.h
+@@ -7,0 +8 @@
++#include <stdint.h>

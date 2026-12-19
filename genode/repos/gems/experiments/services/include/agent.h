@@ -58,11 +58,11 @@ struct Agent : Channel::Handler, Http::Handler {
             return ctx->Global()->Set(ctx,v.string("host"),function).FromMaybe(false);
         });
         event("start",role);
-        if (role=="svc_app") {
+        if (role=="svc_app" || role=="svc_studio") {
             clock.construct(env);
             root.construct(env,heap,*this);
         }
-        if (role=="svc_http") http.construct(env,*this);
+        if (role=="svc_http" || role=="svc_gateway") http.construct(env,*this,role=="svc_gateway");
     }
 };
 }

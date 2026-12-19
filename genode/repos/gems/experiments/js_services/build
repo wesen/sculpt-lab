@@ -57,7 +57,7 @@ install_role() {
     fi
 }
 if [[ ${2:-} == services ]]; then
-    if [[ $3 == notebook ]]; then
+    if [[ $3 == notebook || $3 == studio ]]; then
         entry=app
         install_role svc_app 'report call'
         sed -i '/^+ content/i+ provides\n  + report' "$depot/lab/pkg/js_svc_app/local/runtime"
@@ -70,11 +70,15 @@ if [[ ${2:-} == services ]]; then
         sed -i '/^+ vfs$/a\  + dir socket | + lwip | dhcp: yes\n  + rom index.html | binary: no
                 /^+ libc$/a\  |    socket: /socket' "$raw/service.config"
         # The same document is mounted in both clients.
-        (cd "$src/../workspace"; pnpm run check; node build.mjs Notebook)
-        cp "$src/../workspace/dist/notebook.html" "$raw/index.html"
+        if [[ $3 == studio ]]; then
+            "$src/../workspace/studio/stage" "$depot"
+        else
+            (cd "$src/../workspace"; pnpm run check; node build.mjs Notebook)
+            cp "$src/../workspace/dist/notebook.html" "$raw/index.html"
+        fi
         mkdir -p "$depot/lab/"{raw,pkg}/notebook/local
         cp "$depot/lab/raw/notes/local/"* "$depot/lab/raw/notebook/local/"
-        printf notebook >"$depot/lab/raw/notebook/local/role"
+        printf %s "$3" >"$depot/lab/raw/notebook/local/role"
         cp "$raw/index.html" "$depot/lab/raw/notebook/local/"
         sed 's@raw/notes/@raw/notebook/@' "$depot/lab/pkg/notes/local/archives" >"$depot/lab/pkg/notebook/local/archives"
         sed '/rom state/d;s/report request/report call/' "$depot/lab/pkg/notes/local/runtime" >"$depot/lab/pkg/notebook/local/runtime"

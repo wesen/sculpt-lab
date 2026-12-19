@@ -1,0 +1,13 @@
+#!/bin/bash
+# Repackage application assets only in an already staged Studio depot.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+depot=$1/lab/raw
+pnpm run check
+node studio/build.mjs "${2:-studio/apps/tasks}"
+cp dist/studio/app.js "$depot/js_svc_app/local/service.js"
+cp dist/studio/http.js "$depot/js_svc_http/local/service.js"
+printf svc_studio >"$depot/js_svc_app/local/role"
+printf svc_gateway >"$depot/js_svc_http/local/role"
+cp dist/studio/index.html "$depot/js_svc_http/local/"
+if [[ -d $depot/notebook/local ]]; then cp dist/studio/index.html "$depot/notebook/local/"; fi

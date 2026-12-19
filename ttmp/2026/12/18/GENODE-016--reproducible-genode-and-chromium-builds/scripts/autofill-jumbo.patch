@@ -1,0 +1,4 @@
+--- a/components/autofill/core/browser/BUILD.gn
++++ b/components/autofill/core/browser/BUILD.gn
+@@ -64,0 +65 @@
++  jumbo_excluded_sources = [ "webdata/addresses/contact_info_sync_util.cc", "webdata/autofill_sync_metadata_table.cc" ]

@@ -1,0 +1,17 @@
+Checked 27 ELF files and all depot paths for Qt
+98ec0eda58a659885cfb60a55727b133b70c6a4e64d6370e4f127b2b56bb2d14  studio.img
+studio readback verified
+tasks 1 3483 package bytes
+319815 document bytes
+Created 3, blocked SQL and inherited method
+Idle snapshot reads in 3s 6
+{ reads: 16, writes: 3, generation: 3, instance: 1 }
+Guest toggle visible at host. Three tasks, one complete.
+{ reads: 42, writes: 4, generation: 4, instance: 1 }
+Guest toggle visible at host. Three tasks, one complete.
+{ reads: 9, writes: 0, generation: 0, instance: 1 }
+e9491fc7298bee0e53bb3443b7e5d5cc3cabf01f4a41afcc70522d48be0766aa  depot/lab/bin/x86_64/js_service/local/js_service
+32ef116d1023f3a8c2b14a30f59c3fcef55a89d45617c15c35bdbc604144b868  depot/lab/bin/x86_64/records/local/records
+3fdca0d0f7fe2647c5c260a85329111ba493e86f2e9a7bde506c00ed3f58b41c  depot/lab/bin/x86_64/blink_window/local/blink_window
+cfd1de29fe8d6bedaab83da9f4b8573070d8e774df00b0b278da880140d5d296  depot/lab/bin/x86_64/desktop_shell/local/desktop_shell
+Four ELF hashes identical after staging

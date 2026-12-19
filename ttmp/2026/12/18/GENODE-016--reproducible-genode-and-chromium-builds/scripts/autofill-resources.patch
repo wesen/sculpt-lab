@@ -1,0 +1,5 @@
+--- a/components/resources/components_scaled_resources.grd
++++ b/components/resources/components_scaled_resources.grd
+@@ -15 +15 @@
+-<!--       <part file="autofill_scaled_resources.grdp" /> -->
++      <part file="autofill_scaled_resources.grdp" />

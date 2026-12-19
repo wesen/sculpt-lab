@@ -1,0 +1,4 @@
+--- a/components/autofill/core/browser/autofill_client.h
++++ b/components/autofill/core/browser/autofill_client.h
+@@ -29,0 +30 @@
++#include "components/plus_addresses/plus_address_types.h"

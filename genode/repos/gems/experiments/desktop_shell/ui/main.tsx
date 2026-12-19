@@ -5,6 +5,7 @@ import {flushSync} from 'react-dom'
 import {configureStore, createSlice, type PayloadAction} from '@reduxjs/toolkit'
 import {ArrowUpRight, Check, ChevronDown, Globe2, LayoutGrid, LibraryBig, Minus, NotebookPen, PencilLine, Search, X, Columns2, Network} from 'lucide-react'
 
+declare const STUDIO: boolean
 declare const genode: {
   publish(scene:string): void
   request(action:string): void
@@ -15,7 +16,7 @@ declare const genode: {
 const apps = {
   web: {name:'Web', desc:'Browse the web', Icon:Globe2, x:30, y:47},
   folio: {name:'Folio', desc:'Library and notes', Icon:LibraryBig, x:1086, y:47},
-  notes: {name:'Notes', desc:'Write a local document', Icon:NotebookPen, x:560, y:140},
+  notes: {name:typeof STUDIO!=='undefined'&&STUDIO?'Studio':'Notes', desc:typeof STUDIO!=='undefined'&&STUDIO?'JavaScript applications':'Write a local document', Icon:NotebookPen, x:560, y:140},
   pad: {name:'Sketch', desc:'Draw on a resizable canvas', Icon:PencilLine, x:630, y:250}
 }
 type Entry = {id:number, app:keyof typeof apps, w:number, h:number}

@@ -1,0 +1,7 @@
+.summary{display:flex;align-items:center;justify-content:space-between}
+.summary span{color:#64716b}
+.task{width:100%;color:#28342e;justify-content:flex-start;background:none;padding:17px 4px;border-bottom:1px solid #e2e6df;border-radius:0;text-align:left;overflow-wrap:anywhere}
+.task span{width:20px;height:20px;border-radius:6px;border:1px solid #9ca9a3;flex:none;text-align:center}
+.task[aria-pressed=true]{color:#6b776f;text-decoration:line-through}
+.task[aria-pressed=true] span{background:#315e50;color:white}
+.task:hover{background:#f4f6ef}

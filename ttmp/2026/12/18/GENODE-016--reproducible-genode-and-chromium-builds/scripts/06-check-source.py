@@ -15,6 +15,12 @@ phone = work / "repos/gems/experiments/blink/patches/third_party/libphonenumber/
 assert phone.read_bytes() == (ticket / "scripts/libphonenumber.patch").read_bytes()
 distiller = work / "repos/gems/experiments/blink/patches/components/resources/components_resources.grd.patch"
 assert distiller.read_bytes() == (ticket / "scripts/distiller.patch").read_bytes()
+assert (work / "repos/gems/experiments/blink/patches/components/autofill/core/browser/BUILD.gn.patch").read_bytes() == (ticket / "scripts/autofill-jumbo.patch").read_bytes()
+assert (work / "repos/gems/experiments/blink/patches/components/autofill/core/browser/strike_databases/strike_database_base.h.patch").read_bytes() == (ticket / "scripts/autofill-strike.patch").read_bytes()
+assert (work / "repos/gems/experiments/blink/patches/components/autofill/core/browser/data_model/autofill_i18n_api.cc.patch").read_bytes() == (ticket / "scripts/autofill-body.patch").read_bytes()
+assert (work / "repos/gems/experiments/blink/patches/components/autofill/core/browser/data_model/autofill_i18n_api.h.patch").read_bytes() == (ticket / "scripts/autofill-header.patch").read_bytes()
+assert (work / "repos/gems/experiments/blink/patches/components/autofill/core/browser/autofill_client.h.patch").read_bytes() == (ticket / "scripts/autofill-client.patch").read_bytes()
+assert (work / "repos/gems/experiments/blink/patches/components/resources/components_scaled_resources.grd.patch").read_bytes() == (ticket / "scripts/autofill-resources.patch").read_bytes()
 assert (work / "repos/gems/experiments/blink/patches/components/search_engines/search_engine_choice/search_engine_choice_service.h.patch").read_bytes() == (ticket / "scripts/search_engine_choice_service.patch").read_bytes()
 assert (work / "repos/gems/experiments/blink/patches/components/dom_distiller/core/url_utils.h.patch").read_bytes() == (ticket / "scripts/url_utils.patch").read_bytes()
 assert (work / "repos/gems/experiments/blink/patches/components/bookmarks/browser/uuid_index.h.patch").read_bytes() == (ticket / "scripts/uuid_index.patch").read_bytes()

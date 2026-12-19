@@ -25,6 +25,27 @@ class Database {
         if (rc!=SQLITE_DONE) throw rc;
         return value;
     }
+    // Only the trusted service host can construct an SDK database request.
+    Text sdk(Text const &r) {
+        auto name=scalar("SELECT json_extract(?1,'$.name')",r);
+        if (name.empty() || name.size()>32 ||
+            name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_")!=Text::npos)
+            return R"({"error":"database name"})";
+        auto sql=scalar("SELECT json_extract(?1,'$.sql')",r);
+        auto args=scalar("SELECT json_extract(?1,'$.args')",r);
+        Database file;
+        check(sqlite3_open(("/data/app-"+name+".db").c_str(),&file.db));
+        sqlite3_limit(file.db,SQLITE_LIMIT_ATTACHED,0);
+        file.exec("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL;");
+        if (scalar("SELECT json_extract(?1,'$.init')",r)=="1") {
+            file.exec(sql.c_str());
+            return R"({"value":null})";
+        }
+        auto value=file.scalar(sql.c_str(),args);
+        if (value.empty()) value="null";
+        if (scalar("SELECT json_valid(?1)",value)!="1") return R"({"error":"expected JSON"})";
+        return "{\"value\":"+value+"}";
+    }
     Text read(Text const &r) {
         auto value=scalar(R"SQL(
             SELECT json_object('id',id,'title',title,'folder',folder,'body',body,'revision',revision)
@@ -60,6 +81,7 @@ public:
     Text run(Text const &r) {
         if (scalar("SELECT json_valid(?1)",r)!="1") return R"({"error":"invalid"})";
         auto op=scalar("SELECT coalesce(json_extract(?1,'$.op'),'')",r);
+        if (op=="sdk") return sdk(r);
         if (op=="get") return read(r);
         if (op=="check") {
             return scalar(R"SQL(SELECT json_object('integrity',(SELECT integrity_check FROM pragma_integrity_check LIMIT 1),
