@@ -1,6 +1,7 @@
 #pragma once
 #include <channel.h>
 #include <http.h>
+#include <graph.h>
 #include <terminal_session/connection.h>
 
 namespace Services {
@@ -48,7 +49,18 @@ struct Agent : Channel::Handler, Http::Handler {
     Libc::Env &env;
     Engine &engine;
     Genode::Sliced_heap heap;
-    Channel::Client client;
+    Genode::Constructible<Graph> graph;
+    Genode::Constructible<Channel::Client> client;
+    struct Port : Channel::Handler {
+        Agent &owner;
+        char const *topic;
+        Channel::Client channel;
+        Port(Agent &a,char const *name) : owner(a),topic(name),channel(a.env,*this,"control") { }
+        void request(unsigned,std::string const &) override { }
+        void response(std::string const &s) override { owner.event(topic,s); }
+    };
+    Genode::Constructible<Port> control,inbox;
+    std::string state;
     Genode::Constructible<Channel::Root> root;
 
     static void send(v8::FunctionCallbackInfo<v8::Value> const &args) {
@@ -69,7 +81,21 @@ struct Agent : Channel::Handler, Http::Handler {
         }
         if (!strcmp(*op,"ack") && self.admin.constructed()) self.admin->acknowledge(text);
         else if (!strcmp(*op,"changed") && self.root.constructed()) self.root->changed(std::to_string(token));
-        else if (!strcmp(*op,"call")) ok=self.client.send(text);
+        else if (!strcmp(*op,"call")) {
+            if (!self.client.constructed()) self.client.construct(self.env,self);
+            ok=self.client->send(text);
+        }
+        else if (!strcmp(*op,"control") && self.control.constructed()) ok=self.control->channel.send(text);
+        else if (!strcmp(*op,"inbox") && self.inbox.constructed()) ok=self.inbox->channel.send(text);
+        else if (!strcmp(*op,"graph") && self.graph.constructed()) self.graph->publish(text);
+        else if (!strcmp(*op,"source") && self.root.constructed()) {
+            args.GetReturnValue().Set(self.engine.string(self.root->request_label(token).string()));
+            return;
+        }
+        else if (!strcmp(*op,"state") && self.graph.constructed()) {
+            args.GetReturnValue().Set(self.engine.string(self.state));
+            return;
+        }
         else if (!strcmp(*op,"reply") && self.root.constructed()) self.root->finish(token,text);
         else if ((!strcmp(*op,"http") || !strcmp(*op,"page")) && self.http.constructed())
             self.http->finish(token,text,!strcmp(*op,"page"));
@@ -87,24 +113,34 @@ struct Agent : Channel::Handler, Http::Handler {
         }
     }
     void request(unsigned id,std::string const &value) override {
+        if (graph.constructed() && !strcmp(root->request_label(id).string(),"fleet -> state")) {
+            state=value;
+            root->consumed(id);
+            return;
+        }
         if (value.starts_with("@watch:")) { root->watch(id,value.substr(7)); return; }
         auto key=std::to_string(id);
         event(key.c_str(),value);
     }
     void response(std::string const &value) override { event("response",value); }
     Agent(Libc::Env &e, Engine &v, std::string const &role)
-    : env(e),engine(v),heap(env.ram(),env.rm()),client(e,*this) {
+    : env(e),engine(v),heap(env.ram(),env.rm()) {
         v.run([&](v8::Local<v8::Context> ctx) {
             auto function=v8::Function::New(ctx,send,v8::External::New(v.isolate,this)).ToLocalChecked();
             return ctx->Global()->Set(ctx,v.string("host"),function).FromMaybe(false);
         });
+        if (role=="svc_manager") graph.construct(env);
+        if (role=="svc_worker" || role=="svc_web") {
+            control.construct(*this,"control");
+            inbox.construct(*this,"inbox");
+        }
         event("start",role);
-        if (role=="svc_app" || role=="svc_studio") {
+        if (role=="svc_app" || role=="svc_studio" || graph.constructed() || control.constructed()) {
             clock.construct(env);
             root.construct(env,heap,*this);
         }
-        if (role=="svc_http" || role=="svc_gateway") http.construct(env,*this,role=="svc_gateway");
-        if (role=="svc_studio") admin.construct(env,*this);
+        if (role=="svc_http" || role=="svc_gateway" || role=="svc_web") http.construct(env,*this,role);
+        if (role=="svc_studio" || graph.constructed()) admin.construct(env,*this);
         if (role=="svc_gateway") watch.construct(env,*this);
     }
 };

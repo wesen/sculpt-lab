@@ -1,0 +1,19 @@
+[init -> runtime] Warning: shell: configured caps exceed available caps, proceed with 3928
+[init -> runtime] Warning: pad: configured caps exceed available caps, proceed with 0
+[init -> runtime] Error: PD session (label="wm", ram_quota=196608, cap_quota=13) unavailable
+[init -> runtime] Error: PD session (label="black_hole", ram_quota=196608, cap_quota=13) unavailable
+[init -> runtime] Error: PD session (label="black_hole", ram_quota=196608, cap_quota=13) unavailable
+Error: illegal READ at address 0x0 by pager_object: pd='init -> runtime' thread='ep' ip=0x736e0
+fleet30c with corrected capability assignments
+[init -> runtime -> manager] Fleet ready packages=0
+[init -> runtime -> manager] Fleet tasks ready epoch=2
+[init -> runtime -> manager] Fleet reader ready epoch=6
+[init -> runtime -> manager] Fleet tally ready epoch=4
+[init -> runtime -> shell] DESK registered fleet -> tasks_ui -> id=3 800x768
+[init -> runtime -> shell] DESK mounted fleet/tasks id=3
+[init -> runtime -> shell] DESK registered fleet -> tally_ui -> id=2 800x768
+[init -> runtime -> shell] DESK registered fleet -> tasks_ui -> id=3 800x768
+[init -> runtime -> shell] DESK mounted fleet/tally id=2
+[init -> runtime -> shell] DESK registered fleet -> tasks_ui -> id=3 800x768
+[init -> runtime -> shell] DESK registered fleet -> tasks_ui -> id=3 800x768
+[init -> runtime -> manager] Fleet tally ready epoch=12

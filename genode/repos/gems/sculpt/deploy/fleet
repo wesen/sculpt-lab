@@ -1,0 +1,34 @@
+deploy | info: Independent applications on Atlas
++ option board   | required: yes
++ option sculpt  | required: yes
++ option managed | required: yes
++ option recall_fs
++ option system_clock
++ option atlas_wm
++ option black_hole
++ child records | pkg: lab/pkg/records/local
+  + connect
+    + rtc       | + child system_clock
+    + rm        | + parent
+    + fs recall | + child recall_fs
++ child studio_serial | pkg: lab/pkg/studio_serial/local
+  + connect
+    + irq     | + parent
+    + io_port | + parent
++ child manager | pkg: lab/pkg/manager/local
+  + connect
+    + rtc         | + child system_clock
+    + rm          | + parent
+    + report call | + child records
+    + terminal    | + child studio_serial | label: application
++ child fleet | pkg: lab/pkg/fleet/local | config: no
+  + connect
+    + rom config     | + child manager
+    + report state   | + child manager
+    + report control | + child manager
+    + report call    | + child records
+    + rtc            | + child system_clock
+    + rm             | + parent
+    + gui            | + child wm
+    + nic            | + child network | label: http
+-

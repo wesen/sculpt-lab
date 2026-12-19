@@ -2,6 +2,7 @@
 # Update staged ELF or raw assets in a derived development image.
 set -euo pipefail
 dir=/dev/shm/genode21
+if [[ $1 == fleet ]];then dir=$(realpath "$(dirname "$0")"/../../GENODE-030--*/sources/local)/pack;fi
 base=$dir/$1.img
 image=$dir/$2.img
 part=$dir/$2.ext2

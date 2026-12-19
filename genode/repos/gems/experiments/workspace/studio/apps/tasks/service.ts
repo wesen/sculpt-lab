@@ -1,6 +1,11 @@
 import type {Database} from '../../api'
 export default function tasks({query}:Database){
-  return {
+  const size=()=>query<number>('SELECT count(*) FROM tasks')
+  const thisService={
+    methods:{
+      size,
+      async add(title:string){await thisService.actions.add({title});return size()}
+    },
     snapshot:()=>query(`SELECT json_group_array(json_object('id',id,'title',title,'done',done))
       FROM (SELECT * FROM tasks ORDER BY done,id DESC)`),
     actions:{
@@ -18,4 +23,5 @@ export default function tasks({query}:Database){
       }
     }
   }
+  return thisService
 }

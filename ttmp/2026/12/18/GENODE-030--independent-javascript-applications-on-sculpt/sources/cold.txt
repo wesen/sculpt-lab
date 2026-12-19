@@ -1,0 +1,17 @@
+state
++ child reader | binary: js_service | version: 3 | id: 5
+  + ram  | assigned: 64M  | quota: 66601992 | used: 32504K | avail: 33317896
+  + caps | assigned: 1024 | quota: 944      | used: 69     | avail: 875
++ child tally_ui | binary: blink_window | version: 2 | id: 4
+  + ram  | assigned: 2G   | quota: 2140068872 | used: 144120K | avail: 1992489992
+  + caps | assigned: 3072 | quota: 2424       | used: 134     | avail: 2290
++ child tally | binary: js_service | version: 2 | id: 3
+  + ram  | assigned: 64M  | quota: 63104436 | used: 35480K | avail: 26772916
+  + caps | assigned: 1024 | quota: 929      | used: 98     | avail: 831
++ child tasks_ui | binary: blink_window | version: 1 | id: 2
+  + ram  | assigned: 2G   | quota: 2140068872 | used: 144124K | avail: 1992485896
+  + caps | assigned: 3072 | quota: 2424       | used: 134     | avail: 2290
++ child tasks | binary: js_service | version: 1 | id: 1
+  + ram  | assigned: 64M  | quota: 66676148 | used: 32644K | avail: 33248692
+  + caps | assigned: 1024 | quota: 947      | used: 79     | avail: 868
+-

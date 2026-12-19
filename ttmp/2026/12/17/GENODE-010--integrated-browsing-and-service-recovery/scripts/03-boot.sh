@@ -69,10 +69,11 @@ if [[ -n ${3:-} ]]; then
     drive="file=$3,format=qcow2"
 fi
 serial=(-serial stdio)
-if [[ ${10:-} == studio ]]; then serial+=(-serial "unix:../$name.operator,server=on,wait=off"); fi
+if [[ ${10:-} == studio || ${10:-} == fleet ]]; then serial+=(-serial "unix:../$name.operator,server=on,wait=off"); fi
 nic=user,model=e1000
 if [[ ${10:-} == notebook ]]; then nic+=,hostfwd=tcp:127.0.0.1:8080-:80; fi
 if [[ ${10:-} == studio ]]; then nic+=,hostfwd=tcp:127.0.0.1:8081-:80; fi
+if [[ ${10:-} == fleet ]]; then nic+=,hostfwd=tcp:127.0.0.1:8082-:80; fi
 exec qemu-system-x86_64 -machine "$machine" "${extra[@]}" -cpu host \
     -smp "$cpus" -m "$ram" -vga none -device VGA,xres=1920,yres=1080 \
     -drive "$drive" -nic "$nic" \

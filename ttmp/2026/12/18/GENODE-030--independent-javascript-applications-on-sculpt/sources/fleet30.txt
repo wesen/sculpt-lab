@@ -1,0 +1,40 @@
+[init -> runtime -> manager] standalone V8 12.2.281.28 role=svc_manager
+[init -> runtime -> records] SQLite {"integrity":"ok","version":"3.44.2","journal":"delete","count":0}
+[init -> runtime -> records] Report session label=manager -> call
+[init -> runtime -> manager] Report session label=fleet -> state
+[init -> runtime -> manager] Fleet ready packages=3
+[init -> runtime -> manager] Fleet tasks start epoch=1
+[init -> runtime -> manager] Fleet tally start epoch=2
+[init -> runtime -> manager] Fleet reader start epoch=3
+[init -> runtime -> fleet -> tasks] standalone V8 12.2.281.28 role=svc_worker
+[init -> runtime -> manager] Report session label=fleet -> tasks -> control
+[init -> runtime -> manager] Report session label=fleet -> tasks -> control
+[init -> runtime -> fleet -> reader] standalone V8 12.2.281.28 role=svc_worker
+[init -> runtime -> manager] Report session label=fleet -> reader -> control
+[init -> runtime -> manager] Report session label=fleet -> reader -> control
+[init -> runtime -> records] Report session label=fleet -> tasks -> call
+[init -> runtime -> fleet -> reader] Fleet worker reader epoch=3
+[init -> runtime -> manager] Fleet reader ready epoch=3
+[init -> runtime -> fleet -> tasks] Fleet worker tasks epoch=1
+[init -> runtime -> manager] Fleet tasks ready epoch=1
+[init -> runtime -> fleet -> tasks] Report session label=tasks_ui -> call
+[init -> runtime -> fleet -> tally] standalone V8 12.2.281.28 role=svc_web
+[init -> runtime -> manager] Report session label=fleet -> tally -> control
+[init -> runtime -> manager] Report session label=fleet -> tally -> control
+[init -> runtime -> fleet -> tally] HTTP listening on port 80
+[init -> runtime -> fleet -> tally] Report session label=tally_ui -> call
+[init -> runtime -> records] Report session label=fleet -> tally -> call
+[init -> runtime -> fleet -> tally] Fleet worker tally epoch=2
+[init -> runtime -> manager] Fleet tally ready epoch=2
+[init -> runtime -> fleet -> tasks] Report session label=tasks_ui -> call
+[init -> runtime -> shell] DESK mounted fleet/tasks id=3
+[init -> runtime -> fleet -> tasks_ui] blink Studio view tasks instance=1 version=1 generation=0
+[init -> runtime -> fleet -> tally] Report session label=tally_ui -> call
+[init -> runtime -> shell] DESK mounted fleet/tally id=2
+[init -> runtime -> fleet -> tally_ui] blink Studio view tally instance=2 version=2 generation=0
+[init -> runtime -> manager] Fleet tasks rpc ok us=10569
+[init -> runtime -> fleet -> tasks_ui] blink Studio view tasks instance=1 version=1 generation=1
+[init -> runtime -> manager] Fleet tally rpc ok us=6901
+[init -> runtime -> manager] Fleet reader Observed total 8
+[init -> runtime -> manager] Fleet reader rpc ok us=13313
+[init -> runtime -> fleet -> tally_ui] blink Studio view tally instance=2 version=2 generation=1

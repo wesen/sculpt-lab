@@ -1,0 +1,92 @@
+[init -> runtime -> manager] standalone V8 12.2.281.28 role=svc_manager
+[init -> runtime -> records] SQLite {"integrity":"ok","version":"3.44.2","journal":"delete","count":0}
+[init -> runtime -> records] Report session label=manager -> call
+[init -> runtime -> manager] Report session label=fleet -> state
+[init -> runtime -> manager] Fleet ready packages=0
+[init -> runtime -> manager] Fleet tasks install version=1
+[init -> runtime -> manager] Fleet tally install version=1
+[init -> runtime -> manager] Fleet reader install version=1
+[init -> runtime -> manager] Fleet tasks start epoch=1
+[init -> runtime -> manager] Fleet tally start epoch=2
+[init -> runtime -> manager] Fleet reader start epoch=3
+[init -> runtime -> fleet -> tasks] standalone V8 12.2.281.28 role=svc_worker
+[init -> runtime -> manager] Report session label=fleet -> tasks -> control
+[init -> runtime -> manager] Report session label=fleet -> tasks -> control
+[init -> runtime -> fleet -> reader] standalone V8 12.2.281.28 role=svc_worker
+[init -> runtime -> manager] Report session label=fleet -> reader -> control
+[init -> runtime -> manager] Report session label=fleet -> reader -> control
+[init -> runtime -> records] Report session label=fleet -> tasks -> call
+[init -> runtime -> fleet -> reader] Fleet worker reader epoch=3
+[init -> runtime -> manager] Fleet reader ready epoch=3
+[init -> runtime -> fleet -> tasks] Fleet worker tasks epoch=1
+[init -> runtime -> manager] Fleet tasks ready epoch=1
+[init -> runtime -> fleet -> tasks] Report session label=tasks_ui -> call
+[init -> runtime -> fleet -> tally] standalone V8 12.2.281.28 role=svc_web
+[init -> runtime -> manager] Report session label=fleet -> tally -> control
+[init -> runtime -> manager] Report session label=fleet -> tally -> control
+[init -> runtime -> fleet -> tally] HTTP listening on port 80
+[init -> runtime -> fleet -> tally] Report session label=tally_ui -> call
+[init -> runtime -> records] Report session label=fleet -> tally -> call
+[init -> runtime -> fleet -> tasks] Report session label=tasks_ui -> call
+[init -> runtime -> shell] DESK mounted fleet/tasks id=3
+[init -> runtime -> fleet -> tally] Fleet worker tally epoch=2
+[init -> runtime -> manager] Fleet tally ready epoch=2
+[init -> runtime -> fleet -> tasks_ui] blink Studio view tasks instance=1 version=1 generation=0
+[init -> runtime -> fleet -> tally] Report session label=tally_ui -> call
+[init -> runtime -> shell] DESK mounted fleet/tally id=2
+[init -> runtime -> fleet -> tally_ui] blink Studio view tally instance=2 version=1 generation=0
+[init -> runtime -> manager] Fleet tasks rpc ok us=31170
+[init -> runtime -> fleet -> tasks_ui] blink Studio view tasks instance=1 version=1 generation=1
+[init -> runtime -> manager] Fleet tasks rpc ok us=35717
+[init -> runtime -> fleet -> tasks_ui] blink Studio view tasks instance=1 version=1 generation=2
+[init -> runtime -> manager] Fleet tasks rpc ok us=46783
+[init -> runtime -> fleet -> tasks_ui] blink Studio view tasks instance=1 version=1 generation=3
+[init -> runtime -> manager] Fleet tally rpc ok us=27900
+[init -> runtime -> fleet -> tally_ui] blink Studio view tally instance=2 version=1 generation=1
+[init -> runtime -> manager] Fleet tally rpc ok us=54708
+[init -> runtime -> fleet -> tally_ui] blink Studio view tally instance=2 version=1 generation=2
+[init -> runtime -> manager] Fleet tally rpc ok us=30759
+[init -> runtime -> fleet -> tally_ui] blink Studio view tally instance=2 version=1 generation=3
+[init -> runtime -> manager] Fleet tally rpc ok us=7032
+[init -> runtime -> manager] Fleet reader Observed total 3
+[init -> runtime -> manager] Fleet reader rpc ok us=14462
+[init -> runtime -> fleet -> tally_ui] blink Studio view tally instance=2 version=1 generation=4
+[init -> runtime -> manager] Fleet reader rpc grant us=1200
+[init -> runtime -> manager] Fleet error grant
+[init -> runtime -> manager] Fleet error argument type
+[init -> runtime -> manager] Fleet error incompatible replacement
+[init -> runtime -> manager] Fleet tally reload version=2
+[init -> runtime -> fleet -> tally_ui] blink Studio view tally instance=3 version=2 generation=5
+[init -> runtime -> manager] Fleet tally rpc ok us=42122
+[init -> runtime -> fleet -> tally_ui] blink Studio view tally instance=3 version=2 generation=6
+[init -> runtime -> manager] Fleet tally rpc ok us=10676
+[init -> runtime -> manager] Fleet reader Observed total 8
+[init -> runtime -> manager] Fleet reader rpc ok us=22867
+[init -> runtime -> fleet -> tally_ui] blink Studio view tally instance=3 version=2 generation=7
+[init -> runtime -> manager] Fleet tally retired epoch=2
+[init -> runtime -> manager] Fleet tally restart epoch=4
+[init -> runtime -> shell] DESK removed fleet/tally id=2
+[init -> runtime -> manager] Fleet tasks rpc ok us=36550
+[init -> runtime -> fleet -> tasks_ui] blink Studio view tasks instance=1 version=1 generation=4
+[init -> runtime -> fleet -> tally] standalone V8 12.2.281.28 role=svc_web
+[init -> runtime -> manager] Report session label=fleet -> tally -> control
+[init -> runtime -> manager] Report session label=fleet -> tally -> control
+[init -> runtime -> fleet -> tally] HTTP listening on port 80
+[init -> runtime -> fleet -> tally] Report session label=tally_ui -> call
+[init -> runtime -> records] Report session label=fleet -> tally -> call
+[init -> runtime -> fleet -> tally] Fleet worker tally epoch=4
+[init -> runtime -> manager] Fleet tally ready epoch=4
+[init -> runtime -> fleet -> tally] Report session label=tally_ui -> call
+[init -> runtime -> shell] DESK mounted fleet/tally id=4
+[init -> runtime -> fleet -> tally_ui] blink Studio view tally instance=4 version=2 generation=0
+[init -> runtime -> manager] Fleet tally rpc ok us=6345
+[init -> runtime -> manager] Fleet reader Observed total 8
+[init -> runtime -> manager] Fleet reader rpc ok us=12717
+[init -> runtime -> fleet -> tally_ui] blink Studio view tally instance=4 version=2 generation=1
+[init -> runtime -> manager] Fleet tally retired epoch=4
+[init -> runtime -> manager] Fleet tally stop epoch=0
+[init -> runtime -> shell] DESK removed fleet/tally id=4
+[init -> runtime -> manager] Fleet reader rpc unknown export us=999
+[init -> runtime -> manager] Fleet error unknown export
+[init -> runtime -> manager] Fleet tasks rpc ok us=5107
+[init -> runtime -> fleet -> tasks_ui] blink Studio view tasks instance=1 version=1 generation=5

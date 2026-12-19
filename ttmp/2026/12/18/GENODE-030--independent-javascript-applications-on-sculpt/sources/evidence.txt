@@ -1,0 +1,39 @@
+base-hw, x86_64, KVM, 2 virtual CPUs, 12288 MiB, prepared source checkout
+fe8cbb5ae4126fe4fe711cec2d25dc2e834ed6d8
+blink_window NEEDED expat.lib.so ld.lib.so libc.lib.so libm.lib.so nss3.lib.so stdcxx.lib.so
+desktop_shell NEEDED expat.lib.so ld.lib.so libc.lib.so libm.lib.so nss3.lib.so stdcxx.lib.so
+js_service NEEDED ld.lib.so libc.lib.so libm.lib.so stdcxx.lib.so
+Checked 28 ELF files and all depot paths for Qt
+0c51d4faa0be27a197e213150937976a225fdd1cca5abe1243e6c1beb03c2812  fleet.img
+fleet readback verified
+8cf1df7dd0909b7737234c1e41a9e953237bb8b1c4eaa83978eccfa9b7d46488  depot/lab/bin/x86_64/js_service/local/js_service
+9a6fb6923c6aab77ad90f01c4fbc1c2751beccdfe29b60175228e6e8a5019d02  depot/lab/bin/x86_64/records/local/records
+da7b0a771828428833dc879e6a5c148e42de794307fb6298018b266b6a8106c0  depot/lab/bin/x86_64/blink_window/local/blink_window
+b06a5a56a8d9fb8b82ad8af7bc34e5f640fc43dfd5bab8417781eebe488b4f38  depot/lab/bin/x86_64/desktop_shell/local/desktop_shell
+First boot
+Catalog []
+Launch {'id': 'tasks', 'title': 'Tasks', 'version': 1, 'epoch': 1, 'state': 'starting', 'window': True}
+Launch {'id': 'tally', 'title': 'Tally', 'version': 1, 'epoch': 2, 'state': 'starting', 'window': True}
+Launch {'id': 'reader', 'title': 'Reader', 'version': 1, 'epoch': 3, 'state': 'starting', 'window': False}
+initial {'reader': 5, 'tally_ui': 4, 'tally': 3, 'tasks_ui': 2, 'tasks': 1}
+Allowed reader to call tally.total, denied tally.count and non-null count argument
+Reader logs ['1847728 install version=1', '2199694 start epoch=3', '3731650 ready epoch=3', '6925853 Observed total 3', '6929941 rpc ok us=14462', '7074468 rpc grant us=1200']
+Tally profile {'completed': 4, 'failed': 0, 'totalUs': 120399, 'lastUs': 7032}
+HTTP {'id': 'tally', 'version': 1, 'state': {'total': 3, 'clicks': 3}}
+Reload to native view log ms 666
+live {'reader': 5, 'tally_ui': 4, 'tally': 3, 'tasks_ui': 2, 'tasks': 1}
+Restart {'id': 'tally', 'title': 'Tally', 'version': 2, 'epoch': 4, 'state': 'starting', 'window': True}
+restart {'tally_ui': 7, 'tally': 6, 'reader': 5, 'tasks_ui': 2, 'tasks': 1}
+HTTP after restart {'id': 'tally', 'version': 2, 'state': {'total': 8, 'clicks': 0}}
+stopped {'reader': 5, 'tasks_ui': 2, 'tasks': 1}
+PASS initial
+COMPLETE
+Cold recovery
+Catalog [{'id': 'reader', 'title': 'Reader', 'version': 1, 'epoch': 0, 'state': 'stopped', 'window': False}, {'id': 'tally', 'title': 'Tally', 'version': 2, 'epoch': 0, 'state': 'stopped', 'window': True}, {'id': 'tasks', 'title': 'Tasks', 'version': 1, 'epoch': 0, 'state': 'stopped', 'window': True}]
+Launch {'id': 'tasks', 'title': 'Tasks', 'version': 1, 'epoch': 1, 'state': 'starting', 'window': True}
+Launch {'id': 'tally', 'title': 'Tally', 'version': 2, 'epoch': 2, 'state': 'starting', 'window': True}
+Launch {'id': 'reader', 'title': 'Reader', 'version': 1, 'epoch': 3, 'state': 'starting', 'window': False}
+initial {'reader': 5, 'tally_ui': 4, 'tally': 3, 'tasks_ui': 2, 'tasks': 1}
+HTTP after cold boot {'id': 'tally', 'version': 2, 'state': {'total': 8, 'clicks': 0}}
+PASS cold recovery
+COMPLETE

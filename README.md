@@ -136,3 +136,45 @@ The [replay scripts](ttmp/2026/12/18/GENODE-029--hot-reloading-javascript-and-ht
 ```sh
 python3 -B "$TICKETS"/../17/GENODE-006--*/scripts/04-monitor.py demo29 quit
 ```
+
+## Running independent applications on Atlas
+
+The **fleet** experiment runs two graphical applications and a headless service at the same time. Each service has its own Genode child, address space, V8 isolate and resource budget. Tasks and Tally each have a separate Blink child. Reader can call Tally's exported total method. The manager denies Reader access to the count mutation.
+
+![Independent Tasks and Tally windows on the same Atlas desktop](ttmp/2026/12/18/GENODE-030--independent-javascript-applications-on-sculpt/sources/live.png)
+
+Read the [implementation guide](guides/30.md), [source](genode/repos/gems/experiments/workspace/studio/fleet/), [test scripts](ttmp/2026/12/18/GENODE-030--independent-javascript-applications-on-sculpt/scripts/) and [guest measurements](ttmp/2026/12/18/GENODE-030--independent-javascript-applications-on-sculpt/sources/evidence.txt). The tested profile gives fleet 5 GiB and 12,288 capabilities. Each Blink child has a 2 GiB and 3,072 capability allowance. The measured use is in the [init report](ttmp/2026/12/18/GENODE-030--independent-javascript-applications-on-sculpt/sources/live.txt).
+
+Use a prepared Studio checkout with the source-built standalone V8 and Blink archives, Atlas packages, build directories, pnpm dependencies and lab toolchain already present. Run from the Genode source root with `TICKETS` set to the absolute path of this repository's `ttmp/2026/12/18`. The build uses the existing depot and a separate image directory on disk. It needs an idle build tree. Keep the backing image unchanged while an overlay depends on it.
+
+```sh
+scripts=$(echo "$TICKETS"/GENODE-030--*/scripts)
+app=repos/gems/experiments/workspace/studio
+tmux new-session -d -s build-fleet "bash '$scripts/01-build.sh'"
+# After readback succeeds, use an unused overlay name.
+tmux new-session -d -s fleet30 "bash '$scripts/02-boot.sh' fleet fleet30 my-desktop"
+# Wait for Fleet ready in the serial trace, then install once.
+for id in tasks tally reader; do
+    "$app/studio" install "$app/apps/$id"
+    "$app/studio" start "$id"
+done
+"$app/studio" list
+```
+
+The headless QEMU launcher uses KVM, 12 GiB and two virtual CPUs. The default CLI socket is `../fleet30.operator`. When all three services report ready, use the following commands.
+
+```sh
+"$app/studio" call tasks add '"Check the task list"'
+"$app/studio" call tally count null
+"$app/studio" discover reader
+"$app/studio" call reader read null
+"$app/studio" logs reader
+"$app/studio" profile tally
+"$app/studio" inspect tasks
+curl http://127.0.0.1:8082/
+"$app/studio" restart tally
+```
+
+The HTTP endpoint returns Tally's JSON snapshot. To view the desktop, the [monitor tool](ttmp/2026/12/17/GENODE-006--blink-in-a-native-genode-window/scripts/04-monitor.py) accepts `fleet30 'sendkey f12' wait:1 shot:desktop` to dismiss Sculpt's initial component overlay and save a frame. The same tool accepts `fleet30 quit`. Use `studio stop tally` to withdraw one application. Use `studio reload DIRECTORY` for a trusted compatible package with a higher release version. The [automated replay](ttmp/2026/12/18/GENODE-030--independent-javascript-applications-on-sculpt/scripts/06-replay.py) builds a replacement, tests a rejected permission change, compares child IDs and exercises a second boot on the same disk.
+
+Install only trusted local packages. The operator socket controls execution in the guest. This experiment handles normal lifecycle changes. It does not implement automatic crash recovery, package signing or migrations.

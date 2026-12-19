@@ -5,7 +5,7 @@ import {Provider,useSelector} from 'react-redux'
 import {configureStore,createSlice,type PayloadAction} from '@reduxjs/toolkit'
 import {createApi,fakeBaseQuery} from '@reduxjs/toolkit/query/react'
 import {Layers} from 'lucide-react'
-type Snapshot={choices:{id:string,title:string}[],instance:number,generation:number,title:string,id:string,version:number,
+type Snapshot={independent?:boolean,choices:{id:string,title:string}[],instance:number,generation:number,title:string,id:string,version:number,
   state:unknown,view:string,html:string,css:string}
 type Reply=Snapshot|{error:string}
 const local=typeof genode!=='undefined'
@@ -62,7 +62,7 @@ function Studio(){
   const View=useMemo(()=>s?new Function('React',s.view)(React):null,[s?.view])
   const act=(method:string,args?:object)=>run({op:'act',method,args,instance:s?.instance}).unwrap()
   return <main>
-    <header><Layers size={23}/>Studio<i/>{s&&<>
+    <header><Layers size={23}/>Studio<i/>{s?.independent?<b>{s.title}</b>:s&&<>
       <select aria-label="Application" value={s.id} disabled={busy}
         onChange={e=>run({op:'launch',id:e.target.value,instance:s.instance})}>
         {s.choices.map(c=><option key={c.id} value={c.id}>{c.title}</option>)}

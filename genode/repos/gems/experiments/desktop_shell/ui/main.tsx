@@ -3,7 +3,7 @@ import {Components, initialInspector, matches, type Inspector, type Child} from 
 import {createRoot} from 'react-dom/client'
 import {flushSync} from 'react-dom'
 import {configureStore, createSlice, type PayloadAction} from '@reduxjs/toolkit'
-import {ArrowUpRight, Check, ChevronDown, Globe2, LayoutGrid, LibraryBig, Minus, NotebookPen, PencilLine, Search, X, Columns2, Network} from 'lucide-react'
+import {AppWindow, ArrowUpRight, Check, ChevronDown, Globe2, LayoutGrid, LibraryBig, ListChecks, Minus, NotebookPen, PencilLine, Search, Tally5, X, Columns2, Network} from 'lucide-react'
 
 declare const STUDIO: boolean
 declare const genode: {
@@ -19,8 +19,20 @@ const apps = {
   notes: {name:typeof STUDIO!=='undefined'&&STUDIO?'Studio':'Notes', desc:typeof STUDIO!=='undefined'&&STUDIO?'JavaScript applications':'Write a local document', Icon:NotebookPen, x:560, y:140},
   pad: {name:'Sketch', desc:'Draw on a resizable canvas', Icon:PencilLine, x:630, y:250}
 }
-type Entry = {id:number, app:keyof typeof apps, w:number, h:number}
-type Win = Entry & {x:number, y:number, hidden:boolean}
+type Entry = {id:number, app:keyof typeof apps | `fleet/${string}`, w:number, h:number}
+type Win = Entry & {x:number, y:number, hidden:boolean, slot?:number}
+function info({app,w,h,slot=0}:Entry & {slot?:number}) {
+  if(app in apps) return apps[app as keyof typeof apps]
+  const id=app.slice('fleet/'.length)
+  const name=id[0].toUpperCase()+id.slice(1).replaceAll('_',' ')
+  const Icon=id==='tasks'?ListChecks:id==='tally'?Tally5:AppWindow
+  // Two columns separated by a header inset on each side of the midline.
+  // Cascade subsequent rows by one title bar, keeping controls on screen.
+  const x=slot%2===0 ? innerWidth/2-12-w : innerWidth/2+12
+  const y=(innerHeight-h-34)/2 + 34*Math.floor(slot/2)
+  return {name,Icon,desc:'Studio · '+id,
+    x:Math.max(0,Math.min(x,innerWidth-w)),y:Math.max(42,Math.min(y,innerHeight-34))}
+}
 type Snapshot = {serial:number, windows:Entry[],activate?:number}
 type State = {serial:number, stack:Win[], menu:boolean, query:string, inspector?:Inspector}
 const initial:State = {serial:0, stack:[], menu:false, query:''}
@@ -37,8 +49,15 @@ const desktop = createSlice({
       state.stack=state.stack.filter(w=>byId.has(w.id))
       for (const w of state.stack) Object.assign(w,byId.get(w.id))
       for(const e of payload.windows) if(!state.stack.some(w=>w.id===e.id)) {
-        const {x,y}=apps[e.app]
-        state.stack.push({...e,x,y,hidden:e.app==='pad'})
+        // A restarting component has a new WM handle. Reuse the vacant
+        // position without moving other running applications.
+        let slot:number|undefined
+        if(e.app.startsWith('fleet/')){
+          slot=0
+          while(state.stack.some(w=>w.slot===slot))slot++
+        }
+        const {x,y}=info({...e,slot})
+        state.stack.push({...e,x,y,slot,hidden:e.app==='pad'})
       }
     },
     activate(state,{payload:id}:PayloadAction<number>) {
@@ -56,7 +75,8 @@ const desktop = createSlice({
     },
     arrange(state) {
       for(const w of state.stack) {
-        w.x=apps[w.app].x; w.y=apps[w.app].y
+        const {x,y}=info(w)
+        w.x=x; w.y=y
         w.hidden=w.app==='pad'
       }
       state.menu=false
@@ -78,7 +98,7 @@ const root=createRoot(document.getElementById('folio')!)
 let drag:{id:number,dx:number,dy:number,resize:boolean}|undefined
 let outline:{x:number,y:number,w:number,h:number}|undefined
 const active=(s:State)=>s.stack.findLast(w=>!w.hidden)?.id || 0
-const available=(s:State)=>s.stack.filter(w=>apps[w.app].name.toLowerCase().includes(s.query.toLowerCase()))
+const available=(s:State)=>s.stack.filter(w=>info(w).name.toLowerCase().includes(s.query.toLowerCase()))
 const send=(id:number,w:number,h:number)=>genode.request(
   'request | serial: '+store.getState().serial+' | id: '+id+' | width: '+w+' | height: '+h+'\n-\n')
 function apply(a:ReturnType<(typeof action)[keyof typeof action]>) {
@@ -155,18 +175,18 @@ window.addEventListener('keydown',e=>{
 })
 function Desktop({state:s}:{state:State}) {
   const current=active(s)
-  const tasks=[...s.stack].sort((a,b)=>apps[a.app].x-apps[b.app].x)
+  const tasks=[...s.stack].sort((a,b)=>info(a).x-info(b).x)
   return <main onMouseDown={e=>{if(e.target===e.currentTarget) apply(action.menu(false))}}>
     <div className="wall"><LayoutGrid/><b>Atlas</b><span>Genode desktop</span></div>
     {s.stack.map(w=>{
       if(w.hidden) return null
-      const {Icon,name}=apps[w.app]
+      const {Icon,name}=info(w)
       return <article key={w.id} style={{left:w.x,top:w.y,width:w.w}} className={current===w.id?'front':''}>
         <header data-layer="0" onMouseDown={e=>start(e,w)} onDoubleClick={()=>apply(action.arrange())}>
           <Icon/><b>{name}</b>
           <span className="geometry">{w.w} × {w.h}</span>
           <button aria-label={'Minimize '+name} onMouseDown={e=>e.stopPropagation()} onClick={()=>apply(action.hide(w.id))}><Minus/></button>
-          {w.app!=='folio' && <button aria-label={'Close '+name} onMouseDown={e=>e.stopPropagation()} onClick={()=>send(w.id,0,0)}><X/></button>}
+          {w.slot===undefined && w.app!=='folio' && <button aria-label={'Close '+name} onMouseDown={e=>e.stopPropagation()} onClick={()=>send(w.id,0,0)}><X/></button>}
         </header>
         <section style={{height:w.h}} data-layer={w.id} onMouseDown={()=>apply(action.activate(w.id))}/>
         <i className="line" data-layer="0"/>
@@ -180,7 +200,7 @@ function Desktop({state:s}:{state:State}) {
     <nav data-layer="0">
       <button className="home" aria-label="Applications" onClick={()=>{if(s.inspector) inspect(null);apply(action.menu(!s.menu))}}><LayoutGrid/> Atlas <ChevronDown/></button>
       <div className="tasks">{tasks.map(w=>{
-        const {Icon,name}=apps[w.app]
+        const {Icon,name}=info(w)
         return <button key={w.id} className={w.hidden?'idle':w.id===current?'selected':''}
           onClick={()=>{if(s.inspector) inspect(null);apply(!w.hidden && current===w.id && !s.menu && !s.inspector?action.hide(w.id):action.activate(w.id))}}>
           <Icon/>{name}<i/>
@@ -194,7 +214,7 @@ function Desktop({state:s}:{state:State}) {
       <div className="search"><Search/>{s.query || 'Find an application'}<kbd>Esc</kbd></div>
       <small>Applications</small>
       {available(s).map(w=>{
-        const {Icon,name,desc}=apps[w.app]
+        const {Icon,name,desc}=info(w)
         return <button key={w.id} onClick={()=>apply(action.activate(w.id))}>
           <Icon/><span><b>{name}</b>{desc}</span>{w.id===current?<Check/>:<ArrowUpRight/>}
         </button>

@@ -1,0 +1,28 @@
+manager Fleet ready packages=0
+manager Fleet tasks install version=1
+manager Fleet tasks start epoch=2
+tasks Fleet worker tasks epoch=2
+manager Fleet tasks ready epoch=2
+manager Fleet tally install version=1
+manager Fleet tally start epoch=4
+tally Fleet worker tally epoch=4
+manager Fleet tally ready epoch=4
+manager Fleet reader install version=1
+manager Fleet reader start epoch=6
+reader Fleet worker reader epoch=6
+manager Fleet reader ready epoch=6
+manager Fleet tasks rpc ok us=785
+manager Fleet tally rpc ok us=417
+manager Fleet tally rpc ok us=237
+manager Fleet reader rpc ok us=1340
+manager Fleet reader rpc grant us=373
+manager Fleet error grant
+manager Fleet error argument type
+manager Fleet tally reload version=2
+manager Fleet tally rpc ok us=5750
+manager Fleet tally rpc ok us=201
+manager Fleet reader rpc ok us=860
+manager Fleet tally retired epoch=4
+manager Fleet tally stop epoch=0
+manager Fleet tasks rpc ok us=144
+PASS isolated contexts, grant, type, relay, reload and stop

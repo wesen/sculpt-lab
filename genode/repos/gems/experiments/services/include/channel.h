@@ -2,6 +2,7 @@
 #include <base/attached_dataspace.h>
 #include <base/attached_ram_dataspace.h>
 #include <base/heap.h>
+#include <base/session_label.h>
 #include <libc/component.h>
 #include <report_session/connection.h>
 #include <root/component.h>
@@ -23,6 +24,7 @@ struct Session : Rpc_object<Report::Session> {
     Link link { *this };
     List<Link> &sessions;
     Handler &handler;
+    Session_label const label;
     Attached_ram_dataspace data;
     Signal_context_capability ready {};
     unsigned &sequence, token = 0;
@@ -39,8 +41,8 @@ struct Session : Rpc_object<Report::Session> {
         });
     }
     Signal_handler<Session> work;
-    Session(Env &env, List<Link> &list, Handler &h, unsigned &seq)
-    : sessions(list), handler(h), data(env.ram(),env.rm(),capacity),
+    Session(Env &env, List<Link> &list, Handler &h, unsigned &seq, Session_label const &name)
+    : sessions(list), handler(h), label(name), data(env.ram(),env.rm(),capacity),
       sequence(seq), work(env.ep(), *this, &Session::dispatch) { sessions.insert(&link); }
     ~Session() { sessions.remove(&link); }
 
@@ -84,7 +86,22 @@ struct Root : Root_component<Session> {
             throw Service_denied();
         if (Arg_string::find_arg(args,"ram_quota").aligned_size()<capacity)
             throw Insufficient_ram_quota();
-        return *new (md_alloc()) Session(env,sessions,handler,sequence);
+        auto const label = label_from_args(args);
+        Genode::log("Report session label=",label);
+        return *new (md_alloc()) Session(env,sessions,handler,sequence,label);
+    }
+    Session_label request_label(unsigned token) const {
+        for (auto *l=sessions.first(); l; l=l->next()) {
+            auto const &s=l->session;
+            if (s.phase==Session::RUNNING && s.token==token) return s.label;
+        }
+        return Session_label();
+    }
+    void consumed(unsigned token) {
+        for (auto *l=sessions.first(); l; l=l->next()) {
+            auto &s=l->session;
+            if (s.phase==Session::RUNNING && s.token==token) s.phase=Session::IDLE;
+        }
     }
     std::string generation {"0"};
     void watch(unsigned token,std::string const &seen) {
@@ -125,8 +142,8 @@ struct Client {
         });
     }
     Signal_handler<Client> signal;
-    Client(Env &e, Handler &h)
-    : handler(h),connection(e,"call",capacity),data(e.rm(),connection.dataspace()),
+    Client(Env &e, Handler &h, char const *label="call")
+    : handler(h),connection(e,label,capacity),data(e.rm(),connection.dataspace()),
       signal(e.ep(),*this,&Client::receive) { connection.response_sigh(signal); }
     bool send(std::string const &text) {
         if (pending || text.empty() || text.size()>capacity || text.size()>data.size()) return false;

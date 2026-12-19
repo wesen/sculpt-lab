@@ -1,0 +1,25 @@
+{
+  "id": "reader",
+  "title": "Reader",
+  "version": 1,
+  "database": "none",
+  "window": false,
+  "network": false,
+  "resources": {
+    "ram": 64,
+    "caps": 1024
+  },
+  "imports": [
+    "tally.total"
+  ],
+  "exports": {
+    "read": {
+      "args": "null",
+      "result": "number"
+    },
+    "forbidden": {
+      "args": "null",
+      "result": "number"
+    }
+  }
+}

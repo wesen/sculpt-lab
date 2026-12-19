@@ -10,7 +10,8 @@ struct Records : Channel::Handler {
     void request(unsigned id,std::string const &value) override {
         try {
             auto start=timer.elapsed_us();
-            auto result=database.run(value);
+            auto const caller=root->request_label(id);
+            auto result=database.run(value,caller.string());
             auto elapsed=timer.elapsed_us()-start;
             // Every database result is a nonempty JSON object.
             result.insert(1,"\"storageUs\":"+std::to_string(elapsed)+",");

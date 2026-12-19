@@ -2,10 +2,12 @@
 #include <sqlite3.h>
 #include <memory>
 #include <string>
+#include <string_view>
 
 class Database {
     sqlite3 *db = nullptr;
     using Text = std::string;
+    Text directory {};
     using Statement = std::unique_ptr<sqlite3_stmt,decltype(&sqlite3_finalize)>;
     void check(int rc) const { if (rc!=SQLITE_OK) throw rc; }
     void exec(char const *sql) { check(sqlite3_exec(db,sql,nullptr,nullptr,nullptr)); }
@@ -25,16 +27,16 @@ class Database {
         if (rc!=SQLITE_DONE) throw rc;
         return value;
     }
-    // Only the trusted service host can construct an SDK database request.
-    Text sdk(Text const &r) {
-        auto name=scalar("SELECT json_extract(?1,'$.name')",r);
+    Text sdk(Text const &r, Text const &owner) {
+        // Only the original Studio supervisor selects a database in JSON.
+        auto name=owner.empty()?scalar("SELECT json_extract(?1,'$.name')",r):owner;
         if (name.empty() || name.size()>32 ||
             name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_")!=Text::npos)
             return R"({"error":"database name"})";
         auto sql=scalar("SELECT json_extract(?1,'$.sql')",r);
         auto args=scalar("SELECT json_extract(?1,'$.args')",r);
         Database file;
-        check(sqlite3_open(("/data/app-"+name+".db").c_str(),&file.db));
+        check(sqlite3_open((directory+"app-"+name+".db").c_str(),&file.db));
         sqlite3_limit(file.db,SQLITE_LIMIT_ATTACHED,0);
         file.exec("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL;");
         if (scalar("SELECT json_extract(?1,'$.init')",r)=="1") {
@@ -59,6 +61,8 @@ public:
     Database &operator=(Database const &)=delete;
     ~Database() { if(db) sqlite3_close(db); }
     void open(char const *path) {
+        directory=path;
+        directory.resize(directory.find_last_of('/')+1);
         check(sqlite3_open(path,&db));
         exec("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA temp_store=MEMORY;");
         exec(R"SQL(
@@ -78,10 +82,27 @@ public:
         )SQL");
     }
     char const *error() const { return sqlite3_errmsg(db); }
-    Text run(Text const &r) {
+    // A null label is reserved for the in-process startup check and host model.
+    Text run(Text const &r, char const *caller=nullptr) {
+        Text owner;
+        std::string_view label=caller ? caller : "";
+        if (caller) {
+            constexpr std::string_view prefix="fleet -> ", suffix=" -> call";
+            if (label=="manager -> call") owner="_studio";
+            else if (label.starts_with(prefix)) {
+                label.remove_prefix(prefix.size());
+                if (label.ends_with(suffix)) label.remove_suffix(suffix.size());
+                // App identifiers begin with a letter. The catalog starts with '_'.
+                if (label.empty() || label.front()<'a' || label.front()>'z')
+                    return R"({"error":"database route"})";
+                owner=label;
+            } else if (label!="application -> call" && label!="alpha -> call" && label!="beta -> call")
+                return R"({"error":"database route"})";
+        }
         if (scalar("SELECT json_valid(?1)",r)!="1") return R"({"error":"invalid"})";
         auto op=scalar("SELECT coalesce(json_extract(?1,'$.op'),'')",r);
-        if (op=="sdk") return sdk(r);
+        if (op=="sdk" && (!owner.empty() || label=="application -> call")) return sdk(r,owner);
+        if (!owner.empty()) return R"({"error":"database operation"})";
         if (op=="get") return read(r);
         if (op=="check") {
             return scalar(R"SQL(SELECT json_object('integrity',(SELECT integrity_check FROM pragma_integrity_check LIMIT 1),

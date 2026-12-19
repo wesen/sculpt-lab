@@ -7,6 +7,7 @@ export PATH="$PWD/build/venv/bin:$PWD/build/utils/usr/bin:/usr/local/bin:/usr/bi
 profile=atlas
 stage=/dev/shm/desk19/pack
 case ${1:-} in
+  fleet) profile=fleet;stage=$(realpath "$here"/../../GENODE-030--*/sources/local)/pack;;
   notes|notes-test) profile=$1; stage=/dev/shm/genode18;;
   channel|notebook|studio) profile=$1; stage=/dev/shm/genode21;;
   '') repos/gems/experiments/desktop_shell/stage;;

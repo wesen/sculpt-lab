@@ -1,1 +1,23 @@
-{"id":"tasks","title":"Tasks","version":1,"database":"private"}
+{
+  "id": "tasks",
+  "title": "Tasks",
+  "version": 1,
+  "database": "private",
+  "window": true,
+  "network": false,
+  "resources": {
+    "ram": 64,
+    "caps": 1024
+  },
+  "imports": [],
+  "exports": {
+    "size": {
+      "args": "null",
+      "result": "number"
+    },
+    "add": {
+      "args": "string",
+      "result": "number"
+    }
+  }
+}

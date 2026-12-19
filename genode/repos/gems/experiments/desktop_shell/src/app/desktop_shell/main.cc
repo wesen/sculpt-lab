@@ -20,9 +20,30 @@ using Area = Gui::Area;
 
 struct Window {
     unsigned id, w, h;
-    char const *app;
+    std::string app;
     bool mounted;
 };
+
+/* Only accept the direct UI child of the fleet init. Names use the Studio
+   manifest alphabet. A package called pad must never inherit Sketch's role. */
+static std::string application(std::string label)
+{
+    if (label == "browser ->") return "web";
+    if (label == "panel ->")   return "folio";
+    if (label == "notes ->")   return "notes";
+    if (label == "pad ->")     return "pad";
+
+    constexpr char prefix[] = "fleet -> ";
+    if (!label.starts_with(prefix)) return {};
+    label.erase(0, sizeof(prefix)-1);
+    if (label.ends_with(" ->")) label.resize(label.size()-3);
+    if (!label.ends_with("_ui")) return {};
+    label.resize(label.size()-3);
+    if (label.empty() || label.size()>32 || label[0]<'a' || label[0]>'z' ||
+        label.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") != std::string::npos)
+        return {};
+    return "fleet/" + label;
+}
 
 struct Layer {
     unsigned id;
@@ -64,7 +85,7 @@ struct Desktop : Document_input {
             case Result::OUT_OF_CAPS: decor.upgrade_caps(2); continue;
             case Result::INVALID: warning("DESK stale mount ", w.id); return false;
             case Result::OK:
-                log("DESK mounted ",w.app," id=",w.id);
+                log("DESK mounted ",w.app.c_str()," id=",w.id);
                 w.mounted = true;
                 return true;
             }
@@ -202,7 +223,7 @@ struct Desktop : Document_input {
         auto win = lookup(id);
         if (!win || node.attribute_value("serial",0u) != serial) return;
         unsigned w = node.attribute_value("width",0u), h = node.attribute_value("height",0u);
-        if ((w || h) && (std::strcmp(win->app,"pad") || !w || !h || w>screen.w || h>screen.h)) return;
+        if ((w || h) && (win->app!="pad" || !w || !h || w>screen.w || h>screen.h)) return;
         log("DESK request id=",id," size=",w,"x",h);
         resize.generate([&] (Generator &g) {
             g.node("window",[&] {
@@ -228,11 +249,10 @@ struct Desktop : Document_input {
             list.node().for_each_sub_node("window",[&] (Node const &n) {
                 unsigned id = n.attribute_value("id",0u);
                 auto label = n.attribute_value("label",String<96>());
-                char const *app = label == "browser ->" ? "web" : label == "panel ->" ? "folio" :
-                                  label == "notes ->" ? "notes" : label == "pad ->" ? "pad" : nullptr;
+                auto const app = application(label.string());
                 unsigned w = n.attribute_value("width",0u), h = n.attribute_value("height",0u);
                 log("DESK registered ",label," id=",id," ",w,"x",h);
-                if (!id || !app || !w || !h || w>screen.w || h>screen.h) return;
+                if (!id || app.empty() || !w || !h || w>screen.w || h>screen.h) return;
                 if (!next.empty()) data += ",";
                 auto prior = lookup(id);
                 next.push_back({id,w,h,app,prior && prior->mounted});
@@ -241,7 +261,10 @@ struct Desktop : Document_input {
             });
             windows.swap(next);
             for (auto const &old : next)
-                if (old.mounted && !lookup(old.id)) decor.release_view_id(Id{old.id});
+                if (!lookup(old.id)) {
+                    if (old.mounted) decor.release_view_id(Id{old.id});
+                    log("DESK removed ",old.app.c_str()," id=",old.id);
+                }
             data += "],\"activate\":" + std::to_string(list.node().attribute_value("activate",0u)) + "}";
             blink_state("windows",data.data(),data.size());
             flush();

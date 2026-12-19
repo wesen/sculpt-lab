@@ -6,7 +6,7 @@ const read=path=>readFile(path,'utf8')
 const dir=process.argv[2]||'studio/apps/tasks'
 const file=name=>read(join(dir,name))
 const meta=JSON.parse(await file('manifest.json'))
-if(!/^[a-z][a-z0-9_]{0,31}$/.test(meta.id)||meta.database!=='private'||
+if(!/^[a-z][a-z0-9_]{0,31}$/.test(meta.id)||!['private','none'].includes(meta.database)||
    !Number.isSafeInteger(meta.version)||meta.version<1||typeof meta.title!=='string'||!meta.title.trim())
   throw Error('invalid application manifest')
 async function compile(name){
@@ -14,9 +14,10 @@ async function compile(name){
     globalName:'StudioModule',minify:true,jsx:'transform',tsconfigRaw:{compilerOptions:{jsx:'react'}},target:'chrome122'})
   return result.outputFiles[0].text+'\nreturn StudioModule.default'
 }
-const pkg={...meta,service:await compile('service.ts'),view:await compile('view.tsx'),
-  html:await file('header.html'),css:await file('style.css'),schema:await file('schema.sql')}
-for(const code of [pkg.service,pkg.view])if(typeof new Function('React',code)()!=='function')
+const pkg={...meta,service:await compile('service.ts'),view:meta.window===false?'':await compile('view.tsx'),
+  html:meta.window===false?'':await file('header.html'),css:meta.window===false?'':await file('style.css'),
+  schema:meta.database==='none'?'':await file('schema.sql')}
+for(const code of (meta.window===false?[pkg.service]:[pkg.service,pkg.view]))if(typeof new Function('React',code)()!=='function')
   throw Error('the module needs a default function')
 const json=JSON.stringify(pkg)
 // Reserve room for the largest serialized catalog envelope on the 64 KiB session.

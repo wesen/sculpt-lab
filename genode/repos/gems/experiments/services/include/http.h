@@ -13,6 +13,7 @@ struct Http {
     struct Handler { virtual void dispatch(char const *,std::string const &) = 0; };
     Handler &handler;
     bool const studio;
+    std::string const port;
     std::string generation {"0"};
     std::string const page = read_file("/index.html");
     Timer::Connection timer;
@@ -45,7 +46,7 @@ struct Http {
                 +std::to_string(body.size())+"\r\n\r\n"+body;
         }
         enum Result { MORE, BAD, COMPLETE };
-        Result parse(bool studio) {
+        Result parse(std::string const &port) {
             auto end=bytes.find("\r\n\r\n");
             if (end==std::string::npos) return bytes.size()>Channel::capacity ? BAD : MORE;
             auto line=bytes.find("\r\n");
@@ -86,7 +87,6 @@ struct Http {
                 auto dest=name=="host" ? &host : name=="origin" ? &origin : name=="content-type" ? &type : nullptr;
                 if (dest) { if (!dest->empty()) return BAD; *dest=value; }
             }
-            std::string const port=studio?":8081":":8080";
             if (host!="127.0.0.1"+port && host!="localhost"+port) return BAD;
             if (post && (!length || origin!="http://"+host || type!="application/json")) return BAD;
             if (!post && count) return BAD;
@@ -129,7 +129,7 @@ struct Http {
                 if (n<0 && (errno==EAGAIN || errno==EWOULDBLOCK)) continue;
                 if (n<=0) { p.release(); continue; }
                 p.bytes.append(buf,n);
-                switch (p.parse(studio)) {
+                switch (p.parse(port)) {
                 case Peer::BAD: p.respond(400,R"({"error":"request"})"); break;
                 case Peer::MORE: continue;
                 case Peer::COMPLETE: break;
@@ -159,8 +159,8 @@ struct Http {
     }
     void wake() { Libc::with_libc([&]{ poll(); }); timer.trigger_once(10000); }
     Genode::Signal_handler<Http> signal;
-    Http(Libc::Env &env,Handler &h,bool development)
-    : handler(h),studio(development),timer(env),signal(env.ep(),*this,&Http::wake) {
+    Http(Libc::Env &env,Handler &h,std::string const &role)
+    : handler(h),studio(role=="svc_gateway"),port(studio?":8081":role=="svc_web"?":8082":":8080"),timer(env),signal(env.ep(),*this,&Http::wake) {
         listener=socket(AF_INET,SOCK_STREAM,0);
         sockaddr_in addr {};
         addr.sin_family=AF_INET;
