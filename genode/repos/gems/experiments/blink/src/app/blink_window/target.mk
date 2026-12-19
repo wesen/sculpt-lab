@@ -13,3 +13,7 @@ CC_CXX_WARN_STRICT =
 EXT_OBJECTS += -Wl,--no-whole-archive $(DOCUMENT) -Wl,-Map,$(BLINK)/window.map
 
 $(TARGET): $(DOCUMENT)
+
+ifneq (,$(findstring -DFLEET_TRIM,$(CC_OPT_main)))
+EXT_OBJECTS += -Wl,--export-dynamic-symbol=malloc_conf
+endif

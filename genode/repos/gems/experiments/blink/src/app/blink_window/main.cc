@@ -7,6 +7,7 @@
 #include <base/attached_rom_dataspace.h>
 #include <gui_session/connection.h>
 #include <libc/component.h>
+#include <fleet_memory.h>
 #include "pool.h"
 #include <os/reporter.h>
 #include <cstdio>
@@ -64,13 +65,18 @@ struct Window : Document_input, Channel::Handler {
     Gui::Top_level_view view {gui};
 
     Genode::Constructible<Genode::Attached_ram_dataspace> raster;
+#ifdef FLEET_DIRECT_PAINT
+    static constexpr bool private_raster = false;
+#else
+    static constexpr bool private_raster = true;
+#endif
     unsigned presented = 0;
 
     void paint() {
         blink_pump();
         auto const row = area.w * sizeof(uint32_t);
         auto *dst = fb.local_addr<unsigned char>();
-        auto *pixels = studio ? raster->local_addr<unsigned char>() : dst;
+        auto *pixels = studio && private_raster ? raster->local_addr<unsigned char>() : dst;
         // Sample the first twelve presentations as in GENODE-015. Avoid
         // steady-state timer calls and unbounded serial logging on input.
         bool const sample = studio && presented < 12;
@@ -82,7 +88,9 @@ struct Window : Document_input, Channel::Handler {
             return;
         }
         auto const painted = sample ? timer->elapsed_us() : 0;
-        auto const d = Blink_window::copy_changes(dst, pixels, row, row, area.h, !presented);
+        auto const d = private_raster
+            ? Blink_window::copy_changes(dst, pixels, row, row, area.h, !presented)
+            : Blink_window::Damage { 0, area.h, area.h };
         if (d.rows)
             gui.framebuffer.refresh({{0,int(d.first)},{area.w,d.past - d.first}});
         if (sample) {
@@ -91,7 +99,12 @@ struct Window : Document_input, Channel::Handler {
             Genode::log("PRESENT frame=", presented, " rows=", d.rows,
                         " first=", d.rows ? d.first : 0u, " past=", d.past,
                         " raster_us=", painted - start, " publish_us=", end - painted);
-            if (presented == 1 || presented == 12) report_chromium_pool();
+            if (presented == 1 || presented == 12) {
+                report_chromium_pool();
+#ifdef FLEET_CAPACITY
+                capacity_sample(env, presented == 1 ? "first" : "twelfth");
+#endif
+            }
         }
     }
 
@@ -197,7 +210,7 @@ struct Window : Document_input, Channel::Handler {
         auto const bytes = size_t(area.w)*area.h*sizeof(uint32_t);
         if (fb.size() < bytes)
             throw Failure {"short GUI mapping"};
-        if (studio) raster.construct(env.ram(), env.rm(), bytes);
+        if (studio && private_raster) raster.construct(env.ram(), env.rm(), bytes);
         if (notebook) application.construct(env,*this);
         else if (panel || notes) {
             outgoing.construct(env, "request");

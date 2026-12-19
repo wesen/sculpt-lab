@@ -1,8 +1,18 @@
 /* One entrypoint and one isolate per service. Storage roles have separate /data mounts. */
 #include <libc/component.h>
+#include <fleet_memory.h>
 #include <base/attached_rom_dataspace.h>
 #include <os/reporter.h>
 #include <v8.h>
+#include <unicode/udata.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <stdexcept>
+#ifdef FLEET_CAPACITY
+#include "capacity.h"
+#endif
 #include <libplatform/libplatform.h>
 #include <cerrno>
 #include <cstdio>
@@ -65,6 +75,40 @@ static std::string generation()
     return id;
 }
 
+#ifdef FLEET_MEMORY_TRACE
+static Genode::Env *probe_env;
+static void measure(char const *stage, v8::Isolate *vm = nullptr)
+{
+    auto const pd = probe_env->pd().stats();
+    v8::HeapStatistics h;
+    if (vm) vm->GetHeapStatistics(&h);
+    Genode::log("WORKMEM phase=", stage, " pd=", pd.ram.used.value,
+                " caps=", pd.caps.used.value, " used=", vm ? h.used_heap_size() : 0,
+                " total=", vm ? h.total_heap_size() : 0, " physical=", vm ? h.total_physical_size() : 0,
+                " external=", vm ? h.external_memory() : 0);
+}
+#else
+static inline void measure(char const *, v8::Isolate * = nullptr) { }
+#endif
+
+/* The VFS ROM backend supplies an immutable, page-aligned dataspace.
+ * ICU retains its pointer after initialization, through process shutdown. */
+static void init_icu()
+{
+    int const fd = open("/icudtl.dat", O_RDONLY);
+    if (fd < 0) throw Failure {"ICU open"};
+    struct stat st { };
+    bool const valid = !fstat(fd, &st) && st.st_size > 0;
+    void *data = valid ? mmap(nullptr, st.st_size, PROT_READ, MAP_SHARED, fd, 0)
+                       : MAP_FAILED;
+    close(fd);
+    if (data == MAP_FAILED) throw Failure {"ICU mapping"};
+    UErrorCode status = U_ZERO_ERROR;
+    udata_setCommonData(data, &status);
+    udata_setFileAccess(UDATA_ONLY_PACKAGES, &status);
+    if (U_FAILURE(status)) throw Failure {"ICU initialization"};
+}
+
 struct Engine {
     std::unique_ptr<v8::Platform> platform;
     std::unique_ptr<v8::ArrayBuffer::Allocator> allocator;
@@ -90,17 +134,23 @@ struct Engine {
         throw Failure {"service script"};
     }
     Engine() {
+        measure("engine");
         v8::V8::SetFlagsFromString("--single-threaded");
         platform = v8::platform::NewSingleThreadedDefaultPlatform();
-        if (!v8::V8::InitializeICU("/icudtl.dat")) throw Failure {"ICU data"};
+        measure("platform");
+        init_icu();
+        measure("icu");
         v8::V8::InitializePlatform(platform.get());
         v8::V8::Initialize();
         allocator.reset(v8::ArrayBuffer::Allocator::NewDefaultAllocator());
         v8::Isolate::CreateParams params;
         params.array_buffer_allocator = allocator.get();
+        measure("runtime");
         isolate = v8::Isolate::New(params);
+        measure("isolate", isolate);
         auto program = read_file("/service.js");
         run([&](auto ctx) {
+            measure("context", isolate);
             v8::Local<v8::Script> script;
             v8::Local<v8::Value> value;
             if (!v8::Script::Compile(ctx, string(program)).ToLocal(&script) ||
@@ -108,6 +158,18 @@ struct Engine {
             receive.Reset(isolate, value.As<v8::Function>());
             return true;
         });
+        measure("program", isolate);
+#ifdef FLEET_MEMORY_TRACE
+        run([&](auto ctx) {
+            v8::Local<v8::Script> script;
+            v8::Local<v8::Value> value;
+            bool ok = v8::Script::Compile(ctx, string(
+                "new Intl.NumberFormat('de-DE').format(1234.5) === '1.234,5'")).ToLocal(&script)
+                && script->Run(ctx).ToLocal(&value) && value->IsTrue();
+            Genode::log("WORKTEST intl=", unsigned(ok));
+            return ok;
+        });
+#endif
     }
     /* The trusted service script returns null or [channel, JSON, diagnostic].
        The console has no native callbacks, including no native print function. */
@@ -289,8 +351,28 @@ struct Main {
 
 void Libc::Component::construct(Libc::Env &env)
 {
+#ifdef FLEET_MEMORY_TRACE
+    Services::probe_env = &env;
+    Services::measure("entry");
+#endif
     Libc::with_libc([&] {
-        try { static Services::Main app(env); }
+        Services::measure("libc");
+#ifdef FLEET_MEMORY_TRACE
+        bool released = false;
+        try {
+            struct Guard { bool &done; ~Guard() { done = true; } } guard {released};
+            (void)std::string().at(0);
+        } catch (std::out_of_range const &) {
+            Genode::log("WORKTEST unwind=", unsigned(released));
+        }
+#endif
+        try {
+            static Services::Main app(env);
+            Services::measure("ready", app.engine.isolate);
+#ifdef FLEET_CAPACITY
+            capacity_test(env);
+#endif
+        }
         catch (Services::Failure const &f) { Genode::error(f.reason); env.parent().exit(1); }
     });
 }
