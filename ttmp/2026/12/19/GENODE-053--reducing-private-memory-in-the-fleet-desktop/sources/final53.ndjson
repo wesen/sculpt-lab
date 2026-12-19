@@ -1,0 +1,17 @@
+{"type":"footprint.desktop","run":"final53","data":{"checkpoint":"full","views":307179520,"workers":125788160,"fleet":432967680,"caps":1481}}
+{"type":"footprint.child","run":"final53","data":{"child":"desktop_notes","binary":"js_service","pd":15753216,"caps":78}}
+{"type":"footprint.child","run":"final53","data":{"child":"desktop_notes_ui","binary":"blink_window","pd":37117952,"caps":112}}
+{"type":"footprint.child","run":"final53","data":{"child":"files","binary":"js_service","pd":15777792,"caps":80}}
+{"type":"footprint.child","run":"final53","data":{"child":"files_ui","binary":"blink_window","pd":51662848,"caps":141}}
+{"type":"footprint.child","run":"final53","data":{"child":"indexer","binary":"js_service","pd":15609856,"caps":69}}
+{"type":"footprint.child","run":"final53","data":{"child":"monitor","binary":"js_service","pd":15777792,"caps":79}}
+{"type":"footprint.child","run":"final53","data":{"child":"monitor_ui","binary":"blink_window","pd":54652928,"caps":157}}
+{"type":"footprint.child","run":"final53","data":{"child":"notebook","binary":"js_service","pd":15753216,"caps":78}}
+{"type":"footprint.child","run":"final53","data":{"child":"notebook_ui","binary":"blink_window","pd":51519488,"caps":140}}
+{"type":"footprint.child","run":"final53","data":{"child":"relay","binary":"js_service","pd":15753216,"caps":78}}
+{"type":"footprint.child","run":"final53","data":{"child":"relay_ui","binary":"blink_window","pd":60706816,"caps":183}}
+{"type":"footprint.child","run":"final53","data":{"child":"tasks","binary":"js_service","pd":15753216,"caps":78}}
+{"type":"footprint.child","run":"final53","data":{"child":"tasks_ui","binary":"blink_window","pd":51519488,"caps":140}}
+{"type":"footprint.child","run":"final53","data":{"child":"vault","binary":"js_service","pd":15609856,"caps":68}}
+{"type":"footprint.desktop","run":"final53","data":{"checkpoint":"held","views":254402560,"workers":110034944,"fleet":364437504,"caps":1261}}
+{"type":"footprint.desktop","run":"final53","data":{"checkpoint":"repeat","views":304021504,"workers":125788160,"fleet":429809664,"caps":1481}}

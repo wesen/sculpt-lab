@@ -1,0 +1,17 @@
+{"type":"footprint.desktop","run":"direct53","data":{"checkpoint":"full","views":409960448,"workers":125739008,"fleet":535699456,"caps":1537}}
+{"type":"footprint.child","run":"direct53","data":{"child":"desktop_notes","binary":"js_service","pd":15753216,"caps":78}}
+{"type":"footprint.child","run":"direct53","data":{"child":"desktop_notes_ui","binary":"blink_window","pd":45539328,"caps":119}}
+{"type":"footprint.child","run":"direct53","data":{"child":"files","binary":"js_service","pd":15753216,"caps":78}}
+{"type":"footprint.child","run":"direct53","data":{"child":"files_ui","binary":"blink_window","pd":68214784,"caps":150}}
+{"type":"footprint.child","run":"direct53","data":{"child":"indexer","binary":"js_service","pd":15609856,"caps":69}}
+{"type":"footprint.child","run":"direct53","data":{"child":"monitor","binary":"js_service","pd":15753216,"caps":77}}
+{"type":"footprint.child","run":"direct53","data":{"child":"monitor_ui","binary":"blink_window","pd":70324224,"caps":165}}
+{"type":"footprint.child","run":"direct53","data":{"child":"notebook","binary":"js_service","pd":15753216,"caps":78}}
+{"type":"footprint.child","run":"direct53","data":{"child":"notebook_ui","binary":"blink_window","pd":68608000,"caps":151}}
+{"type":"footprint.child","run":"direct53","data":{"child":"relay","binary":"js_service","pd":15753216,"caps":78}}
+{"type":"footprint.child","run":"direct53","data":{"child":"relay_ui","binary":"blink_window","pd":89198592,"caps":199}}
+{"type":"footprint.child","run":"direct53","data":{"child":"tasks","binary":"js_service","pd":15753216,"caps":78}}
+{"type":"footprint.child","run":"direct53","data":{"child":"tasks_ui","binary":"blink_window","pd":68075520,"caps":149}}
+{"type":"footprint.child","run":"direct53","data":{"child":"vault","binary":"js_service","pd":15609856,"caps":68}}
+{"type":"footprint.desktop","run":"direct53","data":{"checkpoint":"held","views":340377600,"workers":109985792,"fleet":450363392,"caps":1313}}
+{"type":"footprint.desktop","run":"direct53","data":{"checkpoint":"repeat","views":411250688,"workers":125739008,"fleet":536989696,"caps":1536}}

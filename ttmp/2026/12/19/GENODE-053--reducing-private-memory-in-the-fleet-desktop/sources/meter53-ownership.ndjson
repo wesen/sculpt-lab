@@ -1,0 +1,173 @@
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"vault \u00b7 1","stage":"01 vault","charge":15429632,"objects":38}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay \u00b7 2","stage":"02 relay","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay_ui \u00b7 2","stage":"02 relay","charge":61337600,"objects":143}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"vault \u00b7 1","stage":"02 relay","charge":15429632,"objects":38}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes \u00b7 3","stage":"03 desktop_notes","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes_ui \u00b7 3","stage":"03 desktop_notes","charge":36184064,"objects":71}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay \u00b7 2","stage":"03 desktop_notes","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay_ui \u00b7 2","stage":"03 desktop_notes","charge":61337600,"objects":143}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"vault \u00b7 1","stage":"03 desktop_notes","charge":15429632,"objects":38}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes \u00b7 3","stage":"04 tasks","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes_ui \u00b7 3","stage":"04 tasks","charge":36446208,"objects":73}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay \u00b7 2","stage":"04 tasks","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay_ui \u00b7 2","stage":"04 tasks","charge":58851328,"objects":135}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"tasks \u00b7 4","stage":"04 tasks","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"tasks_ui \u00b7 4","stage":"04 tasks","charge":50380800,"objects":97}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"vault \u00b7 1","stage":"04 tasks","charge":15429632,"objects":38}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes \u00b7 3","stage":"05 files","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes_ui \u00b7 3","stage":"05 files","charge":36446208,"objects":73}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"files \u00b7 7","stage":"05 files","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"files_ui \u00b7 7","stage":"05 files","charge":50782208,"objects":99}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"indexer \u00b7 5","stage":"05 files","charge":15429632,"objects":38}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"notebook \u00b7 6","stage":"05 files","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"notebook_ui \u00b7 6","stage":"05 files","charge":51167232,"objects":100}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay \u00b7 2","stage":"05 files","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay_ui \u00b7 2","stage":"05 files","charge":58851328,"objects":135}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"tasks \u00b7 4","stage":"05 files","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"tasks_ui \u00b7 4","stage":"05 files","charge":50380800,"objects":97}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"vault \u00b7 1","stage":"05 files","charge":15429632,"objects":38}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes \u00b7 3","stage":"06 apps","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes_ui \u00b7 3","stage":"06 apps","charge":36577280,"objects":74}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"files \u00b7 7","stage":"06 apps","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"files_ui \u00b7 7","stage":"06 apps","charge":50782208,"objects":99}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"indexer \u00b7 5","stage":"06 apps","charge":15429632,"objects":38}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"notebook \u00b7 6","stage":"06 apps","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"notebook_ui \u00b7 6","stage":"06 apps","charge":51167232,"objects":100}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay \u00b7 2","stage":"06 apps","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay_ui \u00b7 2","stage":"06 apps","charge":58851328,"objects":135}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"tasks \u00b7 4","stage":"06 apps","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"tasks_ui \u00b7 4","stage":"06 apps","charge":50380800,"objects":97}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"vault \u00b7 1","stage":"06 apps","charge":15429632,"objects":38}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes \u00b7 3","stage":"07 monitor","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes_ui \u00b7 3","stage":"07 monitor","charge":36577280,"objects":74}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"files \u00b7 7","stage":"07 monitor","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"files_ui \u00b7 7","stage":"07 monitor","charge":50782208,"objects":99}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"indexer \u00b7 5","stage":"07 monitor","charge":15429632,"objects":38}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"monitor \u00b7 8","stage":"07 monitor","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"monitor_ui \u00b7 8","stage":"07 monitor","charge":52293632,"objects":110}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"notebook \u00b7 6","stage":"07 monitor","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"notebook_ui \u00b7 6","stage":"07 monitor","charge":51167232,"objects":100}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay \u00b7 2","stage":"07 monitor","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay_ui \u00b7 2","stage":"07 monitor","charge":58851328,"objects":135}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"tasks \u00b7 4","stage":"07 monitor","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"tasks_ui \u00b7 4","stage":"07 monitor","charge":50380800,"objects":97}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"vault \u00b7 1","stage":"07 monitor","charge":15429632,"objects":38}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes \u00b7 3","stage":"08 full","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes_ui \u00b7 3","stage":"08 full","charge":36577280,"objects":74}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"files \u00b7 7","stage":"08 full","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"files_ui \u00b7 7","stage":"08 full","charge":50782208,"objects":99}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"indexer \u00b7 5","stage":"08 full","charge":15429632,"objects":38}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"monitor \u00b7 8","stage":"08 full","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"monitor_ui \u00b7 8","stage":"08 full","charge":52948992,"objects":113}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"notebook \u00b7 6","stage":"08 full","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"notebook_ui \u00b7 6","stage":"08 full","charge":51167232,"objects":100}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay \u00b7 2","stage":"08 full","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay_ui \u00b7 2","stage":"08 full","charge":58851328,"objects":135}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"tasks \u00b7 4","stage":"08 full","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"tasks_ui \u00b7 4","stage":"08 full","charge":50380800,"objects":97}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"vault \u00b7 1","stage":"08 full","charge":15429632,"objects":38}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes \u00b7 3","stage":"09 stopped","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes_ui \u00b7 3","stage":"09 stopped","charge":36577280,"objects":74}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"files \u00b7 7","stage":"09 stopped","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"files_ui \u00b7 7","stage":"09 stopped","charge":50782208,"objects":99}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"indexer \u00b7 5","stage":"09 stopped","charge":15429632,"objects":38}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"monitor \u00b7 8","stage":"09 stopped","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"monitor_ui \u00b7 8","stage":"09 stopped","charge":52948992,"objects":113}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"notebook \u00b7 6","stage":"09 stopped","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"notebook_ui \u00b7 6","stage":"09 stopped","charge":51167232,"objects":100}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay \u00b7 2","stage":"09 stopped","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay_ui \u00b7 2","stage":"09 stopped","charge":58851328,"objects":135}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"vault \u00b7 1","stage":"09 stopped","charge":15429632,"objects":38}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes \u00b7 3","stage":"10 held","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes_ui \u00b7 3","stage":"10 held","charge":36577280,"objects":74}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"files \u00b7 7","stage":"10 held","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"files_ui \u00b7 7","stage":"10 held","charge":49737728,"objects":96}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"indexer \u00b7 5","stage":"10 held","charge":15429632,"objects":38}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"monitor \u00b7 8","stage":"10 held","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"monitor_ui \u00b7 8","stage":"10 held","charge":53473280,"objects":117}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"notebook \u00b7 6","stage":"10 held","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"notebook_ui \u00b7 6","stage":"10 held","charge":49594368,"objects":94}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay \u00b7 2","stage":"10 held","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay_ui \u00b7 2","stage":"10 held","charge":59375616,"objects":136}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"vault \u00b7 1","stage":"10 held","charge":15429632,"objects":38}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes \u00b7 3","stage":"11 relaunch","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes_ui \u00b7 3","stage":"11 relaunch","charge":36577280,"objects":74}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"files \u00b7 7","stage":"11 relaunch","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"files_ui \u00b7 7","stage":"11 relaunch","charge":49737728,"objects":96}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"indexer \u00b7 5","stage":"11 relaunch","charge":15429632,"objects":38}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"monitor \u00b7 8","stage":"11 relaunch","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"monitor_ui \u00b7 8","stage":"11 relaunch","charge":54009856,"objects":122}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"notebook \u00b7 6","stage":"11 relaunch","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"notebook_ui \u00b7 6","stage":"11 relaunch","charge":49594368,"objects":94}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay \u00b7 2","stage":"11 relaunch","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay_ui \u00b7 2","stage":"11 relaunch","charge":59375616,"objects":136}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"tasks \u00b7 9","stage":"11 relaunch","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"tasks_ui \u00b7 9","stage":"11 relaunch","charge":50905088,"objects":99}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"vault \u00b7 1","stage":"11 relaunch","charge":15429632,"objects":38}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes \u00b7 3","stage":"12 repeat","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"desktop_notes_ui \u00b7 3","stage":"12 repeat","charge":36708352,"objects":75}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"files \u00b7 7","stage":"12 repeat","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"files_ui \u00b7 7","stage":"12 repeat","charge":49737728,"objects":96}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"indexer \u00b7 5","stage":"12 repeat","charge":15429632,"objects":38}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"monitor \u00b7 8","stage":"12 repeat","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"monitor_ui \u00b7 8","stage":"12 repeat","charge":52441088,"objects":118}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"notebook \u00b7 6","stage":"12 repeat","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"notebook_ui \u00b7 6","stage":"12 repeat","charge":49594368,"objects":94}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay \u00b7 2","stage":"12 repeat","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"relay_ui \u00b7 2","stage":"12 repeat","charge":59375616,"objects":136}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"tasks \u00b7 9","stage":"12 repeat","charge":15572992,"objects":43}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"tasks_ui \u00b7 9","stage":"12 repeat","charge":50905088,"objects":99}}
+{"type":"footprint.interval","run":"meter53","data":{"lifetime":"vault \u00b7 1","stage":"12 repeat","charge":15429632,"objects":38}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"desktop_notes","epoch":3,"checkpoint":"full","pd":15753216,"live":15572992,"objects":43,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"desktop_notes_ui","epoch":3,"checkpoint":"full","pd":37117952,"live":36577280,"objects":74,"gap":540672,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"files","epoch":7,"checkpoint":"full","pd":15753216,"live":15572992,"objects":43,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"files_ui","epoch":7,"checkpoint":"full","pd":51396608,"live":50782208,"objects":99,"gap":614400,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"indexer","epoch":5,"checkpoint":"full","pd":15609856,"live":15429632,"objects":38,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"monitor","epoch":8,"checkpoint":"full","pd":15753216,"live":15572992,"objects":43,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"monitor_ui","epoch":8,"checkpoint":"full","pd":53620736,"live":52948992,"objects":113,"gap":671744,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"notebook","epoch":6,"checkpoint":"full","pd":15753216,"live":15572992,"objects":43,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"notebook_ui","epoch":6,"checkpoint":"full","pd":51785728,"live":51167232,"objects":100,"gap":618496,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"relay","epoch":2,"checkpoint":"full","pd":15753216,"live":15572992,"objects":43,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"relay_ui","epoch":2,"checkpoint":"full","pd":59670528,"live":58851328,"objects":135,"gap":819200,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"tasks","epoch":4,"checkpoint":"full","pd":15753216,"live":15572992,"objects":43,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"tasks_ui","epoch":4,"checkpoint":"full","pd":50987008,"live":50380800,"objects":97,"gap":606208,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"vault","epoch":1,"checkpoint":"full","pd":15609856,"live":15429632,"objects":38,"gap":180224,"changes":0}}
+{"type":"footprint.rom","run":"meter53","data":{"provider":"init -> runtime -> depot_rom","object":3,"volume":14567280,"peak":9,"path":"/lab/bin/x86_64/js_service/local/js_service"}}
+{"type":"footprint.rom","run":"meter53","data":{"provider":"init -> runtime -> depot_rom","object":5,"volume":135387064,"peak":7,"path":"/lab/bin/x86_64/blink_window/local/blink_window"}}
+{"type":"footprint.rom","run":"meter53","data":{"provider":"init -> runtime -> depot_rom","object":24,"volume":10717680,"peak":15,"path":"/lab/raw/js_service/local/icudtl.dat"}}
+{"type":"footprint.rom","run":"meter53","data":{"provider":"init -> runtime -> depot_rom","object":28,"volume":65932,"peak":7,"path":"/genodelabs/raw/ttf-bitstream-vera-minimal/2019-02-25/Vera.ttf"}}
+{"type":"footprint.rom","run":"meter53","data":{"provider":"init -> runtime -> depot_rom","object":29,"volume":657212,"peak":1,"path":"/lab/raw/desktop_shell/local/Lato-Regular.ttf"}}
+{"type":"footprint.rom","run":"meter53","data":{"provider":"init -> runtime -> depot_rom","object":30,"volume":657188,"peak":1,"path":"/lab/raw/desktop_shell/local/Lato-Bold.ttf"}}
+{"type":"footprint.rom","run":"meter53","data":{"provider":"init -> runtime -> depot_rom","object":31,"volume":614544,"peak":1,"path":"/lab/raw/desktop_shell/local/Lato-Black.ttf"}}
+{"type":"footprint.rom","run":"meter53","data":{"provider":"init -> runtime -> depot_rom","object":32,"volume":49224,"peak":7,"path":"/genodelabs/raw/ttf-bitstream-vera-minimal/2019-02-25/VeraMono.ttf"}}
+{"type":"footprint.rom","run":"meter53","data":{"provider":"init -> runtime -> depot_rom","object":37,"volume":10717680,"peak":1,"path":"/lab/raw/blink_window/local/icudtl.dat"}}
+{"type":"footprint.rom","run":"meter53","data":{"provider":"init -> runtime -> depot_rom","object":42,"volume":759720,"peak":6,"path":"/lab/raw/fleet/local/DejaVuSans.ttf"}}
+{"type":"footprint.rom","run":"meter53","data":{"provider":"init -> runtime -> depot_rom","object":43,"volume":657212,"peak":6,"path":"/lab/raw/fleet/local/Lato-Regular.ttf"}}
+{"type":"footprint.rom","run":"meter53","data":{"provider":"init -> runtime -> depot_rom","object":44,"volume":657188,"peak":6,"path":"/lab/raw/fleet/local/Lato-Bold.ttf"}}
+{"type":"footprint.rom","run":"meter53","data":{"provider":"init -> runtime -> depot_rom","object":45,"volume":614544,"peak":6,"path":"/lab/raw/fleet/local/Lato-Black.ttf"}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"desktop_notes","epoch":3,"checkpoint":"held","pd":15753216,"live":15572992,"objects":43,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"desktop_notes_ui","epoch":3,"checkpoint":"held","pd":37117952,"live":36577280,"objects":74,"gap":540672,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"files","epoch":7,"checkpoint":"held","pd":15753216,"live":15572992,"objects":43,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"files_ui","epoch":7,"checkpoint":"held","pd":50376704,"live":49737728,"objects":96,"gap":638976,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"indexer","epoch":5,"checkpoint":"held","pd":15609856,"live":15429632,"objects":38,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"monitor","epoch":8,"checkpoint":"held","pd":15753216,"live":15572992,"objects":43,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"monitor_ui","epoch":8,"checkpoint":"held","pd":54161408,"live":53473280,"objects":117,"gap":688128,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"notebook","epoch":6,"checkpoint":"held","pd":15753216,"live":15572992,"objects":43,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"notebook_ui","epoch":6,"checkpoint":"held","pd":50221056,"live":49594368,"objects":94,"gap":626688,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"relay","epoch":2,"checkpoint":"held","pd":15753216,"live":15572992,"objects":43,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"relay_ui","epoch":2,"checkpoint":"held","pd":60194816,"live":59375616,"objects":136,"gap":819200,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"vault","epoch":1,"checkpoint":"held","pd":15609856,"live":15429632,"objects":38,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"desktop_notes","epoch":3,"checkpoint":"repeat","pd":15753216,"live":15572992,"objects":43,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"desktop_notes_ui","epoch":3,"checkpoint":"repeat","pd":37253120,"live":36708352,"objects":75,"gap":544768,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"files","epoch":7,"checkpoint":"repeat","pd":15753216,"live":15572992,"objects":43,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"files_ui","epoch":7,"checkpoint":"repeat","pd":50376704,"live":49737728,"objects":96,"gap":638976,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"indexer","epoch":5,"checkpoint":"repeat","pd":15609856,"live":15429632,"objects":38,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"monitor","epoch":8,"checkpoint":"repeat","pd":15753216,"live":15572992,"objects":43,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"monitor_ui","epoch":8,"checkpoint":"repeat","pd":53178368,"live":52441088,"objects":118,"gap":737280,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"notebook","epoch":6,"checkpoint":"repeat","pd":15753216,"live":15572992,"objects":43,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"notebook_ui","epoch":6,"checkpoint":"repeat","pd":50221056,"live":49594368,"objects":94,"gap":626688,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"relay","epoch":2,"checkpoint":"repeat","pd":15753216,"live":15572992,"objects":43,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"relay_ui","epoch":2,"checkpoint":"repeat","pd":60194816,"live":59375616,"objects":136,"gap":819200,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"tasks","epoch":9,"checkpoint":"repeat","pd":15753216,"live":15572992,"objects":43,"gap":180224,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"tasks_ui","epoch":9,"checkpoint":"repeat","pd":51519488,"live":50905088,"objects":99,"gap":614400,"changes":0}}
+{"type":"footprint.owner","run":"meter53","data":{"child":"vault","epoch":1,"checkpoint":"repeat","pd":15609856,"live":15429632,"objects":38,"gap":180224,"changes":0}}
