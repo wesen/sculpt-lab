@@ -10,8 +10,9 @@ const checks=tap.type('footprint.control',{doc:'First instruction in the same ma
 const rendered=tap.type('footprint.first',{doc:'Worker-independent first presentation in meter53',fields:{window:'string',pd:bytes,pool:bytes,ctl:'int',retain:'int',allocated:bytes,active:bytes,mapped:bytes,reserved:bytes}})
 const painted=tap.type('footprint.paint',{doc:'Matched post-initial frame ordinals in buffer53 and low53',fields:{app:'string',frames:'int',buffered:'int',direct:'int'}})
 const interval=tap.type('footprint.interval',{doc:'Live grants by process lifetime from meter53, observed at each Fleet sample',fields:{lifetime:'string',stage:'string',charge:bytes,objects:'int'}})
+const pair=tap.type('footprint.allocator_pair',{doc:'Matched control and slab workers. Startup and heap fields come from diagnostic builds.',fields:{app:'string',control:bytes,slab:bytes,saved:bytes,control_caps:'int',slab_caps:'int',old_entry:bytes,new_entry:bytes,old_used:bytes,new_used:bytes}})
 const app=param.select('app',['vault','relay','desktop_notes','tasks','files','indexer','notebook','monitor'],{default:'vault'})
-const detail=param.select('detail',['share53','probe53'],{default:'share53'})
+const detail=param.select('detail',['share53','stage54','probe53'],{default:'share53'})
 const full=tap.events(fleet).where(e=>e.data.checkpoint.eq('full'))
 const state=tap.events(phase).run(detail).where((e,p)=>e.data.app.eq(p.app))
 dash('fleet-footprint').title('Sculpt · The cost of a process').group('Genode').params(app,detail).view(ui.grid(
@@ -23,6 +24,10 @@ dash('fleet-footprint').title('Sculpt · The cost of a process').group('Genode')
  ui.table(tap.events(fleet).where(e=>e.data.checkpoint.eq('repeat')).select(e=>({recording:e.run,repeat:e.data.fleet}))).unit('repeat','B').title('After relaunch').span(1).id('again'),
  ui.table(full.select(e=>({recording:e.run,views:e.data.views,workers:e.data.workers,Fleet:e.data.fleet,caps:e.data.caps}))).unit('views','B').unit('workers','B').unit('Fleet','B').title('Full checkpoint · RAM and capability charges').span(2).id('runs'),
  ui.md('Select a worker and a diagnostic recording. Entry includes loader and libc startup. ICU loads internationalization data. Isolate creates the V8 runtime. **PD** is the cumulative charge. **Step bytes** shows how much it changed. JS used is part of that account.').title('02   Follow one worker').span(3),
+ ui.md('**ctrl54** rebuilds the packaged jemalloc. **slab54** routes the same libc compiled with Genode slabs only to workers. The six Blink windows keep their existing allocator and selective redraw. All values in the bar chart are complete worker PD charges.').title('What did the worker allocator cost?').span(3),
+ ui.chart.bar(tap.events(pair).run('pair54').select(e=>({worker:e.data.app,jemalloc:e.data.control,slabs:e.data.slab}))).x('worker').y('jemalloc','slabs').unit('B').span(3).title('Same eight workers · full checkpoint').id('allocators'),
+ ui.table(tap.events(pair).run('pair54').select(e=>({app:e.data.app,saved:e.data.saved,entry_before:e.data.old_entry,entry_after:e.data.new_entry,JS_before:e.data.old_used,JS_after:e.data.new_used}))).unit('saved','B').unit('entry_before','B').unit('entry_after','B').unit('JS_before','B').unit('JS_after','B').span(3).title('PD savings at full · diagnostic entry and live JS after compilation').id('pair'),
+ ui.md('The saved column comes from the two ordinary runs. Entry and JavaScript bytes come from **share53** and **stage54** at the same initialization steps. Choose either diagnostic in the detail selector to examine an individual worker.').span(3),
  ui.table(tap.events(checks).select(e=>({control:e.data.control,entry:e.data.bytes,caps:e.data.caps})).order('entry','asc')).unit('entry','B').title('Manager entry · linker and libraries included').span(3).id('floor'),
  ui.md('**native53** enters with the Genode base library. **libc53** adds libc, libm and the standard C++ library without an engine. **probe53** and **share53** contain the worker, before an isolate exists. The linked library set already accounts for most of a worker.').span(3),
  ui.chart.bar(state.select(e=>({stage:e.data.phase,PD:e.data.pd,JS:e.data.used,step:e.data.step})).order('step','asc')).x('stage').y('PD','JS').unit('B').span(3).title('Worker RAM versus live V8 heap').id('curve'),

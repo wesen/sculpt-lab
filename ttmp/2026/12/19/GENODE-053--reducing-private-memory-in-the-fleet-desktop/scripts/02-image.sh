@@ -5,6 +5,7 @@ here=$(dirname "$(realpath "$0")")
 out=$(realpath "$here/../sources/local")
 release=$(realpath "$here"/../../GENODE-052--*/sources/local/release52.img)
 if [[ $1 == --template ]];then release=$(realpath "$2");shift 2;fi
+if [[ $1 == --output ]];then out=$(realpath "$2");shift 2;fi
 name=${1:?unique recording}
 shift
 [[ $name =~ ^[a-zA-Z0-9_]+$ && ! -e "$out/$name.img" ]]
@@ -18,9 +19,14 @@ dd if="$release" of="$work/volume" bs=1M iflag=skip_bytes,count_bytes skip=$((51
 for pair in "$@";do
     binary=${pair%%=*}
     file=${pair#*=}
-    [[ $binary == js_service || $binary == blink_window ]]
-    dest=/depot/lab/bin/x86_64/$binary/local/$binary
-    debugfs -w -R "rm $dest" "$work/volume"
+    case "$binary" in
+        js_service|blink_window) dest=/depot/lab/bin/x86_64/$binary/local/$binary;;
+        manager) dest=/depot/lab/raw/manager/local/service.js;;
+        fleet) dest=/depot/lab/pkg/fleet/local/runtime;;
+        worker_libc) dest=/depot/lab/raw/fleet/local/worker_libc.lib.so;;
+        *) exit 1;;
+    esac
+    if [[ $binary != worker_libc ]];then debugfs -w -R "rm $dest" "$work/volume";fi
     debugfs -w -R "write $file $dest" "$work/volume"
     debugfs -R "dump $dest $work/readback" "$work/volume"
     cmp "$file" "$work/readback"

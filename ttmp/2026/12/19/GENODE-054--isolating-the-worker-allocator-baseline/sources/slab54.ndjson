@@ -1,0 +1,17 @@
+{"type":"footprint.desktop","run":"slab54","data":{"checkpoint":"full","views":321576960,"workers":47980544,"fleet":369557504,"caps":1461}}
+{"type":"footprint.child","run":"slab54","data":{"child":"desktop_notes","binary":"js_service","pd":6033408,"caps":76}}
+{"type":"footprint.child","run":"slab54","data":{"child":"desktop_notes_ui","binary":"blink_window","pd":39583744,"caps":113}}
+{"type":"footprint.child","run":"slab54","data":{"child":"files","binary":"js_service","pd":6033408,"caps":76}}
+{"type":"footprint.child","run":"slab54","data":{"child":"files_ui","binary":"blink_window","pd":53858304,"caps":141}}
+{"type":"footprint.child","run":"slab54","data":{"child":"indexer","binary":"js_service","pd":5890048,"caps":67}}
+{"type":"footprint.child","run":"slab54","data":{"child":"monitor","binary":"js_service","pd":6033408,"caps":75}}
+{"type":"footprint.child","run":"slab54","data":{"child":"monitor_ui","binary":"blink_window","pd":56016896,"caps":156}}
+{"type":"footprint.child","run":"slab54","data":{"child":"notebook","binary":"js_service","pd":6033408,"caps":76}}
+{"type":"footprint.child","run":"slab54","data":{"child":"notebook_ui","binary":"blink_window","pd":54247424,"caps":142}}
+{"type":"footprint.child","run":"slab54","data":{"child":"relay","binary":"js_service","pd":6033408,"caps":76}}
+{"type":"footprint.child","run":"slab54","data":{"child":"relay_ui","binary":"blink_window","pd":65130496,"caps":184}}
+{"type":"footprint.child","run":"slab54","data":{"child":"tasks","binary":"js_service","pd":6033408,"caps":76}}
+{"type":"footprint.child","run":"slab54","data":{"child":"tasks_ui","binary":"blink_window","pd":52740096,"caps":137}}
+{"type":"footprint.child","run":"slab54","data":{"child":"vault","binary":"js_service","pd":5890048,"caps":66}}
+{"type":"footprint.desktop","run":"slab54","data":{"checkpoint":"held","views":267096064,"workers":41947136,"fleet":309043200,"caps":1250}}
+{"type":"footprint.desktop","run":"slab54","data":{"checkpoint":"repeat","views":320258048,"workers":47980544,"fleet":368238592,"caps":1470}}

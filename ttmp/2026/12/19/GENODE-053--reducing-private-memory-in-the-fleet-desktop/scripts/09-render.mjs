@@ -12,14 +12,15 @@ const day=resolve(here,'../../../18')
 const req=createRequire(join(day,readdirSync(day).find(f=>f.startsWith('GENODE-013--')),'scripts/console/package.json'))
 const {chromium}=req('playwright-core')
 const tap=resolve(process.argv[2],'apps/tap')
-const folder=resolve(here,'../sources/screenshots')
+const trials=resolve(here,'../..',readdirSync(resolve(here,'../..')).find(f=>f.startsWith('GENODE-054--')),'sources')
+const folder=join(trials,'screenshots')
 const parent=resolve(here,'../..')
 
 const read=f=>readFileSync(f,'utf8')
 const db=new DatabaseSync(':memory:')
 db.exec(read(join(tap,'sql/001_events.sql')))
 const insert=db.prepare('insert into events(ts,run,source,type,data) values(?,?,?,?,?)')
-for (const dir of [resolve(here,'../sources')])
+for (const dir of [resolve(here,'../sources'),trials])
   for (const name of readdirSync(dir).filter(x=>x.endsWith('.ndjson')))
     for (const line of read(join(dir,name)).trim().split('\n')) {
       const e=JSON.parse(line)
@@ -56,7 +57,7 @@ try {
       },data)
       assert.equal(await p.locator('.empty,.board-err,.panel-error').count(),0)
     }
-    for (const detail of ['probe53','share53'])
+    for (const detail of ['probe53','share53','stage54'])
      for (const app of ['indexer','desktop_notes','files','notebook','tasks','monitor','relay','vault']) await show(app,detail)
 
 

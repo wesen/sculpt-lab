@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """Index worker startup by lifetime and export checkpoint charges to Tap."""
 from pathlib import Path
-import json,re,sqlite3,sys
+import argparse,json,re,sqlite3
 out=Path(__file__).resolve().parents[1]/"sources"
 serial=next(out.parents[2].glob("17/GENODE-010--*/sources/local/serial"))
 pattern=re.compile(r"WORKMEM phase=(\w+) pd=(\d+) caps=(\d+) used=(\d+) total=(\d+) physical=(\d+) external=(\d+)$")
-for run in sys.argv[1:]:
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--out",type=Path,default=out)
+parser.add_argument("runs",nargs="+")
+args=parser.parse_args()
+out=args.out
+for run in args.runs:
     assert run.isalnum()
     rows=[]
     def emit(kind,**data):
@@ -42,6 +47,6 @@ for run in sys.argv[1:]:
                     emit("phase",step=i,delta=s["pd"]-prev,**dict(s))
                     prev=s["pd"]
         assert any(e['type']=='footprint.desktop' and e['data']['checkpoint']=='full' for e in rows)
-        if run in ('probe53','share53'):
+        if run in ('probe53','share53','stage54'):
             assert sum(e['type']=='footprint.phase' for e in rows)==80
     (out/(run+".ndjson")).write_text("".join(json.dumps(e,separators=(",",":"))+"\n" for e in rows))

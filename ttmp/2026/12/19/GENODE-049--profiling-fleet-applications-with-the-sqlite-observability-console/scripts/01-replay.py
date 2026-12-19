@@ -16,6 +16,7 @@ parser.add_argument("name")
 parser.add_argument("image",type=Path)
 parser.add_argument("--pause",action="store_true",help="leave guest running for input calibration")
 parser.add_argument("--hold-stop",action="store_true",help="sample the stopped state for the same interval as idle apps")
+parser.add_argument("--status-calls",type=int,help="time repeated fixture Vault status calls before starting the GUI apps")
 args=parser.parse_args()
 name=args.name
 assert re.fullmatch("[a-zA-Z0-9_-]+",name)
@@ -78,6 +79,23 @@ def setup():
     sock+=".ctl"
     wait(lambda:Path(sock).is_socket())
     capture("vault")
+    if args.status_calls:
+        # Use the CLI's transport in process. Elapsed time comes from the
+        # guest manager's existing send/receive timestamps, not Python.
+        sys.path.insert(0,str(studio))
+        from deploy import exchange
+        try:
+            request=dict(op="call",id="vault",method="status",args=None)
+            first=exchange(sock,request)[0]
+            if "value" not in first: raise RuntimeError("vault status probe failed")
+            action("warm_status",lambda:None)
+            for _ in range(args.status_calls):
+                if exchange(sock,request)[0]!=first: raise RuntimeError("status changed")
+            capture("after_status")
+        finally:
+            hmp("quit")
+            db.close()
+        return
     idle("idle_vault")
     launch("relay")
     idle("idle_relay")
@@ -155,4 +173,4 @@ def finish():
     db.close()
 if __name__=="__main__":
     setup()
-    if not args.pause:finish()
+    if not args.pause and not args.status_calls:finish()
