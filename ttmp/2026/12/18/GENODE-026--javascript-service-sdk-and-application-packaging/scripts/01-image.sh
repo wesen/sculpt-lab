@@ -2,6 +2,7 @@
 # Prepared Genode checkout with existing V8, Blink, SDK and Atlas prerequisites.
 set -euo pipefail
 day=$(realpath "$(dirname "$0")/../..")
+bash "$day"/GENODE-028--*/scripts/01-uart.sh
 export PATH="$PWD/build/venv/bin:$PWD/build/utils/usr/bin:$PATH"
 bash "$day"/GENODE-023--*/scripts/01-window.sh
 bash "$day"/GENODE-021--*/scripts/01-build.sh studio stage

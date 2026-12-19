@@ -24,6 +24,10 @@ if [[ ${2:-} == studio || ${2:-} == notebook || ${2:-} == channel || ${2:-} == n
     elif [[ ${2:-} == studio || ${2:-} == notebook ]]; then
         app=depot/lab/bin/x86_64/js_service/local/js_service
         packages=(js_service js_svc_http js_svc_app records blink_window notebook desktop_shell html_wm)
+        if [[ ${2:-} == studio ]]; then
+            uart=depot/lab/bin/x86_64/studio_serial/local/pc_uart
+            cmp "$uart" "$tmp/$uart"
+        fi
         for binary in records blink_window desktop_shell; do
             test -s "$tmp/depot/lab/bin/x86_64/$binary/local/$binary"
         done

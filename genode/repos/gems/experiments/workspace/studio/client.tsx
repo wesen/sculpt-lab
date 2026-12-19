@@ -5,7 +5,7 @@ import {Provider,useSelector} from 'react-redux'
 import {configureStore,createSlice,type PayloadAction} from '@reduxjs/toolkit'
 import {createApi,fakeBaseQuery} from '@reduxjs/toolkit/query/react'
 import {Layers} from 'lucide-react'
-type Snapshot={instance:number,generation:number,title:string,id:string,version:number,
+type Snapshot={choices:{id:string,title:string}[],instance:number,generation:number,title:string,id:string,version:number,
   state:unknown,view:string,html:string,css:string}
 type Reply=Snapshot|{error:string}
 const local=typeof genode!=='undefined'
@@ -50,7 +50,13 @@ function Studio(){
   const View=useMemo(()=>s?new Function('React',s.view)(React):null,[s?.view])
   const act=(method:string,args?:object)=>run({op:'act',method,args,instance:s?.instance}).unwrap()
   return <main>
-    <header><Layers size={23}/>Studio<i/>{s?.title}<small>{local?'Atlas':'Web'}</small></header>
+    <header><Layers size={23}/>Studio<i/>{s&&<>
+      <select aria-label="Application" value={s.id} disabled={busy}
+        onChange={e=>run({op:'launch',id:e.target.value,instance:s.instance})}>
+        {s.choices.map(c=><option key={c.id} value={c.id}>{c.title}</option>)}
+      </select>
+      <button className="restart" disabled={busy} onClick={()=>run({op:'restart',instance:s.instance})}>Restart</button>
+    </>}<small>{local?'Atlas':'Web'}</small></header>
     {error&&<p role="alert">{error}</p>}
     {s&&<article>
       <style>{s.css}</style>

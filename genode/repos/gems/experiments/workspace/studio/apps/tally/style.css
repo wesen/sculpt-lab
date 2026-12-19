@@ -1,0 +1,7 @@
+.tally{--accent:#2c5e54}
+.count{margin-top:54px;color:var(--accent)}
+.count strong{display:block;font-size:104px;font-weight:700;letter-spacing:-5px}
+.meter{background:#e7eddf;height:7px;border-radius:4px;overflow:hidden;margin:28px 0 10px}
+.meter div,.tally button{background:var(--accent);height:100%}
+.tally button{height:auto;margin-top:36px}
+.tally p{font-size:14px;color:#61776c}

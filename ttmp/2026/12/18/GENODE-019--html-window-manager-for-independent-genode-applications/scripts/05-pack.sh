@@ -30,5 +30,5 @@ git diff --quiet HEAD -- repos/gems/src/app/sculpt_manager/deploy.h
 sed 's/416\*1024/576*1024/' "$obs/reset.patch" > "$stage/reset.patch"
 git apply "$stage/reset.patch"
 trap 'git apply -R "$stage/reset.patch"' EXIT
-"$stage/tool/pack-sculpt-image" "$profile" hw "$profile.img"
+"$stage/tool/pack-sculpt-image" "$profile" hw "${2:-$profile}.img"
 echo "$profile readback verified"

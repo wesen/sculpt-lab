@@ -71,6 +71,7 @@ if [[ ${2:-} == services ]]; then
                 /^+ libc$/a\  |    socket: /socket' "$raw/service.config"
         # The same document is mounted in both clients.
         if [[ $3 == studio ]]; then
+            sed -i '/^+ requires/a\  + terminal' "$depot/lab/pkg/js_svc_app/local/runtime"
             "$src/../workspace/studio/stage" "$depot"
         else
             (cd "$src/../workspace"; pnpm run check; node build.mjs Notebook)

@@ -1,9 +1,45 @@
 #pragma once
 #include <channel.h>
 #include <http.h>
+#include <terminal_session/connection.h>
 
 namespace Services {
 struct Agent : Channel::Handler, Http::Handler {
+    // The development operator owns a private QEMU Unix socket. No HTTP
+    // route enters this dispatcher. A newline resynchronizes an interrupted frame.
+    struct Operator {
+        Agent &owner;
+        Terminal::Connection terminal;
+        std::string frame;
+        bool overflow=false;
+        void drain() {
+            Libc::with_libc([&] {
+                char chunk[report_bytes];
+                while (auto n=terminal.read(chunk,sizeof(chunk))) {
+                    for (size_t i=0;i<n;i++) {
+                        if (chunk[i]=='\n') {
+                            if (overflow) acknowledge("error: frame too large");
+                            else if (!frame.empty()) owner.event("operator",frame);
+                            frame.clear();
+                            overflow=false;
+                        } else if (frame.size()<Channel::capacity) frame+=chunk[i];
+                        else overflow=true;
+                    }
+                }
+            });
+        }
+        void acknowledge(std::string reply) {
+            reply+='\n';
+            terminal.write(reply.data(),reply.size());
+        }
+        Genode::Signal_handler<Operator> signal;
+        Operator(Libc::Env &env,Agent &agent)
+        : owner(agent),terminal(env),signal(env.ep(),*this,&Operator::drain) {
+            terminal.read_avail_sigh(signal);
+            Genode::log("Studio operator connected");
+        }
+    };
+    Genode::Constructible<Operator> admin;
     Genode::Constructible<Http> http;
     Genode::Constructible<Channel::Watch<Agent>> watch;
     void changed_generation(std::string const &value) { http->generation=value; }
@@ -31,7 +67,8 @@ struct Agent : Channel::Handler, Http::Handler {
             args.GetReturnValue().Set(double(timer.elapsed_us()));
             return;
         }
-        if (!strcmp(*op,"changed") && self.root.constructed()) self.root->changed(std::to_string(token));
+        if (!strcmp(*op,"ack") && self.admin.constructed()) self.admin->acknowledge(text);
+        else if (!strcmp(*op,"changed") && self.root.constructed()) self.root->changed(std::to_string(token));
         else if (!strcmp(*op,"call")) ok=self.client.send(text);
         else if (!strcmp(*op,"reply") && self.root.constructed()) self.root->finish(token,text);
         else if ((!strcmp(*op,"http") || !strcmp(*op,"page")) && self.http.constructed())
@@ -67,6 +104,7 @@ struct Agent : Channel::Handler, Http::Handler {
             root.construct(env,heap,*this);
         }
         if (role=="svc_http" || role=="svc_gateway") http.construct(env,*this,role=="svc_gateway");
+        if (role=="svc_studio") admin.construct(env,*this);
         if (role=="svc_gateway") watch.construct(env,*this);
     }
 };

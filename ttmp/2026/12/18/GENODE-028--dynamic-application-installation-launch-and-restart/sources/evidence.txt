@@ -1,0 +1,46 @@
+1a71f652e96603743d48effbfa62f207fea4172a95cbe77bdf7ead3070725843  /dev/shm/genode21/install28.img
+COMPLETE
+life28
+[init -> runtime -> studio_serial] --- UART driver started ---
+[init -> runtime -> application] standalone V8 12.2.281.28 role=svc_studio
+[init -> runtime -> studio_serial] open IRQ 3
+[init -> runtime -> studio_serial]
+[init -> runtime -> application] Studio operator connected
+[init -> runtime -> http] standalone V8 12.2.281.28 role=svc_gateway
+[init -> runtime -> http] Studio gateway ready
+[init -> runtime -> application] Studio launched tasks version=1 instance=1
+[init -> runtime -> notes] blink Studio view tasks instance=1 version=1 generation=0
+[init -> runtime -> notes] blink Studio view tasks instance=1 version=1 generation=1
+[init -> runtime -> application] Studio installed tally version=1
+[init -> runtime -> notes] blink Studio view tasks instance=1 version=1 generation=2
+[init -> runtime -> application] Studio launched tally version=1 instance=2
+[init -> runtime -> notes] blink Studio view tally instance=2 version=1 generation=3
+[init -> runtime -> notes] blink Studio view tally instance=2 version=1 generation=4
+[init -> runtime -> notes] blink Studio view tally instance=2 version=1 generation=5
+[init -> runtime -> notes] blink Studio view tally instance=2 version=1 generation=6
+[init -> runtime -> application] Studio launched tally version=1 instance=3
+[init -> runtime -> notes] blink Studio view tally instance=3 version=1 generation=7
+[init -> runtime -> application] Studio launched tasks version=1 instance=4
+[init -> runtime -> notes] blink Studio view tasks instance=4 version=1 generation=8
+[init -> runtime -> application] Studio launched tally version=1 instance=5
+[init -> runtime -> notes] blink Studio view tally instance=5 version=1 generation=9
+cold28
+[init -> runtime -> studio_serial] --- UART driver started ---
+[init -> runtime -> application] standalone V8 12.2.281.28 role=svc_studio
+[init -> runtime -> studio_serial] open IRQ 3
+[init -> runtime -> studio_serial]
+[init -> runtime -> application] Studio operator connected
+[init -> runtime -> application] Studio launched tasks version=1 instance=1
+[init -> runtime -> http] standalone V8 12.2.281.28 role=svc_gateway
+[init -> runtime -> http] Studio gateway ready
+[init -> runtime -> notes] blink Studio view tasks instance=1 version=1 generation=0
+[init -> runtime -> application] Studio launched tally version=1 instance=2
+[init -> runtime -> notes] blink Studio view tally instance=2 version=1 generation=1
+tally 1 2501 package bytes
+Installed tally version 1 wire bytes 2528
+Install visible after ms 496
+Restart retained total=3, reset clicks=0, rejected stale action
+Catalog and data verified tally 1 5 { total: 3, clicks: 0 } { reads: 34, writes: 4, generation: 9, instance: 5 }
+COMPLETE
+Catalog and data verified tally 1 2 { total: 3, clicks: 0 } { reads: 8, writes: 0, generation: 1, instance: 2 }
+COMPLETE

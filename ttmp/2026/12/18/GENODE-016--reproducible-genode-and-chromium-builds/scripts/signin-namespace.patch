@@ -1,0 +1,5 @@
+--- a/components/password_manager/core/browser/sync_credentials_filter.cc
++++ b/components/password_manager/core/browser/sync_credentials_filter.cc
+@@ -69 +69 @@
+-  return !client_->GetPrefs()->GetBoolean(prefs::kSigninAllowed);
++  return !client_->GetPrefs()->GetBoolean(::prefs::kSigninAllowed);

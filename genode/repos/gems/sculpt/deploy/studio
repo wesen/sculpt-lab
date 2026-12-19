@@ -12,11 +12,17 @@ deploy | info: Studio on Atlas
     + rm        | + parent
     + fs recall | + child recall_fs
 
++ child studio_serial | pkg: lab/pkg/studio_serial/local
+  + connect
+    + irq     | + parent
+    + io_port | + parent
+
 + child application | pkg: lab/pkg/js_svc_app/local
   + connect
     + rtc         | + child system_clock
     + rm          | + parent
     + report call | + child records
+    + terminal    | + child studio_serial | label: application
 
 + child http | pkg: lab/pkg/js_svc_http/local
   + connect

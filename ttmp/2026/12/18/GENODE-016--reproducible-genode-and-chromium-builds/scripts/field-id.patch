@@ -1,0 +1,8 @@
+--- a/components/autofill/core/common/unique_ids.h
++++ b/components/autofill/core/common/unique_ids.h
+@@ -7,0 +8 @@
++#include <compare>
+@@ -124,0 +126,3 @@
++  friend constexpr auto operator<=>(const FieldRendererId& a, const FieldRendererId& b) {
++    return a.GetUnsafeValue() <=> b.GetUnsafeValue();
++  }

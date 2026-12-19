@@ -15,6 +15,8 @@ phone = work / "repos/gems/experiments/blink/patches/third_party/libphonenumber/
 assert phone.read_bytes() == (ticket / "scripts/libphonenumber.patch").read_bytes()
 distiller = work / "repos/gems/experiments/blink/patches/components/resources/components_resources.grd.patch"
 assert distiller.read_bytes() == (ticket / "scripts/distiller.patch").read_bytes()
+assert (work / "repos/gems/experiments/blink/patches/components/password_manager/core/browser/sync_credentials_filter.cc.patch").read_bytes() == (ticket / "scripts/signin-namespace.patch").read_bytes()
+assert (work / "repos/gems/experiments/blink/patches/components/autofill/core/common/unique_ids.h.patch").read_bytes() == (ticket / "scripts/field-id.patch").read_bytes()
 assert (work / "repos/gems/experiments/blink/patches/components/autofill/core/browser/BUILD.gn.patch").read_bytes() == (ticket / "scripts/autofill-jumbo.patch").read_bytes()
 assert (work / "repos/gems/experiments/blink/patches/components/autofill/core/browser/strike_databases/strike_database_base.h.patch").read_bytes() == (ticket / "scripts/autofill-strike.patch").read_bytes()
 assert (work / "repos/gems/experiments/blink/patches/components/autofill/core/browser/data_model/autofill_i18n_api.cc.patch").read_bytes() == (ticket / "scripts/autofill-body.patch").read_bytes()
