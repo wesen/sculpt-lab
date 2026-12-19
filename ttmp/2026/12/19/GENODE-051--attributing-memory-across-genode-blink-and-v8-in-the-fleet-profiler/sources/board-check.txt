@@ -1,0 +1,15 @@
+panel      kind        rows  shows                                             problem
+fleet      stat        1     1.08 GiB
+pd         stat        1     158 MiB
+js         stat        1     3.85 MiB
+residency  chart.line  100   seconds, QEMU, memfd
+children   chart.bar   12    step, checkpoint, windows, workers
+startup    chart.bar   8     step, stage, pd
+windows    table       6     window=relay epoch=2 pd=158 caps=198 js=3.85 cp…
+callers    table       4     object=pa anon=74.5 file=0 largest=64
+sites      table       9     site=V8 code range kind=anonymous calls=1 bytes…
+phases     table       8     step=1 stage=start pd=30.9 anon=0 file=0 caps=46
+rss        table       12    step=1 checkpoint=vault seconds=15.2 fleet=31.7…
+paths      table       69    mib=64 kind=anonymous path=… → gin::IsolateHold…
+params: run="stack51" · app="relay"
+checked 12 of 12 panels; each shows a value

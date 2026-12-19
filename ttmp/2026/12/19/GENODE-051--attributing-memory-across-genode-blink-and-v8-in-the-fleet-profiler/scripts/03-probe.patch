@@ -1,0 +1,243 @@
+--- a/repos/gems/experiments/blink/src/app/blink_window/main.cc
++++ b/repos/gems/experiments/blink/src/app/blink_window/main.cc
+@@ -18,4 +18,147 @@
+ #include <timer_session/connection.h>
+
++#include <sys/mman.h>
++#include <os/backtrace.h>
++
++extern "C" unsigned _prog_img_beg, _prog_img_end;
++namespace {
++// 86 was the largest intercepted call count through frame 12 in alloc51.
++// 18 relative PCs fit in the 232-byte log record even with 8 hex digits
++// per PC, delimiters and the fixed record header. Count truncated chains.
++struct Stack_trace {
++    unsigned pc[18], depth, ready;
++    unsigned long length;
++    bool anonymous, truncated;
++    void capture(size_t len, int flags) {
++        length = len;
++        anonymous = (flags & MAP_ANON) != 0;
++        Genode::for_each_return_address([&] (void **p) {
++            auto const ip = Genode::addr_t(*p) - 1;
++            auto const base = Genode::addr_t(&_prog_img_beg);
++            if (ip < base || ip >= Genode::addr_t(&_prog_img_end)) return;
++            if (depth == sizeof(pc)/sizeof(pc[0])) { truncated = true; return; }
++            pc[depth++] = unsigned(ip - base);
++        });
++        __atomic_store_n(&ready, 1U, __ATOMIC_RELEASE);
++    }
++    void print(Genode::Output &out) const {
++        for (unsigned i = 0; i < depth; ++i)
++            Genode::print(out, " ", Genode::Hex(pc[i], Genode::Hex::OMIT_PREFIX));
++    }
++};
++static Stack_trace traces[86];
++static unsigned trace_count;
++static void dump_traces() {
++    unsigned complete = 0;
++    unsigned const n = __atomic_load_n(&trace_count, __ATOMIC_RELAXED);
++    for (unsigned i = 0; i < n && i < sizeof(traces)/sizeof(traces[0]); ++i) {
++        auto const &t = traces[i];
++        if (!__atomic_load_n(&t.ready, __ATOMIC_ACQUIRE)) continue;
++        Genode::log("MAPTRACE i=", i, " n=", t.length, " a=", unsigned(t.anonymous),
++                    " cut=", unsigned(t.truncated), t);
++        ++complete;
++    }
++    Genode::log("MAPTRACE captured=", complete, " total=", n);
++}
++}
++
++// Diagnostic only. Use code offsets only. No stack data or mapping addresses.
++// Do not allocate or log from inside the wrappers.
++namespace {
++unsigned long anon_bytes, none_bytes, file_bytes, map_calls, unmap_calls;
++Genode::Env *probe_env;
++void add_count(unsigned long &n, unsigned long bytes)
++{
++    __atomic_fetch_add(&n, bytes, __ATOMIC_RELAXED);
++}
++unsigned long count(unsigned long &n) { return __atomic_load_n(&n, __ATOMIC_RELAXED); }
++}
++
++extern "C" void *__real_mmap(void *, size_t, int, int, int, off_t);
++extern "C" int __real_munmap(void *, size_t);
++
++extern "C" void *__wrap_mmap(void *addr, size_t len, int prot, int flags, int fd, off_t off)
++{
++    void *ptr = __real_mmap(addr, len, prot, flags, fd, off);
++    if (ptr != MAP_FAILED) {
++        add_count(map_calls, 1);
++        if (probe_env) {
++            unsigned const i = __atomic_fetch_add(&trace_count, 1U, __ATOMIC_RELAXED);
++            if (i < sizeof(traces)/sizeof(traces[0])) traces[i].capture(len, flags);
++        }
++        if (flags & MAP_ANON) {
++            add_count(anon_bytes, len);
++            if (prot == PROT_NONE) add_count(none_bytes, len);
++        } else add_count(file_bytes, len);
++    }
++    return ptr;
++}
++
++extern "C" int __wrap_munmap(void *addr, size_t len)
++{
++    int result = __real_munmap(addr, len);
++    if (result == 0) add_count(unmap_calls, 1);
++    return result;
++}
++
++struct Calls {
++    unsigned long anon, file, largest;
++    void *map(void *addr, size_t len, int prot, int flags, int fd, off_t off) {
++        void *ptr = __wrap_mmap(addr, len, prot, flags, fd, off);
++        if (ptr == MAP_FAILED) return ptr;
++        if (flags & MAP_ANON) {
++            add_count(anon, len);
++            auto old = count(largest);
++            while (old < len && !__atomic_compare_exchange_n(&largest, &old, len, true,
++                                                               __ATOMIC_RELAXED, __ATOMIC_RELAXED)) { }
++        } else add_count(file, len);
++        return ptr;
++    }
++    void report(char const *phase, char const *name) {
++        if (count(anon) || count(file))
++            Genode::log("MAPSRC phase=", phase, " owner=", name, " anon=", count(anon),
++                        " file=", count(file), " largest=", count(largest));
++    }
++};
++static Calls calls_v8;
++extern "C" void *probe_v8_mmap(void *a, size_t l, int p, int f, int fd, off_t off)
++{ return calls_v8.map(a, l, p, f, fd, off); }
++static Calls calls_pa;
++extern "C" void *probe_pa_mmap(void *a, size_t l, int p, int f, int fd, off_t off)
++{ return calls_pa.map(a, l, p, f, fd, off); }
++static Calls calls_base;
++extern "C" void *probe_base_mmap(void *a, size_t l, int p, int f, int fd, off_t off)
++{ return calls_base.map(a, l, p, f, fd, off); }
++static Calls calls_skia;
++extern "C" void *probe_skia_mmap(void *a, size_t l, int p, int f, int fd, off_t off)
++{ return calls_skia.map(a, l, p, f, fd, off); }
++static Calls calls_other;
++extern "C" void *probe_other_mmap(void *a, size_t l, int p, int f, int fd, off_t off)
++{ return calls_other.map(a, l, p, f, fd, off); }
++
++extern "C" void probe_phase(char const *phase)
++{
++    if (!probe_env) return;
++    auto const stats = probe_env->pd().stats();
++    Genode::log("MEM phase=", phase, " pd=", stats.ram.used.value, " caps=", stats.caps.used.value,
++                " anon=", count(anon_bytes), " none=", count(none_bytes), " file=", count(file_bytes),
++                " maps=", count(map_calls), " unmaps=", count(unmap_calls));
++    calls_v8.report(phase, "v8");
++    calls_pa.report(phase, "pa");
++    calls_base.report(phase, "base");
++    calls_skia.report(phase, "skia");
++    calls_other.report(phase, "other");
++}
++
++extern "C" void probe_engine(unsigned long *data);
++static void sample_engine(unsigned frame)
++{
++    unsigned long v[8] = { };
++    probe_engine(v);
++    if (v[0])
++        Genode::log("HEAP frame=", frame, " used=", v[1], " total=", v[2], " phys=", v[3],
++                    " external=", v[4], " cpp=", v[5], " committed=", v[6], " present=", v[7]);
++}
++
+ namespace Local {
+
+@@ -92,5 +235,10 @@
+                         " first=", d.rows ? d.first : 0u, " past=", d.past,
+                         " raster_us=", painted - start, " publish_us=", end - painted);
+-            if (presented == 1 || presented == 12) report_chromium_pool();
++            if (presented == 1 || presented == 12) {
++                probe_phase(presented == 1 ? "frame1" : "frame12");
++                report_chromium_pool();
++                sample_engine(presented);
++                if (presented == 1) dump_traces();
++            }
+         }
+     }
+@@ -198,5 +346,7 @@
+         if (fb.size() < bytes)
+             throw Failure {"short GUI mapping"};
++        probe_phase("gui");
+         if (studio) raster.construct(env.ram(), env.rm(), bytes);
++        probe_phase("raster");
+         if (notebook) application.construct(env,*this);
+         else if (panel || notes) {
+@@ -209,4 +359,5 @@
+         }
+         auto html = read("/index.html");
++        probe_phase("html");
+         if (!blink_start(&callbacks, html.data(), html.size(), "/icudtl.dat",
+                          "/blink_resources.pak", area.w, area.h))
+@@ -253,4 +404,6 @@
+             // layout routes, even though all windows map this executable.
+             if (atlas) return Atlas::start(env);
++            probe_env = &env;
++            probe_phase("start");
+             static Local::Window window(env, desktop);
+         }
+--- a/repos/gems/experiments/blink/src/app/blink_window/target.mk
++++ b/repos/gems/experiments/blink/src/app/blink_window/target.mk
+@@ -11,5 +11,6 @@
+ INC_DIR += $(PRG_DIR)/../../../renderer
+ CC_CXX_WARN_STRICT =
+-EXT_OBJECTS += -Wl,--no-whole-archive $(DOCUMENT) -Wl,-Map,$(BLINK)/window.map
++CC_OPT_main += -fno-omit-frame-pointer
++EXT_OBJECTS += -Wl,--wrap=mmap,--wrap=munmap -Wl,--no-whole-archive $(DOCUMENT) -Wl,-Map,$(BLINK)/window.map
+
+ $(TARGET): $(DOCUMENT)
+--- a/repos/gems/experiments/blink/renderer/document.cc
++++ b/repos/gems/experiments/blink/renderer/document.cc
+@@ -59,4 +59,5 @@
+ #include "ui/events/keycodes/keyboard_code_conversion.h"
+ #include "v8/include/v8.h"
++#include "v8/include/v8-cppgc.h"
+
+ namespace blink {
+@@ -331,4 +332,29 @@
+ }  // namespace
+
++extern "C" void probe_phase(const char* phase);
++
++extern "C" void probe_engine(unsigned long* fields) {
++  if (!app || !app->frame.Get())
++    return;
++  auto* script = ToScriptStateForMainWorld(app->frame.Get());
++  if (!script || !script->ContextIsValid())
++    return;
++  ScriptState::Scope scope(script);
++  auto* isolate = script->GetIsolate();
++  v8::HeapStatistics js;
++  isolate->GetHeapStatistics(&js);
++  fields[0] = 1;
++  fields[1] = js.used_heap_size();
++  fields[2] = js.total_heap_size();
++  fields[3] = js.total_physical_size();
++  fields[4] = js.external_memory();
++  if (auto* heap = isolate->GetCppHeap()) {
++    auto stats = heap->CollectStatistics(cppgc::HeapStatistics::kBrief);
++    fields[5] = stats.used_size_bytes;
++    fields[6] = stats.committed_size_bytes;
++    fields[7] = 1;
++  }
++}
++
+ extern "C" int blink_start(const Blink_callbacks* callbacks,
+                            const char* html,
+@@ -345,6 +371,10 @@
+   app->callbacks = *callbacks;
+   app->size = gfx::Size(width, height);
+-  if (!StartPlatform(icu_path, resources_path) || !InstallPage(html, length))
++  if (!StartPlatform(icu_path, resources_path))
+     return 0;
++  probe_phase("platform");
++  if (!InstallPage(html, length))
++    return 0;
++  probe_phase("document");
+   blink_focus(1);
+   blink_pump();

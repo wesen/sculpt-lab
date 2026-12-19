@@ -1,5 +1,6 @@
 """Local-only read API for the Sculpt recorder. No SQL or paths from the browser."""
 import argparse
+from allocations import read_allocations
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -28,6 +29,8 @@ def read(path, mode, query):
         tables={r[0] for r in db.execute("select name from sqlite_master")}
         if "events" not in tables:
             return None
+        if mode=="allocations":
+            return read_allocations(db, tables)
         if mode=="events":
             filters=["id < ?"]
             args=[int(query.get("before",2**63-1))]
@@ -123,7 +126,7 @@ class Handler(BaseHTTPRequestHandler):
                 if url.path=="/api/runs":
                     data=[r for p in paths.values() if (r:=read(p,"summary",{}))]
                     data.sort(key=lambda r:r["updated"],reverse=True)
-                elif url.path in ("/api/run","/api/events") and args.get("name") in paths:
+                elif url.path in ("/api/run","/api/events","/api/allocations") and args.get("name") in paths:
                     data=read(paths[args["name"]],url.path[5:],args)
                 else:
                     return self.send_error(404)

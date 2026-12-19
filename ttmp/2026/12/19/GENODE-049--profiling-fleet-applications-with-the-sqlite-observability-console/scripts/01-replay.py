@@ -15,6 +15,7 @@ parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument("name")
 parser.add_argument("image",type=Path)
 parser.add_argument("--pause",action="store_true",help="leave guest running for input calibration")
+parser.add_argument("--hold-stop",action="store_true",help="sample the stopped state for the same interval as idle apps")
 args=parser.parse_args()
 name=args.name
 assert re.fullmatch("[a-zA-Z0-9_-]+",name)
@@ -143,6 +144,9 @@ def finish():
     action("stop_tasks",lambda:op("stop","tasks"))
     wait(lambda:not any(x[0].startswith("tasks") for x in children(op("inspect","vault")["report"])))
     capture("stopped")
+    if args.hold_stop:
+        idle("idle_stopped")
+        capture("held")
     launch("tasks","relaunch")
     idle("idle_repeat")
     capture("repeat")

@@ -3,8 +3,9 @@ import {createRoot} from 'react-dom/client'
 import {Provider} from 'react-redux'
 import {configureStore} from '@reduxjs/toolkit'
 import {createApi,fetchBaseQuery} from '@reduxjs/toolkit/query/react'
-import {Activity,ArrowUpRight,ChevronDown,ChevronRight,Pause,Play,Search,Layers3,BarChart3,Rows3,Clock3} from 'lucide-react'
+import {Activity,ArrowUpRight,ChevronDown,ChevronRight,Pause,Play,Search,Layers3,BarChart3,Rows3,Clock3,MemoryStick} from 'lucide-react'
 import './main.css'
+import {Allocations,type Evidence} from './allocations'
 
 type Row={id:number,us:number|null,line:string,component?:string}
 type Point=Record<string,number>
@@ -21,6 +22,7 @@ type Run=Summary & {fleet?:Fleet,series:Point[], kvm:Point[], pressure:Point[], 
 const api=createApi({baseQuery:fetchBaseQuery({baseUrl:'/api/'}),endpoints:b=>({
  runs:b.query<Summary[],void>({query:()=> 'runs'}),
  detail:b.query<Run,Pick<Summary,"name"|"status">>({query:({name})=>({url:'run',params:{name}})}),
+ allocations:b.query<Evidence,Pick<Summary,"name"|"status">>({query:({name})=>({url:"allocations",params:{name}})}),
  events:b.query<Row[],Record<string,string>>({query:params=>({url:'events',params})})
 })})
 const store=configureStore({reducer:{[api.reducerPath]:api.reducer},middleware:g=>g().concat(api.middleware)})
@@ -128,21 +130,25 @@ function Events({run,at,clear,poll}:{run:Run,at?:number,clear:()=>void,poll:numb
  <button disabled={!rows||rows.length<100} onClick={()=>rows&&page([...pages,String(rows.at(-1)!.id)])}>Older</button></div>
  {isError?<p>Could not load events</p>:!rows?<p>Reading…</p>:!rows.length?<p>No matching events</p>:rows.map(r=><div className="event" key={r.id}><code>{time(r)}</code><span>{r.component||'system'}</span><code>{r.line}</code></div>)}</section>
 }
+const initial=new URLSearchParams(window.location.search)
 function App(){
- const [tab,setTab]=useState('Overview'),[pin,setPin]=useState(''),[paused,pause]=useState(false),[at,setAt]=useState<number>()
+ const [tab,setTab]=useState(initial.get('view')==='allocations'?'Allocations':'Overview'),[pin,setPin]=useState(initial.get('run')??''),[paused,pause]=useState(false),[at,setAt]=useState<number>()
  const {data:runs=[],isError}=api.useRunsQuery(undefined,{pollingInterval:paused?0:1000})
  const current=runs.find(r=>r.name===pin)??runs.find(r=>r.status==='live')??runs[0]
  const poll=paused||current?.status!=='live'?0:1000
  const {currentData:r,isError:bad}=api.useDetailQuery({name:current?.name??'',status:current?.status},{skip:!current,pollingInterval:poll})
- function select(name:string){setPin(name);setTab('Overview');setAt(undefined)}
+ const {currentData:evidence,isError:noEvidence}=api.useAllocationsQuery({name:current?.name??'',status:current?.status},{skip:!current||tab!=='Allocations',pollingInterval:poll})
+ function select(name:string){setPin(name);if(tab!=='Allocations')setTab('Overview');setAt(undefined)}
  function jump(t:number){if(r)setPin(r.name);setAt(t+.001);setTab('Events');window.scrollTo(0,0)}
- const names=['Overview','Compare','Events']
- return <><header><div className="wrap top"><b className="brand"><Layers3/>Sculpt <span>Observatory</span></b><nav>{names.map((t,i)=><button className={tab===t?'active':''} key={t} onClick={()=>{setTab(t);setAt(undefined)}}>{[<Activity/>,<BarChart3/>,<Rows3/>][i]}{t}</button>)}</nav>
+ const names=['Overview','Allocations','Compare','Events']
+ return <><header><div className="wrap top"><b className="brand"><Layers3/>Sculpt <span>Observatory</span></b><nav>{names.map((t,i)=><button className={tab===t?'active':''} key={t} onClick={()=>{setTab(t);setAt(undefined)}}>{[<Activity/>,<MemoryStick/>,<BarChart3/>,<Rows3/>][i]}{t}</button>)}</nav>
  <button className="pause" onClick={()=>pause(!paused)}>{paused?<Play/>:<Pause/>}{paused?'Resume':'Pause updates'}</button></div></header>
  <main className="wrap">
- <div className="intro"><div><div className="kicker"><i/>{paused?'PAUSED':current?.status?.toUpperCase()??'WAITING'} <span> / </span> QEMU · KVM · {current?.settings.fleet?'Fleet':'Genode'}</div><h1>{tab==='Overview'?'Boot timeline':tab==='Events'?'Event log':'Compare runs'}</h1></div>
+ <div className="intro"><div><div className="kicker"><i/>{paused?'PAUSED':current?.status?.toUpperCase()??'WAITING'} <span> / </span> QEMU · KVM · {current?.settings.fleet?'Fleet':'Genode'}</div><h1>{tab==='Overview'?'Boot timeline':tab==='Allocations'?'Memory allocations':tab==='Events'?'Event log':'Compare runs'}</h1></div>
  {current&&tab!=='Compare'&&<div className="run"><div className="picker"><select aria-label="Run" value={pin} onChange={e=>select(e.target.value)}><option value="">Follow latest · {current.name}</option>{runs.map(s=><option key={s.name} value={s.name}>{s.name}</option>)}</select><ChevronDown/></div><small>{[current.settings.cpus&&current.settings.cpus+' vCPU',current.settings.ram&&current.settings.ram/1024+' GiB',memory(current),n(current.count)+' lines'].filter(Boolean).join('  ·  ')}</small></div>}</div>
- {isError||bad?<p>Unable to read the local recorder.</p>:tab==='Compare'?<Compare runs={runs} select={select}/>:!r?<p>Waiting for a recording…</p>:tab==='Events'?<Events key={r.name} run={r} poll={poll} at={at} clear={()=>setAt(undefined)}/>:<>
+ {isError||bad?<p>Unable to read the local recorder.</p>:tab==='Compare'?<Compare runs={runs} select={select}/>:!r?<p>Waiting for a recording…</p>:tab==='Allocations'?
+  noEvidence?<p>Unable to read the allocation evidence.</p>:evidence?<Allocations key={r.name} data={evidence} live={r.status==='live'} jump={jump}/>:<p>Reading measurements…</p>
+  :tab==='Events'?<Events key={r.name} run={r} poll={poll} at={at} clear={()=>setAt(undefined)}/>:<>
  <div className="stats">{(r.fleet?[['Genode init',r.marks.init],['Fleet ready',r.marks.fleet_ready],['Atlas frame',r.marks.atlas_frame],['Relay ready',r.marks.relay_ready]]:[['Genode init',r.marks.init],['4 KiB retype',phase(r)],['Web started',r.marks.browser_start],['First Web frame',r.marks.browser_frame]]).map(([key,val])=><div key={key}><label>{key}</label><strong>{typeof val==='number'?val.toFixed(2):'—'}{val!=null&&<em> s</em>}</strong></div>)}</div>
  {r.errors.length>0&&<button className="warning" onClick={()=>jump((r.errors[0].us??0)/1e6)}>{time(r.errors[0])} · {r.errors[0].line} <ChevronRight/></button>}
  {r.fleet&&<FleetPanel data={r.fleet} jump={jump}/>}
