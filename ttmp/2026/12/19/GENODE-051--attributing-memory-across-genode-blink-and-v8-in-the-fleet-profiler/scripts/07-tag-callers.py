@@ -36,6 +36,9 @@ def half_range():
     subprocess.run([names.get(x,x) for x in args],check=True)
     return obj
 
+lines = None
+if sys.argv[2]=="flame":
+    lines = next(Path(__file__).resolve().parents[2].glob("GENODE-052--*/sources/local/lines"))
 members = []
 substituted = False
 for line in subprocess.check_output(["ar","t",archive],text=True).splitlines():
@@ -43,8 +46,14 @@ for line in subprocess.check_output(["ar","t",archive],text=True).splitlines():
     if sys.argv[2]=="half" and path==Path("obj/gin/gin/isolate_holder.o").resolve():
         path=half_range()
         substituted=True
-    if path in imports:
-        rel = path.relative_to(Path("obj").resolve())
+    original = path
+    if lines:
+        candidate = lines / original.relative_to(Path.cwd())
+        if candidate.is_file():
+            print("lines", line)
+            path = candidate
+    if original in imports:
+        rel = original.relative_to(Path("obj").resolve())
         tag = {"v8":"v8", "base":"base", "skia":"skia"}.get(rel.parts[0],"other")
         if "partition_allocator" in rel.parts:
             tag = "pa"

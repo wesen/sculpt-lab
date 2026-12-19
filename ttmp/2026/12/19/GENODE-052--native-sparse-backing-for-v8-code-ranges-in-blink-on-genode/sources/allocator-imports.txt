@@ -1,0 +1,8 @@
+ea965430fa2db63769e060a32c0e64feeebf93c95fbcc7e57f24d662485b5c12  depot/lab/bin/x86_64/blink_window/local/blink_window
+_ZdaPv _ZdlPv _Znam _Znwm calloc free madvise malloc mmap munmap posix_memalign realloc
+4e150015ce406f8eaa7d8ec20ff9066365d61ada9a722dadf071888736c23e04  depot/lab/bin/x86_64/desktop_shell/local/desktop_shell
+_ZdaPv _ZdlPv _Znam _Znwm calloc free madvise malloc mmap munmap posix_memalign realloc
+e92051a6ad98a6b427fb7548149b4e3180af399d3fa354fcba95caf210191ee7  depot/lab/bin/x86_64/js_service/local/js_service
+_ZdaPv _ZdlPv _Znam _Znwm calloc free madvise malloc mmap munmap posix_memalign realloc
+b50d64087144fa613661fd052c4cc32d5ad18d5fcbe26792d93c77d57f2542bb  depot/lab/bin/x86_64/records/local/records
+_Znwm free malloc mmap munmap realloc

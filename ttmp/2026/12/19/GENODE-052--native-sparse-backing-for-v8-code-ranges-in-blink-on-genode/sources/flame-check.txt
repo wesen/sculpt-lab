@@ -1,0 +1,13 @@
+All seven launches agree with mmap counters, pool backing and window dimensions.
+desktop_notes 3 50 requests 44 depth limited
+files 7 67 requests 60 depth limited
+monitor 8 67 requests 60 depth limited
+notebook 6 67 requests 60 depth limited
+relay 2 97 requests 89 depth limited
+tasks 4 67 requests 60 depth limited
+415 requests, 206 distinct paths
+Anonymous mmap 44908544 bytes 42.8281 MiB
+File mmap 107577344 bytes 102.5938 MiB
+PartitionAlloc 48758784 bytes 46.5 MiB
+Private raster 17472000 bytes 16.6626 MiB
+V8 code backing 2621440 bytes 2.5 MiB

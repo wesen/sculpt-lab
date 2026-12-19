@@ -28,8 +28,7 @@ def read_allocations(db, tables):
         for row in db.execute("""SELECT m.*,e.us FROM fleet_map_stacks m
                                   JOIN events e ON m.event_id=e.id ORDER BY e.id"""):
             record = dict(row)
-            site, note, chain = stack_details(json.loads(record.pop("frames")))
-            result["requests"].append(dict(record,site=site,note=note,chain=chain))
+            result["requests"].append(describe_request(record))
     samples = {}
     for r in db.execute("SELECT * FROM fleet_samples ORDER BY id"):
         sample = samples[r["id"]] = dict(r, children=[])
@@ -61,6 +60,12 @@ def read_allocations(db, tables):
                 break
     return result
 
+NATIVE = {
+    2: ("PartitionAlloc", "New RAM dataspace backing for Chromium’s native allocation pool."),
+    3: ("V8 code backing", "RAM committed inside the sparse executable range."),
+    4: ("Private raster", "Private pixels painted by Blink before copying to the GUI buffer.")
+}
+
 # Match frames, never the allocation size. The nearest stable subsystem is
 # more informative than either the top-level application or the mmap wrapper.
 SITES = [
@@ -83,7 +88,18 @@ def stack_details(frames):
                       ("Unclassified", "No known requesting frame in the captured stack."))
     chain = []
     for symbol in reversed(frames):
+        symbol, sep, location = symbol.partition(" @ ")
         name = symbol.replace("(anonymous namespace)::", "").split("(")[0]
+        name += sep + location
         if name and (not chain or name != chain[-1]):
             chain.append(name)
     return site, note, chain
+
+
+def describe_request(record):
+    site, note, chain = stack_details(json.loads(record.pop("frames")))
+    tag = record.pop("anonymous")
+    if tag in NATIVE:
+        site, note = NATIVE[tag]
+    origin = site if tag in NATIVE else ("Anonymous mmap" if tag else "File mmap")
+    return dict(record,origin=origin,site=site,note=note,chain=chain)

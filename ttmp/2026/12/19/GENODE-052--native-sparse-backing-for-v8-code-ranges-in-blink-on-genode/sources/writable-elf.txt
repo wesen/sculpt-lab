@@ -1,0 +1,11 @@
+blink_window 6 processes, RW segment 19260772 bytes, 4423 relocations
+  .eh_frame 10431644 bytes each, 0 relocation targets
+  .gcc_except_table 8824 bytes each, 0 relocation targets
+  .data.rel.ro 2965096 bytes each, 3895 relocation targets
+js_service 8 processes, RW segment 1238596 bytes, 1273 relocations
+  .eh_frame 842200 bytes each, 0 relocation targets
+  .gcc_except_table 6400 bytes each, 0 relocation targets
+  .data.rel.ro 242480 bytes each, 963 relocation targets
+.eh_frame total 69327464 bytes 66.1158 MiB
+.gcc_except_table total 104144 bytes 0.0993 MiB
+.data.rel.ro total 19730416 bytes 18.8164 MiB

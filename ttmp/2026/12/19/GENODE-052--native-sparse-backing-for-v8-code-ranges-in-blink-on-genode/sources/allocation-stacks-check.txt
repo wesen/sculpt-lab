@@ -1,0 +1,11 @@
+panel     kind       rows  shows                                             problem
+anon      stat       1     9.75 MiB
+files     stat       1     18.1 MiB
+bitmap    stat       1     4.94 MiB
+rank      chart.bar  11    site, bytes
+sites     table      11    origin=PartitionAlloc site=PartitionAlloc locat…
+frames    table      7     function_name=genode_pa_set location=pool.cc:86…
+heat      heat       29    window, route, bytes
+coverage  table      6     window=desktop_notes requests=50 limited=0 fram…
+params: app="relay" · detail="deep52"
+checked 8 of 8 panels; each shows a value

@@ -28,7 +28,8 @@ for (const dir of [join(prior,'sources'),resolve(here,'../sources')])
 mkdirSync(folder,{recursive:true})
 const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true})
 try {
- for (const [id,file] of [['sparse-code',join(here,'06-board.js')],['sculpt-memory',join(prior,'scripts/10-memory.js')]]) {
+ for (const [id,file] of [['allocation-stacks',join(here,'18-sites.js')],['sparse-code',join(here,'06-board.js')],['sculpt-memory',join(prior,'scripts/10-memory.js')]]) {
+    if (process.argv[3] && process.argv[3]!==id) continue
     const p=await browser.newPage({viewport:{width:1440,height:1000}})
     const errors=[]
     p.on('pageerror',e=>errors.push(String(e)))
@@ -55,8 +56,9 @@ try {
       },data)
       assert.equal(await p.locator('.empty,.board-err,.panel-error').count(),0)
     }
-    for (const detail of (id==='sparse-code'?['hot52','sparse52']:[null]))
+    for (const detail of (id==='sparse-code'?['hot52','sparse52']:id==='allocation-stacks'?['flame52','deep52']:[null]))
      for (const app of ['desktop_notes','files','notebook','tasks','monitor','relay']) await show(app,detail)
+    if(id==='allocation-stacks') assert.equal(await p.locator('svg.heat rect.cell').count(),29)
     if(id==='sparse-code') assert.ok(await p.locator('svg.heat rect.cell').count()>=768)
     assert.ok(await p.locator('.panel-body').count()>0)
     assert.deepEqual(errors,[])

@@ -43,7 +43,89 @@ function grouped(c:Child[]){
  return [...pairs.values()].sort((a,b)=>b.total-a.total)
 }
 
-type Mapping={name:string,epoch:number,idx:number,event_id:number,us:number,bytes:number,anonymous:number,truncated:number,site:string,note:string,chain:string[]}
+type Mapping={name:string,epoch:number,idx:number,event_id:number,us:number,bytes:number,origin:string,truncated:number,site:string,note:string,chain:string[]}
+
+type Branch={frame:string,bytes:number,n:number,cut:number,children:Map<string,Branch>}
+function branch(frame:string):Branch{
+ return {frame,bytes:0,n:0,cut:0,children:new Map()}
+}
+function tree(calls:Mapping[],label:string){
+ const root=branch(label)
+ for(const call of calls){
+  let node=root
+  for(const frame of [call.site,...call.chain]){
+   node.bytes+=call.bytes;node.n++;node.cut+=call.truncated
+   const next:Branch=node.children.get(frame)??branch(frame)
+   node.children.set(frame,next)
+   node=next
+  }
+  node.bytes+=call.bytes;node.n++;node.cut+=call.truncated
+ }
+ return root
+}
+const frameName=(frame:string)=>frame.split(' @ ')[0]
+const frameLabel=(frame:string)=>frameName(frame).split('::').slice(-2).join('::')
+const sizes=(node:Branch)=>mib(node.bytes)+' MiB · '+node.n+(node.n===1?' call':' calls')
+const lane=(c:Mapping)=>c.origin.endsWith('mmap')?c.origin:'Native RAM'
+export function Flame({calls,app}:{calls:Mapping[],app:string}){
+ useEffect(()=>{if(window.location.hash==='#flame') document.getElementById('flame')?.scrollIntoView()},[])
+ const lanes=[...new Set(calls.map(lane))].sort()
+ const [filter,setFilter]=useState(lanes[0])
+ const [path,zoom]=useState<string[]>([])
+ const [hover,inspect]=useState<Branch>()
+ const [search,find]=useState('')
+ const [full,expand]=useState(false)
+ const change=(next:string[])=>{zoom(next);inspect(undefined)}
+ const query=search.trim().toLowerCase()
+ const requests=calls.filter(c=>lane(c)===filter)
+ const total=requests.reduce((sum,c)=>sum+c.bytes,0)
+ const filtered=query?requests.filter(c=>[c.site,...c.chain].some(s=>s.toLowerCase().includes(query))):requests
+ // Keep a compact comparison with the first single-packet measurement.
+ const compact=18
+ const clipped=filtered.some(c=>c.chain.length>compact)
+ const root=tree(full?filtered:filtered.map(c=>({...c,chain:c.chain.slice(-compact)})),filter)
+ let focus=root
+ for(const name of path)focus=focus.children.get(name)??focus
+ const blocks:React.ReactNode[]=[]
+ let levels=0
+ function draw(node:Branch,parents:string[],start:number){
+  const depth=parents.length
+  levels=Math.max(levels,depth+1)
+  const label=node.frame+' · '+sizes(node)
+  const color=query&&node.frame.toLowerCase().includes(query)?'match':/v8::|cppgc::|V8 |C\+\+ GC/.test(node.frame)?'engine':/Partition|partition_alloc/.test(node.frame)?'pool':/Font|font|FreeType|FT_|Skia|sk_|raster/.test(node.frame)?'paint':'system'
+  blocks.push(<button key={blocks.length} className={depth?color:'base'} aria-label={label}
+   style={{left:percent(start,focus.bytes),width:percent(node.bytes,focus.bytes),bottom:depth*23}}
+   onMouseEnter={()=>inspect(node)} onFocus={()=>inspect(node)} onBlur={()=>inspect(undefined)}
+   onClick={()=>change([...path,...parents])}><span>{frameLabel(node.frame)}</span></button>)
+  for(const child of [...node.children.values()].sort((a,b)=>b.bytes-a.bytes)){
+   draw(child,[...parents,child.frame],start)
+   start+=child.bytes
+  }
+ }
+ draw(focus,[],0)
+ const detail=hover??focus
+ const [name,location]=detail.frame.split(' @ ')
+ return <section className="card av-flame" id="flame">
+  <div className="head"><h2><Layers3/>Allocation flame graph · {word(app)}</h2>
+   <div className="av-modes">{lanes.map(l=><button key={l} aria-pressed={l===filter}
+    onClick={()=>{setFilter(l);find('');change([])}}>{l}</button>)}</div></div>
+  <div className="av-nav">
+   <input type="search" value={search} aria-label="Filter stacks" placeholder="Find a function or file" onChange={e=>{find(e.target.value);change([]);if(e.target.value)expand(true)}}/>
+   {clipped&&<button aria-pressed={full} onClick={()=>{expand(!full);change([])}}>{full?'Show nearest '+compact:'Show full stacks'}</button>}
+   <strong>{sizes(focus)}</strong><small>of {mib(total)} MiB · {focus.cut} depth-limited</small>
+   <button disabled={!path.length} onClick={()=>change(path.slice(0,-1))}>Up one level</button>
+   <button disabled={!path.length} onClick={()=>change([])}>Reset zoom</button></div>
+  {!root.n?<div className="foot">No matching calls in {filter}.</div>:<>
+  <div className="av-viewport" key={filter+full+path.length}>
+  <div className="av-fire" style={{height:levels*23}} onMouseLeave={()=>inspect(undefined)}>{blocks}</div></div>
+  <div className="av-read"><div><code>{name}</code>
+  <small>{location??(detail===root?'Matching first-frame requests':root.children.has(name)?'Allocation category':'Function only · no source line recorded')}</small></div>
+  <div><b>{(100*detail.bytes/(total||1)).toFixed(2)}% of {filter}</b>
+  <small>{detail.bytes.toLocaleString('en-US')} bytes · {detail.n} {detail.n===1?'call':'calls'}</small></div></div>
+  </>}
+  <div className="foot">{clipped&&!full?'Showing the nearest '+compact+' frames per request. ':''}Read upward from category to caller to allocation. Width counts cumulative successful requests through frame 1, including released bytes. Hover or focus for source details. Click a frame to zoom. Search keeps entire matching requests. {filter==='Native RAM'?'Only pool, sparse code and private raster backing are traced.':'Mappings use Genode libc.'} Outer frames may be missing.</div>
+ </section>
+}
 
 function Stacks({calls,app,jump}:{calls:Mapping[],app:string,jump:(t:number)=>void}){
  const [selection,choose]=useState('')
@@ -58,7 +140,7 @@ function Stacks({calls,app,jump}:{calls:Mapping[],app:string,jump:(t:number)=>vo
  const group=groups.get(selection)??ranked[0]
  const call=group.calls[index]??group.calls[0]
  return <section className="card av-stacks">
- <div className="head"><h2><Layers3/>Allocation sites · {word(app)}</h2><small>{calls.length} successful mmap requests through frame 1</small></div>
+ <div className="head"><h2><Layers3/>Allocation sites · {word(app)}</h2><small>{calls.length} successful requests through frame 1</small></div>
  <div className="av-traces">
  <div className="av-list">{ranked.map(g=>
  <button key={g.site} aria-pressed={group===g} onClick={()=>{choose(g.site);selectCall(0)}}>
@@ -69,12 +151,12 @@ function Stacks({calls,app,jump}:{calls:Mapping[],app:string,jump:(t:number)=>vo
  {group.calls.length>1&&<select value={call.idx} aria-label="Mapping request" onChange={e=>selectCall(group.calls.findIndex(c=>c.idx===+e.target.value))}>
  {group.calls.map(c=><option key={c.idx} value={c.idx}>Call {c.idx+1} · {mib(c.bytes)} MiB</option>)}</select>}</div>
  <p>{call.note}</p>
- <small>{call.anonymous?'Anonymous':'File'} · {call.bytes.toLocaleString('en-US')} bytes · {call.truncated?'Outer frames truncated':'Captured frames'}</small>
+ <small>{call.origin} · {call.bytes.toLocaleString('en-US')} bytes · {call.truncated?'Outer frames truncated':'Captured frames'}</small>
  <ol>{call.chain.map((s,i)=><li key={i}><code>{s}</code></li>)}</ol>
  <button className="av-jump" onClick={()=>jump(call.us/1e6)}>View trace event <ArrowUpRight/></button>
  </div>
  </div>
- <div className="foot">The bars sum request sizes by site, including requests released before the first frame. The selected stack runs from the outermost captured call toward mmap.</div>
+ <div className="foot">The bars sum request sizes by site, including requests released before the first frame. The selected stack runs from the outermost captured call toward the allocation.</div>
  </section>
 }
 
@@ -163,7 +245,7 @@ function History({entries,selected,choose}:{entries:ReturnType<typeof totals>[],
 
 export function Allocations({data,live,jump}:{data:Evidence,live:boolean,jump:(t:number)=>void}){
  const [pin,setPin]=useState<number>()
- const [app,setApp]=useState('')
+ const [app,setApp]=useState(()=>new URLSearchParams(window.location.search).get('app')??'')
  const entries=data.samples.map(totals)
  if(!entries.length)return data.rds.length?<Operations rows={data.rds}/>:<section className="card"><p>{live?'Waiting for the first Fleet report.':'No Fleet reports or RAM dataspace events in this recording.'}</p></section>
  const selected=entries.find(s=>s.id===pin)??(!live&&pin==null?entries.find(s=>s.label==='full'):undefined)??entries.at(-1)!
@@ -199,6 +281,7 @@ export function Allocations({data,live,jump}:{data:Evidence,live:boolean,jump:(t
  <Callers signals={signals}/></div>
  {pair&&<Inspector pair={pair} signals={signals} jump={jump}/>}
  </div>
+ {maps.length>0&&<Flame key={'graph'+pair.app+pair.epoch} calls={maps} app={pair.app}/>}
  {maps.length>0&&<Stacks key={pair.app+pair.epoch} calls={maps} app={pair.app} jump={jump}/>}
  {data.rds.length>0&&<Operations rows={data.rds}/>}
  </div>
