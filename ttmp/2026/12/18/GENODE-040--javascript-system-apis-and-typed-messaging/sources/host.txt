@@ -1,0 +1,7 @@
+pulse 1 1140 package bytes
+web 1 1164 package bytes
+PASS record declarations, invocation, results, cursor domain and grant
+PASS stale wakeup, 61 ticks and one minute retained
+PASS serialized summary, three pulls, no prefetch and exact routing
+PASS background coexistence, cancellation, listener removal, candidate and retired timers
+PASS stagnant cursor, Notebook-style retry and a delay exceeding uint32 microseconds

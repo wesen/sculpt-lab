@@ -1,0 +1,11 @@
+import /tmp/tmpsbh9scl0/input Field journal.md {"value": 51}
+write rejected: document changed
+export Field journal.md /tmp/tmpsbh9scl0/copy {"value": 51}
+Existing export destination rejected
+write rejected: document changed
+read rejected: document name
+import /tmp/tmpsbh9scl0/input Reading list.txt {"value": 40}
+export Field journal.md /tmp/tmpsbh9scl0/final {"value": 180}
+Documents {'Field journal.md': 180, 'Reading list.txt': 40}
+Private Notebook count unchanged 0
+PASS initial reopened and exported Field journal.md

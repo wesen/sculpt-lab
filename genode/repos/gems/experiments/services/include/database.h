@@ -6,6 +6,9 @@
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wconversion"
 #include <sys/stat.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <cstdio>
 #pragma GCC diagnostic pop
 #include <cerrno>
 #include <string>
@@ -55,10 +58,93 @@ class Database {
         if (scalar("SELECT json_valid(?1)",value)!="1") return R"({"error":"expected JSON"})";
         return "{\"value\":"+value+"}";
     }
-    // Only enumerate this component's own mount points. No file reads or
-    // user-supplied path fragments are handed to stat.
-    Text listing(Text const &path) {
-        if (path!="/" && path!="/data" && path!="/tmp" && path!="/dev")
+    bool ensure_documents() const {
+        auto path=directory+"Documents";
+        struct stat info {};
+        if (!lstat(path.c_str(),&info)) return S_ISDIR(info.st_mode);
+        return errno==ENOENT && !mkdir(path.c_str(),0700);
+    }
+
+    // SQLite's JSON reader accepts lone surrogate escapes. Check the decoded
+    // bytes on both read and write, including files added outside this service.
+    static bool document_text(std::string_view s) {
+        if (s.size()>2048) return false;
+        while (!s.empty()) {
+            unsigned char lead=s.front();
+            s.remove_prefix(1);
+            if (!lead) return false;
+            if (lead<0x80) continue;
+            if (lead<0xc2 || lead>0xf4) return false;
+            unsigned n=lead<0xe0?1:lead<0xf0?2:3;
+            if (s.size()<n) return false;
+            unsigned char next=s.front();
+            // Exclude overlong encodings, surrogate code points and values above U+10FFFF.
+            if ((lead==0xe0 && next<0xa0) || (lead==0xed && next>=0xa0) ||
+                (lead==0xf0 && next<0x90) || (lead==0xf4 && next>=0x90)) return false;
+            while (n--) {
+                if ((s.front()&0xc0)!=0x80) return false;
+                s.remove_prefix(1);
+            }
+        }
+        return true;
+    }
+
+    // A single Records entrypoint serializes comparison and replacement.
+    Text document(Text const &r,bool update) {
+        // SQLite 3.44 truncates strings at escaped NUL. Skip escaped backslashes.
+        for (auto i=r.find('\\');i!=Text::npos;i=r.find('\\',i+2))
+            if (r.compare(i,6,"\\u0000")==0) return R"({"error":"NUL in text"})";
+        auto name=scalar("SELECT json_extract(?1,'$.name')",r);
+        if (name.empty() || name.size()>128 || Text(" ._-").find(name.front())!=Text::npos ||
+            name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ._-")!=Text::npos ||
+            !(name.ends_with(".md") || name.ends_with(".txt")))
+            return R"({"error":"document name"})";
+        if (!ensure_documents()) return R"({"error":"Documents unavailable"})";
+        Text root=directory+"Documents/", path=root+name, old;
+        struct stat info {};
+        bool exists=lstat(path.c_str(),&info)==0;
+        if (exists) {
+            if (!S_ISREG(info.st_mode) || info.st_size<0 || info.st_size>2048)
+                return R"({"error":"unsupported document"})";
+            int fd=::open(path.c_str(),O_RDONLY|O_NOFOLLOW);
+            if (fd<0) return R"({"error":"open failed"})";
+            old.resize(size_t(info.st_size));
+            auto n=old.empty()?0 : ::read(fd,old.data(),old.size());
+            if (::close(fd) || n<0 || size_t(n)!=old.size() || !document_text(old))
+                return R"({"error":"read failed"})";
+        } else if (errno!=ENOENT) return R"({"error":"document lookup"})";
+        if (!update) return exists ? "{\"value\":"+scalar("SELECT json_quote(?1)",old)+"}"
+                                   : R"({"error":"missing document"})";
+
+        auto expected=scalar("SELECT coalesce(json_type(?1,'$.expected'),'')",r);
+        if (exists ? expected!="text" || old!=scalar("SELECT json_extract(?1,'$.expected')",r)
+                   : expected!="null")
+            return R"({"error":"document changed"})";
+        if (scalar("SELECT coalesce(json_type(?1,'$.body'),'')",r)!="text")
+            return R"({"error":"document body"})";
+        auto body=scalar("SELECT json_extract(?1,'$.body')",r);
+        if (!document_text(body)) return R"({"error":"expected UTF-8 up to 2048 bytes"})";
+
+        // Reclaim an unfinished replacement after a restart. Application
+        // names cannot refer to the staging file.
+        Text temp=root+".pending";
+        if (::unlink(temp.c_str()) && errno!=ENOENT) return R"({"error":"staging file"})";
+        int fd=::open(temp.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0600);
+        if (fd<0) return R"({"error":"create failed"})";
+        auto n=body.empty()?0 : ::write(fd,body.data(),body.size());
+        bool complete=n>=0 && size_t(n)==body.size() && !::fsync(fd);
+        if (::close(fd) || !complete || ::rename(temp.c_str(),path.c_str())) {
+            ::unlink(temp.c_str());
+            return R"({"error":"write failed"})";
+        }
+        return "{\"value\":"+std::to_string(n)+"}";
+    }
+
+    Text listing(Text path) {
+        if (path=="/data/Documents") {
+            if (!ensure_documents()) return R"({"error":"Documents unavailable"})";
+            path=directory+"Documents";
+        } else if (path!="/" && path!="/data" && path!="/tmp" && path!="/dev")
             return R"({"error":"directory"})";
         std::unique_ptr<DIR,int(*)(DIR*)> dir(opendir(path.c_str()),closedir);
         if (!dir) return R"({"error":"directory unavailable"})";
@@ -137,6 +223,8 @@ public:
         }
         if (scalar("SELECT json_valid(?1)",r)!="1") return R"({"error":"invalid"})";
         auto op=scalar("SELECT coalesce(json_extract(?1,'$.op'),'')",r);
+        if ((owner=="files" || owner=="notebook") && (op=="readfile" || op=="writefile"))
+            return document(r,op=="writefile");
         if (owner=="files") {
             if (op!="listdir") return R"({"error":"directory operation"})";
             return listing(scalar("SELECT json_extract(?1,'$.path')",r));

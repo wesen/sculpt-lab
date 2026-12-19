@@ -3,7 +3,7 @@ import {Components, initialInspector, matches, type Inspector, type Child} from 
 import {createRoot} from 'react-dom/client'
 import {flushSync} from 'react-dom'
 import {configureStore, createSlice, type PayloadAction} from '@reduxjs/toolkit'
-import {AppWindow, ArrowUpRight, Check, ChevronDown, Globe2, LayoutGrid, LibraryBig, ListChecks, Minus, NotebookPen, PencilLine, Search, Tally5, X, Columns2, Network} from 'lucide-react'
+import {RotateCw, AppWindow, ArrowUpRight, Check, ChevronDown, Globe2, LayoutGrid, LibraryBig, ListChecks, Minus, NotebookPen, PencilLine, Search, Tally5, X, Columns2, Network} from 'lucide-react'
 
 declare const STUDIO: boolean
 declare const genode: {
@@ -11,6 +11,89 @@ declare const genode: {
   request(action:string): void
   log(message:string): void
   onstate(topic:string, text:string): void
+}
+
+declare const FLEET:boolean
+type Placement={id:string,x:number,y:number,hidden:boolean}
+type Theme='slate'|'sage'
+type Package={id:string,title:string,version:number,state:string,epoch:number,window:boolean,network:boolean,
+  database:string,imports:string[],resources:{ram:number,caps:number}}
+type Catalog={apps:Package[],pending:Package[],events:string[],settings:{layout:Placement[],apps:string[],theme:Theme,restore:boolean}}
+type Tab='Library'|'Review'|'Activity'|'Settings'
+let waiting=false,initialized=false
+function ask(action='list',fields:object={}){
+  if(waiting)return
+  waiting=true
+  genode.request(JSON.stringify({op:'desktop',action,...fields}))
+}
+function place(w:Win,catalog?:Catalog){
+  const p=catalog?.settings.layout.find(p=>'fleet/'+p.id===w.app)
+  if(!p)return
+  w.x=Math.max(140-w.w,Math.min(innerWidth-140,p.x))
+  w.y=Math.max(42,Math.min(innerHeight-34,p.y))
+  w.hidden=p.hidden
+}
+function openMenu(open:boolean){
+  apply(action.menu(open))
+  if(open&&FLEET)ask()
+}
+function results(s:State){
+  const q=s.query.toLowerCase()
+  return s.catalog?.apps.filter(p=>(p.title+' '+p.id).toLowerCase().includes(q))||[]
+}
+function launch(p:Package,s:State){
+  const win=s.stack.find(w=>w.app==='fleet/'+p.id)
+  if(win)apply(action.activate(win.id))
+  else if(p.state==='stopped')ask('start',{id:p.id})
+}
+function Grants({p}:{p:Package}){
+  return <p>{[p.window?'Window':'Service',p.network?'Network':'Offline',p.database==='private'?'Private database':'No database',
+    ...(p.id==='files'||p.id==='notebook'?['Shared text']:[]),...p.imports].join(' · ')}<br/>{p.resources.ram} MiB · {p.resources.caps} worker caps
+    {p.window&&<><br/>704 MiB · 2048 window caps</>}</p>
+}
+function Launcher({s}:{s:State}){
+  const c=s.catalog
+  const [tab,set]=React.useState<Tab>('Library')
+  const [restore,auto]=React.useState(!!c?.settings.restore)
+  const [theme,color]=React.useState<Theme>(c?.settings.theme||'sage')
+  const [detail,pick]=React.useState('')
+  const tabs:Tab[]=['Library','Review','Activity','Settings']
+  return <aside data-layer="0" className="catalog">
+    <div className="tabs">{tabs.map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{set(t);ask()}}>{t}{t==='Review'&&!!c?.pending.length?' · '+c.pending.length:''}</button>)}
+      <button onClick={()=>ask()} aria-label="Refresh"><RotateCw/></button></div>
+    {s.error&&<p role="alert">{s.error}</p>}
+    {tab==='Library'&&<>
+      <div className="search"><Search/>{s.query||'Start typing to search'}<kbd>Esc</kbd></div>
+      <small>Installed · {c?.apps.length||0}</small>
+      {results(s).map(p=>{
+        const id=p.id,alive=p.state!=='stopped'
+        const Icon=p.window?AppWindow:Network
+        return <div className="entry" key={id}>
+          <div><button onClick={()=>launch(p,s)}><Icon/><span><b>{p.title}</b>{p.state} · v{p.version}{alive?' · epoch '+p.epoch:''}</span></button>
+          {alive?<button onClick={()=>ask('stop',{id})}>Stop</button>:<button onClick={()=>ask('start',{id})}>Start</button>}
+          <button aria-label={'Details '+id} onClick={()=>pick(detail===id?'':id)}><ChevronDown/></button></div>
+          {detail===id&&<div><Grants p={p}/><button onClick={()=>ask(alive?'restart':'uninstall',{id})}>{alive?'Restart':'Uninstall'}</button></div>}
+        </div>})}
+      {!results(s).length&&<p>{c?.apps.length?'No matching applications':'Install a package with Studio to begin.'}</p>}
+    </>}
+    {tab==='Review'&&<>
+      <small>Pending packages</small>
+      {!c?.pending.length&&<p>No packages awaiting review.</p>}
+      {c?.pending.map(p=><div key={p.id} className="entry"><b>{p.title} · {p.id} · v{p.version}</b><Grants p={p}/>
+        <div><button className="primary" onClick={()=>ask('apply',p)}>{c.apps.some(a=>a.id===p.id)?'Update':'Install'}</button>
+        <button onClick={()=>ask('decline',p)}>Decline</button></div></div>)}
+    </>}
+    {tab==='Activity'&&<><small>This boot · newest first</small>{c?.events.map((e,i)=><p key={i} className="event">{e}</p>)}</>}
+    {tab==='Settings'&&<>
+      <small>Appearance</small><div className="options">{(['sage','slate'] as const).map(t=><button key={t} aria-pressed={theme===t} onClick={()=>color(t)}>{t}</button>)}</div>
+      <small>Workspace</small>
+      <button aria-pressed={restore} onClick={()=>auto(!restore)}>{restore?<Check/>:<Minus/>} Launch saved apps at boot</button>
+      <p>Save running services, window positions and minimized windows.</p>
+      <button className="primary" onClick={()=>ask('save',{theme,restore,layout:s.stack.filter(w=>w.slot!==undefined)
+        .map(({x,y,app,hidden})=>({id:app.slice(6),x,y,hidden}))})}>Save workspace</button>
+      <p>Saved · {c?.settings.apps.join(', ')||'Empty'}</p>
+    </>}
+  </aside>
 }
 
 const apps = {
@@ -34,11 +117,17 @@ function info({app,w,h,slot=0}:Entry & {slot?:number}) {
     x:Math.max(0,Math.min(x,innerWidth-w)),y:Math.max(42,Math.min(y,innerHeight-34))}
 }
 type Snapshot = {serial:number, windows:Entry[],activate?:number}
-type State = {serial:number, stack:Win[], menu:boolean, query:string, inspector?:Inspector}
+type State = {catalog?:Catalog,error?:string,serial:number, stack:Win[], menu:boolean, query:string, inspector?:Inspector}
 const initial:State = {serial:0, stack:[], menu:false, query:''}
 const desktop = createSlice({
   name:'desktop', initialState:initial,
   reducers:{
+    catalog(state,{payload}:PayloadAction<Catalog|{error:string}>){
+      if('error' in payload){state.error=payload.error;return}
+      if(!state.catalog)for(const w of state.stack)place(w,payload)
+      state.catalog=payload
+      state.error=''
+    },
     inspect(state,{payload}:PayloadAction<Partial<Inspector>|null>) {
       state.inspector=payload?{...(state.inspector ?? initialInspector),...payload}:undefined
       state.menu=false
@@ -57,7 +146,9 @@ const desktop = createSlice({
           while(state.stack.some(w=>w.slot===slot))slot++
         }
         const {x,y}=info({...e,slot})
-        state.stack.push({...e,x,y,slot,hidden:e.app==='pad'})
+        const win={...e,x,y,slot,hidden:e.app==='pad'}
+        place(win,state.catalog)
+        state.stack.push(win)
       }
     },
     activate(state,{payload:id}:PayloadAction<number>) {
@@ -168,6 +259,7 @@ window.addEventListener('keydown',e=>{
   if(!state.menu) return
   e.preventDefault()
   if(e.key==='Enter') {
+    if(FLEET){const p=results(state)[0];if(p)launch(p,state);return}
     const first=available(state)[0]
     if(first) apply(action.activate(first.id))
   } else if(e.key==='Backspace') apply(action.query(state.query.slice(0,-1)))
@@ -176,7 +268,7 @@ window.addEventListener('keydown',e=>{
 function Desktop({state:s}:{state:State}) {
   const current=active(s)
   const tasks=[...s.stack].sort((a,b)=>info(a).x-info(b).x)
-  return <main onMouseDown={e=>{if(e.target===e.currentTarget) apply(action.menu(false))}}>
+  return <main data-theme={s.catalog?.settings.theme} onMouseDown={e=>{if(e.target===e.currentTarget) apply(action.menu(false))}}>
     <div className="wall"><LayoutGrid/><b>Atlas</b><span>Genode desktop</span></div>
     {s.stack.map(w=>{
       if(w.hidden) return null
@@ -198,7 +290,7 @@ function Desktop({state:s}:{state:State}) {
     </div>}
     {s.inspector && <Components state={s.inspector} change={inspect} close={()=>inspect(null)}/>}
     <nav data-layer="0">
-      <button className="home" aria-label="Applications" onClick={()=>{if(s.inspector) inspect(null);apply(action.menu(!s.menu))}}><LayoutGrid/> Atlas <ChevronDown/></button>
+      <button className="home" aria-label="Applications" onClick={()=>{if(s.inspector) inspect(null);openMenu(!s.menu)}}><LayoutGrid/> Atlas <ChevronDown/></button>
       <div className="tasks">{tasks.map(w=>{
         const {Icon,name}=info(w)
         return <button key={w.id} className={w.hidden?'idle':w.id===current?'selected':''}
@@ -208,9 +300,10 @@ function Desktop({state:s}:{state:State}) {
       })}</div>
       <button className={s.inspector?'selected':'tile'} onClick={()=>inspect(s.inspector?null:{})}><Network/> Components</button>
       <button className="tile" onClick={()=>{if(s.inspector) inspect(null);apply(action.arrange())}}><Columns2/>Arrange</button>
-      <span className="status"><i/> {tasks.length} running</span>
+      <span className="status"><i/> {tasks.length} {tasks.length===1?'window':'windows'}</span>
     </nav>
-    {s.menu && <aside data-layer="0">
+    {s.menu&&FLEET&&<Launcher s={s}/>}
+    {s.menu && !FLEET && <aside data-layer="0">
       <div className="search"><Search/>{s.query || 'Find an application'}<kbd>Esc</kbd></div>
       <small>Applications</small>
       {available(s).map(w=>{
@@ -224,6 +317,10 @@ function Desktop({state:s}:{state:State}) {
   </main>
 }
 genode.onstate=(topic,text)=>{
+  if(topic==='fleet'){
+    waiting=false
+    apply(action.catalog(JSON.parse(text)))
+  }
   if(topic==='components' && store.getState().inspector) {
     const children:Child[]=JSON.parse(text)
     children.sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0)
@@ -231,7 +328,7 @@ genode.onstate=(topic,text)=>{
   }
   if(topic==='menu') {
     if(store.getState().inspector) inspect(null)
-    apply(action.menu(!store.getState().menu))
+    openMenu(!store.getState().menu)
   }
   if(topic==='windows') {
     const snapshot:Snapshot=JSON.parse(text)
@@ -239,6 +336,7 @@ genode.onstate=(topic,text)=>{
     if(store.getState().stack.some(w=>!w.hidden && w.id===snapshot.activate))
       store.dispatch(action.activate(snapshot.activate!))
     render()
+    if(FLEET&&!initialized){initialized=true;ask()}
   }
 }
 genode.log('Atlas ready')

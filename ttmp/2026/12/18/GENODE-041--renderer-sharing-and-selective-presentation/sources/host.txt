@@ -1,0 +1,8 @@
+PASS first, unchanged, first/last row, both edges, contiguous, dense, padded
+rows=0 jobs=12 full_bytes=29491200 selective_bytes=0 full_mean_ns=137278 selective_mean_ns=133824
+rows=1 jobs=12 full_bytes=29491200 selective_bytes=38400 full_mean_ns=137639 selective_mean_ns=130594
+rows=768 jobs=12 full_bytes=29491200 selective_bytes=29491200 full_mean_ns=131143 selective_mean_ns=140479
+PA backing_kib=4096 whole_kib=4096 chunks=2 supers=2
+PASS chunk=2097152 offsets, release, partial clear, rollback, last page
+PA backing_kib=1024 whole_kib=4096 chunks=2 supers=2
+PASS chunk=524288 offsets, release, partial clear, rollback, last page

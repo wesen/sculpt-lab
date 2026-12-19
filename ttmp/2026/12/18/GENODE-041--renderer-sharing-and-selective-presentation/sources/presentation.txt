@@ -1,0 +1,84 @@
+[init -> runtime -> fleet -> notebook_ui] PRESENT frame=1 rows=768 first=0 past=768 raster_us=59375 publish_us=6173
+[init -> runtime -> fleet -> notebook_ui] PA backing_kib=7680 whole_kib=10240 chunks=15 supers=5
+[init -> runtime -> fleet -> notebook_ui] PRESENT frame=2 rows=0 first=0 past=0 raster_us=1872 publish_us=857
+[init -> runtime -> fleet -> notebook_ui] PRESENT frame=3 rows=558 first=20 past=768 raster_us=123246 publish_us=9984
+[init -> runtime -> fleet -> tasks_ui] PRESENT frame=1 rows=768 first=0 past=768 raster_us=24033 publish_us=6093
+[init -> runtime -> fleet -> tasks_ui] PA backing_kib=7680 whole_kib=10240 chunks=15 supers=5
+[init -> runtime -> fleet -> tasks_ui] PRESENT frame=2 rows=0 first=0 past=0 raster_us=1817 publish_us=11944
+[init -> runtime -> fleet -> notebook_ui] PRESENT frame=4 rows=0 first=0 past=0 raster_us=10539 publish_us=3923
+[init -> runtime -> fleet -> tasks_ui] PRESENT frame=3 rows=181 first=20 past=768 raster_us=18394 publish_us=798
+[init -> runtime -> fleet -> tasks_ui] PRESENT frame=4 rows=10 first=742 past=752 raster_us=4740 publish_us=1514
+[init -> runtime -> fleet -> notebook_ui] PRESENT frame=5 rows=10 first=742 past=752 raster_us=2651 publish_us=1085
+[init -> runtime -> fleet -> tasks_ui] PRESENT frame=5 rows=0 first=0 past=0 raster_us=2035 publish_us=1206
+[init -> runtime -> fleet -> files_ui] PRESENT frame=1 rows=768 first=0 past=768 raster_us=73712 publish_us=4778
+[init -> runtime -> fleet -> files_ui] PA backing_kib=7680 whole_kib=10240 chunks=15 supers=5
+[init -> runtime -> fleet -> files_ui] PRESENT frame=2 rows=228 first=20 past=768 raster_us=103870 publish_us=2949
+[init -> runtime -> fleet -> console_ui] PRESENT frame=1 rows=768 first=0 past=768 raster_us=32121 publish_us=1047
+[init -> runtime -> fleet -> console_ui] PA backing_kib=7680 whole_kib=10240 chunks=15 supers=5
+[init -> runtime -> fleet -> files_ui] PRESENT frame=3 rows=0 first=0 past=0 raster_us=3221 publish_us=1998
+[init -> runtime -> fleet -> console_ui] PRESENT frame=2 rows=565 first=20 past=768 raster_us=32960 publish_us=714
+[init -> runtime -> fleet -> console_ui] PRESENT frame=3 rows=0 first=0 past=0 raster_us=2090 publish_us=884
+[init -> runtime -> fleet -> files_ui] PRESENT frame=4 rows=0 first=0 past=0 raster_us=2126 publish_us=1342
+[init -> runtime -> fleet -> files_ui] PRESENT frame=5 rows=0 first=0 past=0 raster_us=1973 publish_us=943
+[init -> runtime -> fleet -> files_ui] PRESENT frame=6 rows=0 first=0 past=0 raster_us=2166 publish_us=891
+[init -> runtime -> fleet -> files_ui] PRESENT frame=7 rows=0 first=0 past=0 raster_us=1833 publish_us=851
+[init -> runtime -> fleet -> console_ui] PRESENT frame=4 rows=0 first=0 past=0 raster_us=2551 publish_us=839
+[init -> runtime -> fleet -> console_ui] PRESENT frame=5 rows=0 first=0 past=0 raster_us=2162 publish_us=897
+[init -> runtime -> fleet -> tasks_ui] PRESENT frame=6 rows=10 first=742 past=752 raster_us=3116 publish_us=8641
+[init -> runtime -> fleet -> notebook_ui] PRESENT frame=6 rows=10 first=742 past=752 raster_us=2708 publish_us=3457
+[init -> runtime -> fleet -> monitor_ui] PRESENT frame=1 rows=768 first=0 past=768 raster_us=23523 publish_us=1173
+[init -> runtime -> fleet -> monitor_ui] PA backing_kib=7680 whole_kib=10240 chunks=15 supers=5
+[init -> runtime -> fleet -> monitor_ui] PRESENT frame=2 rows=727 first=20 past=768 raster_us=32028 publish_us=738
+[init -> runtime -> fleet -> monitor_ui] PRESENT frame=3 rows=47 first=122 past=671 raster_us=8401 publish_us=1006
+[init -> runtime -> fleet -> monitor_ui] PRESENT frame=4 rows=36 first=122 past=671 raster_us=7363 publish_us=1080
+[init -> runtime -> fleet -> monitor_ui] PRESENT frame=5 rows=0 first=0 past=0 raster_us=2514 publish_us=857
+[init -> runtime -> fleet -> monitor_ui] PRESENT frame=6 rows=10 first=122 past=132 raster_us=3682 publish_us=1062
+[init -> runtime -> fleet -> monitor_ui] PRESENT frame=7 rows=10 first=122 past=132 raster_us=7793 publish_us=1594
+[init -> runtime -> fleet -> monitor_ui] PRESENT frame=8 rows=36 first=122 past=671 raster_us=4055 publish_us=979
+[init -> runtime -> fleet -> monitor_ui] PRESENT frame=9 rows=10 first=122 past=132 raster_us=3291 publish_us=924
+[init -> runtime -> fleet -> monitor_ui] PRESENT frame=10 rows=10 first=122 past=132 raster_us=4011 publish_us=1201
+[init -> runtime -> fleet -> monitor_ui] PRESENT frame=11 rows=36 first=122 past=671 raster_us=3675 publish_us=964
+[init -> runtime -> fleet -> monitor_ui] PRESENT frame=12 rows=10 first=122 past=132 raster_us=3779 publish_us=1038
+[init -> runtime -> fleet -> monitor_ui] PA backing_kib=7680 whole_kib=10240 chunks=15 supers=5
+[init -> runtime -> fleet -> console_ui] PRESENT frame=6 rows=0 first=0 past=0 raster_us=6369 publish_us=827
+[init -> runtime -> fleet -> console_ui] PRESENT frame=7 rows=0 first=0 past=0 raster_us=1935 publish_us=732
+[init -> runtime -> fleet -> console_ui] PRESENT frame=8 rows=0 first=0 past=0 raster_us=2257 publish_us=743
+[init -> runtime -> fleet -> console_ui] PRESENT frame=9 rows=0 first=0 past=0 raster_us=2133 publish_us=840
+[init -> runtime -> fleet -> console_ui] PRESENT frame=10 rows=37 first=108 past=145 raster_us=3281 publish_us=1029
+[init -> runtime -> fleet -> console_ui] PRESENT frame=11 rows=0 first=0 past=0 raster_us=2181 publish_us=3813
+[init -> runtime -> fleet -> console_ui] PRESENT frame=12 rows=0 first=0 past=0 raster_us=1966 publish_us=787
+[init -> runtime -> fleet -> console_ui] PA backing_kib=7680 whole_kib=10240 chunks=15 supers=5
+[init -> runtime -> fleet -> tasks_ui] PRESENT frame=7 rows=0 first=0 past=0 raster_us=2354 publish_us=2405
+[init -> runtime -> fleet -> tasks_ui] PRESENT frame=8 rows=0 first=0 past=0 raster_us=1690 publish_us=863
+[init -> runtime -> fleet -> dev_counter_ui] PRESENT frame=1 rows=768 first=0 past=768 raster_us=31608 publish_us=5749
+[init -> runtime -> fleet -> dev_counter_ui] PA backing_kib=7680 whole_kib=10240 chunks=15 supers=5
+[init -> runtime -> fleet -> tasks_ui] PRESENT frame=9 rows=0 first=0 past=0 raster_us=13098 publish_us=3279
+[init -> runtime -> fleet -> tasks_ui] PRESENT frame=10 rows=0 first=0 past=0 raster_us=2016 publish_us=13125
+[init -> runtime -> fleet -> dev_counter_ui] PRESENT frame=2 rows=154 first=21 past=768 raster_us=51240 publish_us=1008
+[init -> runtime -> fleet -> dev_counter_ui] PRESENT frame=3 rows=0 first=0 past=0 raster_us=1960 publish_us=833
+[init -> runtime -> fleet -> notebook_ui] PRESENT frame=7 rows=10 first=742 past=752 raster_us=2549 publish_us=970
+[init -> runtime -> fleet -> files_ui] PRESENT frame=8 rows=96 first=187 past=752 raster_us=5213 publish_us=908
+[init -> runtime -> fleet -> files_ui] PRESENT frame=9 rows=10 first=742 past=752 raster_us=2563 publish_us=948
+[init -> runtime -> fleet -> files_ui] PRESENT frame=10 rows=10 first=742 past=752 raster_us=5366 publish_us=7131
+[init -> runtime -> fleet -> files_ui] PRESENT frame=11 rows=21 first=296 past=752 raster_us=10472 publish_us=6685
+[init -> runtime -> fleet -> files_ui] PRESENT frame=12 rows=22 first=351 past=752 raster_us=7839 publish_us=9630
+[init -> runtime -> fleet -> files_ui] PA backing_kib=7680 whole_kib=10240 chunks=15 supers=5
+[init -> runtime -> fleet -> notebook_ui] PRESENT frame=8 rows=493 first=108 past=752 raster_us=11550 publish_us=584
+[init -> runtime -> fleet -> notebook_ui] PRESENT frame=9 rows=339 first=193 past=752 raster_us=4504 publish_us=832
+[init -> runtime -> fleet -> notebook_ui] PRESENT frame=10 rows=10 first=742 past=752 raster_us=4598 publish_us=1700
+[init -> runtime -> fleet -> dev_counter_ui] PRESENT frame=4 rows=0 first=0 past=0 raster_us=2847 publish_us=1320
+[init -> runtime -> fleet -> dev_counter_ui] PRESENT frame=5 rows=37 first=159 past=196 raster_us=5082 publish_us=934
+[init -> runtime -> fleet -> dev_counter_ui] PRESENT frame=6 rows=0 first=0 past=0 raster_us=1960 publish_us=846
+[init -> runtime -> fleet -> dev_counter_ui] PRESENT frame=7 rows=0 first=0 past=0 raster_us=2853 publish_us=10083
+[init -> runtime -> fleet -> tasks_ui] PRESENT frame=11 rows=0 first=0 past=0 raster_us=4498 publish_us=24366
+[init -> runtime -> fleet -> dev_counter_ui] PRESENT frame=8 rows=37 first=159 past=196 raster_us=4895 publish_us=16336
+[init -> runtime -> fleet -> tasks_ui] PRESENT frame=12 rows=0 first=0 past=0 raster_us=12039 publish_us=4713
+[init -> runtime -> fleet -> tasks_ui] PA backing_kib=7680 whole_kib=10240 chunks=15 supers=5
+[init -> runtime -> fleet -> dev_counter_ui] PRESENT frame=9 rows=68 first=114 past=752 raster_us=5047 publish_us=1614
+[init -> runtime -> fleet -> dev_counter_ui] PRESENT frame=10 rows=0 first=0 past=0 raster_us=3307 publish_us=1352
+[init -> runtime -> fleet -> dev_counter_ui] PRESENT frame=11 rows=0 first=0 past=0 raster_us=2617 publish_us=1369
+[init -> runtime -> fleet -> dev_counter_ui] PRESENT frame=12 rows=0 first=0 past=0 raster_us=3328 publish_us=6337
+[init -> runtime -> fleet -> dev_counter_ui] PA backing_kib=7680 whole_kib=10240 chunks=15 supers=5
+[init -> runtime -> fleet -> notebook_ui] PRESENT frame=11 rows=0 first=0 past=0 raster_us=4894 publish_us=952
+[init -> runtime -> fleet -> notebook_ui] PRESENT frame=12 rows=0 first=0 past=0 raster_us=2612 publish_us=1005
+[init -> runtime -> fleet -> notebook_ui] PA backing_kib=8192 whole_kib=12288 chunks=16 supers=6

@@ -1,0 +1,10 @@
+    COMPILE  main.o
+    COMPILE  pool.o
+    LINK     blink_window
+PASS
+c674ec5e0a174793858caf73a5c0aa52a931798c324a00b81d8e3b13d0b718c8  depot/lab/bin/x86_64/blink_window/local/blink_window
+ 2d2:	48 c7 44 24 38 00 00 	movq   $0x80000,0x38(%rsp)
+blink_window NEEDED expat.lib.so ld.lib.so libc.lib.so libm.lib.so nss3.lib.so stdcxx.lib.so
+Checked 28 ELF files and all depot paths for Qt
+585eccf76b0551a6258531936d21868e26d6829b3596394c9593b8aefcf950b3  desk36-build.img
+fleet readback verified

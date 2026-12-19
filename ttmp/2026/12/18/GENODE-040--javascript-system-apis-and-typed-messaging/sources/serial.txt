@@ -1,0 +1,37 @@
+Cpu apic_id=0x0 [0:0:0:0:0:0]
+Cpu apic_id=0x1 [0:0:0:0:1:0]
+Genode sculpt-26.10-2-gc0cc72e
+[init -> runtime -> manager] Fleet pulse install version=1
+[init -> runtime -> manager] Fleet web install version=1
+[init -> runtime -> manager] Fleet pulse start epoch=3
+[init -> runtime -> fleet -> pulse] Fleet worker pulse epoch=3
+[init -> runtime -> manager] Fleet pulse ready epoch=3
+[init -> runtime -> manager] Fleet web start epoch=5
+[init -> runtime -> fleet -> web] Fleet worker web epoch=5
+[init -> runtime -> manager] Fleet web ready epoch=5
+[init -> runtime -> manager] Fleet error argument type
+[init -> runtime -> manager] Fleet pulse rpc ok us=635
+[init -> runtime -> manager] Fleet pulse rpc ok us=1065
+[init -> runtime -> manager] Fleet pulse rpc ok us=160
+[init -> runtime -> manager] Fleet pulse rpc ok us=130
+[init -> runtime -> manager] Fleet pulse rpc ok us=511
+[init -> runtime -> manager] Fleet pulse rpc ok us=291
+[init -> runtime -> manager] Fleet pulse rpc ok us=258
+[init -> runtime -> manager] Fleet pulse rpc ok us=268
+[init -> runtime -> manager] Fleet pulse rpc ok us=258
+[init -> runtime -> manager] Fleet pulse rpc ok us=355
+[init -> runtime -> manager] Fleet pulse rpc ok us=267
+[init -> runtime -> manager] Fleet pulse rpc ok us=252
+[init -> runtime -> manager] Fleet pulse rpc ok us=204
+[init -> runtime -> manager] Fleet pulse rpc ok us=194
+[init -> runtime -> manager] Fleet pulse rpc ok us=413
+[init -> runtime -> manager] Fleet pulse rpc ok us=244
+[init -> runtime -> manager] Fleet pulse rpc ok us=230
+[init -> runtime -> manager] Fleet pulse rpc ok us=215
+[init -> runtime -> manager] Fleet pulse rpc ok us=191
+[init -> runtime -> manager] Fleet pulse rpc ok us=241
+[init -> runtime -> manager] Fleet pulse rpc ok us=249
+[init -> runtime -> manager] Fleet pulse rpc ok us=258
+[init -> runtime -> manager] Fleet pulse rpc ok us=246
+[init -> runtime -> manager] Fleet pulse rpc ok us=124
+[init -> runtime -> manager] Fleet pulse rpc ok us=143

@@ -1,7 +1,7 @@
 {
   "id": "files",
   "title": "Files",
-  "version": 1,
+  "version": 2,
   "database": "none",
   "window": true,
   "network": false,
@@ -9,9 +9,23 @@
     "ram": 64,
     "caps": 1024
   },
-  "imports": [],
+  "imports": [
+    "notebook.openfile"
+  ],
   "exports": {
     "list": {
+      "args": "string",
+      "result": "string"
+    },
+    "read": {
+      "args": "string",
+      "result": "string"
+    },
+    "write": {
+      "args": "string",
+      "result": "number"
+    },
+    "open": {
       "args": "string",
       "result": "string"
     }

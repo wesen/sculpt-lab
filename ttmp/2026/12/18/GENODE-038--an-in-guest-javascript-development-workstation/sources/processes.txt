@@ -1,0 +1,51 @@
+inspect + child dev_counter_ui | binary: blink_window | version: 9 | id: 15
+inspect + child dev_counter | binary: js_service | version: 9 | id: 14
+reload + child dev_counter_ui | binary: blink_window | version: 9 | id: 15
+reload + child dev_counter | binary: js_service | version: 9 | id: 14
+counter-before + child dev_counter_ui | binary: blink_window | version: 9 | id: 15
+counter-before + child dev_counter | binary: js_service | version: 9 | id: 14
+counter-after + child dev_counter_ui | binary: blink_window | version: 5 | id: 8
+counter-after + child dev_counter | binary: js_service | version: 5 | id: 7
+== first ==
+[init -> runtime -> manager] Fleet dev_counter install version=1
+[init -> runtime -> manager] Fleet dev_counter start epoch=9
+[init -> runtime -> manager] Fleet dev_counter ready epoch=9
+[init -> runtime -> shell] DESK mounted fleet/dev_counter id=7
+[init -> runtime -> fleet -> dev_counter_ui] blink Studio view dev_counter instance=9 version=1 generation=0
+[init -> runtime -> manager] Fleet dev_counter value 1
+[init -> runtime -> fleet -> dev_counter_ui] blink Studio view dev_counter instance=9 version=1 generation=1
+[init -> runtime -> fleet -> dev_counter_ui] blink Studio view dev_counter instance=9 version=1 generation=1
+[init -> runtime -> manager] Fleet dev_counter reload version=2
+[init -> runtime -> fleet -> dev_counter_ui] blink Studio view dev_counter instance=10 version=2 generation=2
+[init -> runtime -> manager] Fleet dev_counter value 7
+[init -> runtime -> fleet -> dev_counter_ui] blink Studio view dev_counter instance=10 version=2 generation=3
+[init -> runtime -> fleet -> dev_counter_ui] blink Studio view dev_counter instance=10 version=2 generation=3
+== restore ==
+[init -> runtime -> manager] Fleet dev_counter start epoch=5
+[init -> runtime -> manager] Fleet dev_counter ready epoch=5
+[init -> runtime -> shell] DESK mounted fleet/dev_counter id=3
+[init -> runtime -> fleet -> dev_counter_ui] blink Studio view dev_counter instance=5 version=2 generation=0
+[init -> runtime -> manager] Fleet error Invalid or unexpected token
+== final ==
+[init -> runtime -> manager] Fleet error service.js · Invalid or unexpected token
+[init -> runtime -> manager] Fleet dev_counter install version=1
+[init -> runtime -> manager] Fleet dev_counter start epoch=9
+[init -> runtime -> manager] Fleet dev_counter ready epoch=9
+[init -> runtime -> shell] DESK mounted fleet/dev_counter id=7
+[init -> runtime -> fleet -> dev_counter_ui] blink Studio view dev_counter instance=9 version=1 generation=0
+[init -> runtime -> manager] Fleet dev_counter value 1
+[init -> runtime -> fleet -> dev_counter_ui] blink Studio view dev_counter instance=9 version=1 generation=1
+[init -> runtime -> fleet -> dev_counter_ui] blink Studio view dev_counter instance=9 version=1 generation=1
+[init -> runtime -> manager] Fleet dev_counter reload version=2
+[init -> runtime -> fleet -> dev_counter_ui] blink Studio view dev_counter instance=10 version=2 generation=2
+[init -> runtime -> manager] Fleet dev_counter value 5
+[init -> runtime -> fleet -> dev_counter_ui] blink Studio view dev_counter instance=10 version=2 generation=3
+[init -> runtime -> fleet -> dev_counter_ui] blink Studio view dev_counter instance=10 version=2 generation=3
+== desk36 ==
+[init -> runtime -> manager] Fleet dev_counter start epoch=5
+[init -> runtime -> manager] Fleet dev_counter ready epoch=5
+[init -> runtime -> shell] DESK mounted fleet/dev_counter id=4
+[init -> runtime -> fleet -> dev_counter_ui] blink Studio view dev_counter instance=5 version=2 generation=0
+[init -> runtime -> manager] Fleet dev_counter value 5
+[init -> runtime -> fleet -> dev_counter_ui] blink Studio view dev_counter instance=5 version=2 generation=1
+[init -> runtime -> fleet -> dev_counter_ui] blink Studio view dev_counter instance=5 version=2 generation=1

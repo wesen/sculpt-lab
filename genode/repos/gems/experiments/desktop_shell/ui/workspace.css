@@ -45,3 +45,23 @@ aside button:hover{background:#d6e5de}
 aside button>svg:first-child{width:26px;height:26px;color:#286953}
 aside span{font-size:13px;font-weight:400;color:#61706c;margin-right:auto}
 aside b{font-size:16px;display:block;color:#253632;margin-bottom:3px}
+
+main[data-theme=slate]{background:linear-gradient(125deg,#cbd6df,#8b9bac)}
+main[data-theme=slate] .front header,main[data-theme=slate] nav{background:#303f52}
+.catalog{width:460px;padding:18px 20px;max-height:calc(100vh - 48px);overflow:auto;background:#fbfcf8}
+.catalog .tabs,.options,.entry>div{display:flex;align-items:center;gap:5px}
+.catalog .tabs{padding-bottom:14px;border-bottom:1px solid #dfe6e2;margin-bottom:15px}
+.catalog button{width:auto;height:34px;padding:0 10px;gap:9px;font-size:14px;white-space:nowrap}
+.catalog button:first-of-type{background:transparent}
+.catalog button:hover,.catalog button[aria-pressed=true]{background:#dfeae4;color:#1b5245}
+.catalog .tabs button:last-child{margin-left:auto}
+.catalog button>svg:first-child{width:17px;height:17px}
+.catalog small{margin:21px 0 10px}
+.entry{border-top:1px solid #dde4df;padding:6px 0}
+.entry>div>button:first-child{height:47px;flex:1}
+.entry>div>button:first-child svg{width:22px;height:22px;margin-right:6px}
+.catalog p{line-height:1.6;color:#516760;font-size:14px;margin:12px 0}
+.catalog p[role=alert]{color:#91472f}
+.catalog button.primary{background:#275e50;color:white;padding:0 18px;flex:none}
+.catalog .event{border-bottom:1px solid #e2eae6;padding-bottom:9px;overflow-wrap:anywhere}
+.options button{text-transform:capitalize}

@@ -34,24 +34,93 @@ async function value(promise){
   if(r.error)throw Error(r.error)
   return r.value
 }
+// A worker has one native Timer signal. Each release owns its pending callbacks
+// so a candidate can register work before it is eligible to receive a wakeup.
+const now=()=>host('time',0,'')
+function system(network){
+  const timers=new Set(),listeners=new Map(),routes=new Map()
+  function arm(){
+    if(active?.system!==owner||!timers.size)return
+    let first=Infinity
+    for(const task of timers)first=Math.min(first,task.at)
+    // Agent::send accepts a uint32 delay. Recheck the deadline after longer waits.
+    host('alarm',Math.max(1,Math.min(0xffffffff,first-now())),'')
+  }
+  function after(ms,run){
+    const at=now()+Math.ceil(ms*1000)
+    if(ms<0||!Number.isSafeInteger(at))throw Error('invalid delay')
+    const task={at,run}
+    timers.add(task)
+    arm()
+    return ()=>{timers.delete(task)}
+  }
+  async function wake(){
+    const stamp=now()
+    const due=Array.from(timers).filter(t=>t.at<=stamp).sort((a,b)=>a.at-b.at)
+    for(const task of due){
+      if(!timers.delete(task))continue
+      try{await task.run()}catch(e){log('Timer failed '+e.message)}
+    }
+    arm()
+  }
+  function on(name,listener){
+    if(!listeners.has(name))listeners.set(name,new Set())
+    const handlers=listeners.get(name)
+    handlers.add(listener)
+    return ()=>{
+      if(handlers.delete(listener)&&!handlers.size)listeners.delete(name)
+    }
+  }
+  function emit(name,value){
+    const handlers=listeners.get(name)
+    if(handlers)for(const listener of Array.from(handlers))listener(value)
+  }
+  const api={now,after,on,emit,worker}
+  if(network)api.get=(path,handler)=>{
+    const key='GET '+path
+    if(path==='/'||routes.has(key))throw Error('duplicate route')
+    routes.set(key,handler)
+  }
+  const owner={api,arm,wake,routes}
+  return owner
+}
+function worker(id){
+  const call=(method,args)=>rpc(id,method,args)
+  async function* stream(method,after=0){
+    for(;;){
+      const row=await call(method,{after})
+      if(row.done)return
+      if(!Number.isSafeInteger(row.seq)||row.seq<=after)throw Error('cursor did not advance')
+      after=row.seq
+      yield row
+    }
+  }
+  return {call,stream}
+}
 function background(){
-  work=work.then(async()=>{
-    if(!active.service.background)return
+  work=work.then(()=>active.system.wake())
+}
+function schedule(delay=0){
+  if(!active.service.background)return
+  active.cancelBackground?.()
+  active.cancelBackground=active.system.api.after(delay,async()=>{
     try{
-      if(await active.service.background())host('alarm',1,'')
+      if(await active.service.background())schedule()
     }catch(e){
       log('Background deferred '+e.message)
-      host('alarm',1000000,'') // align retry with Monitor's one-second observation period
+      schedule(1000) // align retry with Monitor's one-second observation period
     }
   })
 }
-function schedule(){
-  if(active.service.background)host('alarm',1,'')
-}
 async function prepare(pkg,boot){
   if(boot&&pkg.database==='private')await query(pkg.schema,{},true)
-  const api={rpc,discover:()=>control({op:'discover'}),log:message=>control({op:'log',message})}
+  const owner=system(pkg.network)
+  const api={...owner.api,rpc,discover:()=>control({op:'discover'}),log:message=>control({op:'log',message})}
   if(pkg.database==='private')api.query=query
+  if(['files','notebook'].includes(pkg.id)){
+    api.readFile=name=>value(call({op:'readfile',name}))
+    api.writeFile=(name,body,expected)=>value(call({op:'writefile',name,body,expected}))
+  }
   if(pkg.id==='files')api.list=path=>value(call({op:'listdir',path}))
   if(pkg.id==='monitor'||pkg.id==='console')api.observe=()=>value(control({op:'observe'}))
   if(pkg.id==='console')api.deploy=async(id,version)=>{
@@ -59,17 +128,19 @@ async function prepare(pkg,boot){
     if(r.error)throw Error(r.error)
     return r.version
   }
+  if(pkg.id==='console')api.project=(op,fields)=>value(control({op:'project',action:op,...fields}))
   const service=new Function(pkg.service)()(api)
   for(const name of Object.keys(pkg.exports))
     if(!Object.hasOwn(service.methods||{},name)||typeof service.methods[name]!=='function')throw Error('missing method')
   if(pkg.window||pkg.network)await service.snapshot()
-  return {pkg,service}
+  return {pkg,service,system:owner}
 }
 async function initialize(){
   const r=await control({op:'boot'})
   if(!r.pkg)throw Error('worker bootstrap')
   epoch=instance=r.epoch
   active=await prepare(r.pkg,true)
+  active.system.arm()
   log('Fleet worker '+active.pkg.id+' epoch='+epoch)
   wait()
   schedule()
@@ -77,10 +148,12 @@ async function initialize(){
 function start(){return work=initialize()}
 function changed(){host('changed',++generation,'')}
 async function execute(r){
+  if(r.op==='exit')return host('exit',0,'')
   if(r.op==='prepare'){prepared=await prepare(r.pkg,false);return true}
   if(r.op==='activate'){
     if(!prepared)throw Error('missing candidate')
     active=prepared
+    active.system.arm()
     prepared=null
     instance++
     schedule()
@@ -105,14 +178,21 @@ async function view(r){
   }else if(r.op!=='read')return {error:'unsupported'}
   return {independent:true,choices:[],id,title,version,view,css,html,instance,generation,state:await service.snapshot()}
 }
-function handle(r){
-  const next=work.then(()=>view(r))
+function enqueue(job){
+  const next=work.then(job)
   work=next.catch(()=>{})
   return next
 }
-async function serve(route){
-  await work
-  if(route!=='GET /')return host('http',404,'{}')
-  const body=await handle({op:'read'})
-  host('http',200,JSON.stringify({id:body.id,version:body.version,state:body.state}))
+function handle(r){return enqueue(()=>view(r))}
+function serve(route){
+  return enqueue(async()=>{
+    const {pkg,service,system}=active
+    if(route==='GET /'){
+      const state=await service.snapshot()
+      return host('http',200,JSON.stringify({id:pkg.id,version:pkg.version,state}))
+    }
+    const handler=system.routes.get(route)
+    if(!handler)return host('http',404,'{}')
+    host('http',200,JSON.stringify(await handler()))
+  })
 }

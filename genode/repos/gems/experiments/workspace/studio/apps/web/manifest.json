@@ -11,6 +11,7 @@
   },
   "imports": [
     "notebook.summary",
+    "pulse.next",
     "tasks.summary"
   ],
   "exports": {}

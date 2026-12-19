@@ -1,7 +1,24 @@
 export type Scalar=number|string|boolean|null
+export type Message=Scalar|Record<string,Scalar>
+type Kind='number'|'string'|'boolean'|'null'
+type Signature=Kind|Record<string,Kind>
+type Cancel=()=>void
+export type CursorRow={seq:number,done:boolean}
+export type WorkerHandle={
+  call<T extends Message>(method:string,args:Message):Promise<T>
+  stream<T extends CursorRow & Record<string,Scalar>>(method:string,after?:number):AsyncIterable<T>
+}
+export type System={
+  now():number // elapsed microseconds in this worker
+  after(ms:number,callback:()=>void|Promise<void>):Cancel
+  on<T>(name:string,listener:(value:T)=>void):Cancel
+  emit<T>(name:string,value:T):void
+  worker(id:string):WorkerHandle
+}
+export type Network={get(path:string,handler:()=>object|Promise<object>):void}
 export type Broker={
-  rpc<T extends Scalar>(id:string,method:string,args:Scalar):Promise<T>
-  discover():Promise<Record<string,{args:string,result:string}>>
+  rpc<T extends Message>(id:string,method:string,args:Message):Promise<T>
+  discover():Promise<Record<string,{args:Signature,result:Signature}>>
   log(message:string):Promise<void>
 }
 export type Database={query<T>(sql:string,values?:object):Promise<T>}
@@ -15,3 +32,4 @@ export type Inspection<T=Application>={at:number,report:string,apps:T[]}
 export type Release=Application & {imports:string[],exports:string[],logs:string[],candidate?:number}
 export type Observer<T=Application>={observe():Promise<Inspection<T>>}
 export type Operator=Observer<Release> & {deploy(id:string,version:number):Promise<number>}
+export type SharedText={readFile(name:string):Promise<string>,writeFile(name:string,body:string,expected:string|null):Promise<number>}

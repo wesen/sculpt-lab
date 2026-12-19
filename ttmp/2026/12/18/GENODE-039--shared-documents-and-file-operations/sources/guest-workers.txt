@@ -1,0 +1,21 @@
+[init -> runtime -> fleet -> notebook] standalone V8 12.2.281.28 role=svc_worker
+[init -> runtime -> records] Report session label=fleet -> notebook -> call
+[init -> runtime -> fleet -> notebook_ui] blink Studio view notebook instance=2 version=3 generation=0
+[init -> runtime -> fleet -> notebook_ui] blink Studio view notebook instance=2 version=3 generation=1
+[init -> runtime -> fleet -> files] standalone V8 12.2.281.28 role=svc_worker
+[init -> runtime -> records] Report session label=fleet -> files -> call
+[init -> runtime -> fleet -> files_ui] blink Studio view files instance=6 version=2 generation=0
+[init -> runtime -> fleet -> notebook_ui] blink Studio view notebook instance=2 version=3 generation=2
+[init -> runtime -> fleet -> notebook_ui] blink Studio view notebook instance=2 version=3 generation=3
+[init -> runtime -> fleet -> files_ui] blink Studio view files instance=6 version=2 generation=1
+[init -> runtime -> fleet -> files_ui] blink Studio view files instance=6 version=2 generation=2
+[init -> runtime -> fleet -> files_ui] blink Studio view files instance=6 version=2 generation=3
+[init -> runtime -> fleet -> files_ui] blink Studio view files instance=6 version=2 generation=4
+[init -> runtime -> fleet -> files_ui] blink Studio view files instance=6 version=2 generation=5
+[init -> runtime -> fleet -> notebook_ui] blink Studio view notebook instance=2 version=3 generation=4
+[init -> runtime -> fleet -> notebook_ui] blink Studio view notebook instance=2 version=3 generation=5
+[init -> runtime -> fleet -> files_ui] blink Studio view files instance=6 version=2 generation=6
+[init -> runtime -> fleet -> files_ui] blink Studio view files instance=6 version=2 generation=7
+[init -> runtime -> fleet -> files_ui] blink Studio view files instance=6 version=2 generation=8
+[init -> runtime -> fleet -> files_ui] blink Studio view files instance=6 version=2 generation=9
+[init -> runtime -> fleet -> notebook_ui] blink Studio view notebook instance=2 version=3 generation=6

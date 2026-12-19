@@ -16,7 +16,7 @@ files=$raw/desktop_shell/local
 cp "$x/ui/dist/index.html" "$files/"
 cp "$raw"/folio/local/Lato-* "$files/"
 sed -e '/^  + rom role/d' "$raw/folio/local/folio.config" > "$files/desktop_shell.config"
-sed -e 's/binary: blink_window/binary: desktop_shell/' -e 's/folio.config/desktop_shell.config/g' \
+sed -e 's/caps: 10000/caps: 7952/' -e 's/binary: blink_window/binary: desktop_shell/' -e 's/folio.config/desktop_shell.config/g' \
     -e 's/rom blink_window/rom desktop_shell/' -e '/^  + rom role/d' \
     -e '/^  + rom state/,/^  + report evaluate/d' \
     -e '/^  + gui$/a\  + rom window_list\n  + rom components\n  + report' "$pkg/folio/local/runtime" > "$shell/runtime"

@@ -10,7 +10,7 @@ const options = {
 }
 const [js, css] = await Promise.all([
   build({...options, entryPoints: [notebook?'notebook/main.tsx':'main.tsx'], format: 'iife',
-    define: {'process.env.NODE_ENV': '"production"',STUDIO:String(process.argv[2]==='Studio')}}),
+    define: {'process.env.NODE_ENV': '"production"',STUDIO:String(['Studio','Fleet'].includes(process.argv[2])),FLEET:String(process.argv[2]==='Fleet')}}),
   build({...options, entryPoints: [notebook?'notebook/ui.css':'workspace.css']}),
 ])
 const code = js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')

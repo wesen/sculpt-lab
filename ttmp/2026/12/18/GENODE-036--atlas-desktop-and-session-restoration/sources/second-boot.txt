@@ -1,0 +1,17 @@
+ready {'console': 3, 'dev_counter': 5, 'files': 9, 'indexer': 1, 'monitor': 4, 'notebook': 7, 'pulse': 2, 'tasks': 6, 'web': 8}
+export Field journal.md /tmp/tmpof7oply_/final {"value": 180}
+Documents {'Field journal.md': 180, 'Reading list.txt': 40}
+Private Notebook count unchanged 0
+PASS recover reopened and exported Field journal.md
+inspect pulse {"id": "pulse", "title": "Pulse", "version": 1, "epoch": 2, "state": "ready", "window": false, "resources": {"ram": 64, "caps": 1024}, "network": false, "database": "none", "imports": [], "exports": {"next": {"args": {"after": "number"}, "result": {"seq": "number", "us": "number", "done": "boolean"}}}}
+discover web {"notebook.summary": {"args": "null", "result": "string"}, "pulse.next": {"args": {"after": "number"}, "result": {"seq": "number", "us": "number", "done": "boolean"}}, "tasks.summary": {"args": "null", "result": "string"}}
+init child identifiers {'files_ui': 15, 'files': 14, 'web': 13, 'notebook_ui': 12, 'notebook': 11, 'tasks_ui': 10, 'tasks': 9, 'dev_counter_ui': 8, 'dev_counter': 7, 'monitor_ui': 6, 'monitor': 5, 'console_ui': 4, 'console': 3, 'pulse': 2, 'indexer': 1}
+call pulse {"error": "argument type"}
+call pulse {"value": {"seq": 1, "us": 1068214, "done": false}}
+GET / 200 {"id": "web", "version": 1, "state": {"tasks": {"total": 0, "done": 0}, "notebook": {"total": 0, "pending": 0}}}
+GET /unregistered 404 {}
+profile pulse {"completed": 1, "failed": 0, "totalUs": 834, "lastUs": 834}
+GET /samples 200 {"samples": [{"seq": 1, "us": 1068214, "done": false}, {"seq": 2, "us": 2074090, "done": false}, {"seq": 3, "us": 3076491, "done": false}]}
+profile pulse {"completed": 4, "failed": 0, "totalUs": 1361, "lastUs": 133}
+Intervals (us) [1005876, 1002401] Broker time for three calls (us) 527
+PASS guest Pulse child, record grant, application summary, exact routes and three pulls

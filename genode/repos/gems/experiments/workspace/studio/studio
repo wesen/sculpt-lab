@@ -16,10 +16,20 @@ def main():
                         help='QEMU operator socket (default %(default)s)')
     commands = parser.add_subparsers(dest='op', required=True)
     commands.add_parser('list', help='List installed applications')
+    send = commands.add_parser('import', help='Create a guest document from a local UTF-8 file')
+    send.add_argument('source', type=Path)
+    send.add_argument('name')
+    receive = commands.add_parser('export', help='Copy a guest document to a new local path')
+    receive.add_argument('name')
+    receive.add_argument('destination', type=Path)
     for op in ('install', 'reload', 'stage'):
         command = commands.add_parser(op, help=f'Build and {op} a trusted application directory')
         command.add_argument('application', type=Path)
-    for op in ('start', 'stop', 'restart', 'inspect', 'logs', 'profile', 'discover', 'call'):
+    for op in ('apply', 'decline'):
+        command = commands.add_parser(op)
+        command.add_argument('id')
+        command.add_argument('version', type=int)
+    for op in ('uninstall', 'exit', 'start', 'stop', 'restart', 'inspect', 'logs', 'profile', 'discover', 'call'):
         command = commands.add_parser(op)
         command.add_argument('id')
         if op == 'call':
@@ -29,7 +39,24 @@ def main():
     path = request.pop('socket')
     if 'application' in request:
         request['package'] = build_package(request.pop('application'), quiet=True)
+    destination = request.pop('destination', None)
+    if request['op'] == 'import':
+        with request['source'].open('rb') as f:
+            data = f.read(2049)  # one byte past the shared text limit
+        if len(data) > 2048 or b'\0' in data:
+            raise ValueError('expected UTF-8 text up to 2048 bytes without NUL')
+        args = dict(name=request['name'], body=data.decode('utf-8'), expected=None)
+        request = dict(op='call', id='files', method='write', args=json.dumps(args, ensure_ascii=False))
+    elif request['op'] == 'export':
+        request = dict(op='call', id='files', method='read', args=request['name'])
     result, _ = exchange(path, request)
+    if destination is not None and 'error' not in result:
+        if not isinstance(result.get('value'), str):
+            raise ValueError('expected document text')
+        data = result['value'].encode('utf-8')
+        with destination.open('xb') as f:
+            f.write(data)
+        result = dict(value=len(data))
     print(json.dumps(result, ensure_ascii=False, allow_nan=False))
     if isinstance(result, dict) and 'error' in result:
         return 1

@@ -1,0 +1,25 @@
+{
+  "id": "pulse",
+  "title": "Pulse",
+  "version": 1,
+  "database": "none",
+  "window": false,
+  "network": false,
+  "resources": {
+    "ram": 64,
+    "caps": 1024
+  },
+  "imports": [],
+  "exports": {
+    "next": {
+      "args": {
+        "after": "number"
+      },
+      "result": {
+        "seq": "number",
+        "us": "number",
+        "done": "boolean"
+      }
+    }
+  }
+}

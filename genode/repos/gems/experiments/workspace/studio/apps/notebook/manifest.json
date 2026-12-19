@@ -1,7 +1,7 @@
 {
   "id": "notebook",
   "title": "Notebook",
-  "version": 2,
+  "version": 3,
   "database": "private",
   "window": true,
   "network": false,
@@ -29,6 +29,14 @@
     "search": {
       "args": "string",
       "result": "string"
+    },
+    "openfile": {
+      "args": "string",
+      "result": "string"
+    },
+    "savefile": {
+      "args": "string",
+      "result": "number"
     }
   }
 }

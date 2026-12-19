@@ -17,7 +17,15 @@ using namespace Genode;
 
 static_assert(sizeof(unsigned long) == 8);
 constexpr unsigned long PAGE = 4096, SUPER = 2UL << 20, POOL = 512UL << 20;
-constexpr unsigned long PAGES = POOL / PAGE, PER_SUPER = SUPER / PAGE;
+/* Keep PA's virtual superpage layout independent of RAM allocation.
+ * Four chunks per superpage cost at most 1,024 backing caps in a 512 MiB
+ * pool. The Studio client retains about 1,398 slots after bootstrap. */
+#ifdef BLINK_WINDOW_POOL
+constexpr unsigned long CHUNK = SUPER / 4;
+#else
+constexpr unsigned long CHUNK = SUPER;
+#endif
+constexpr unsigned long PAGES = POOL / PAGE, PER_CHUNK = CHUNK / PAGE;
 
 /* The outer RM attachment is page-aligned. At most POOL - PAGE bytes of
  * leading padding are needed to align the interior to a whole pool. */
@@ -35,7 +43,7 @@ struct Pool : Noncopyable
      * entire attachment at once. Keeping them page-sized lets us remove a
      * suffix or an interior page without disturbing other threads' pages. */
     Bit_array<PAGES> mapped { };
-    Ram_dataspace_capability backing[POOL / SUPER] { };
+    Ram_dataspace_capability backing[POOL / CHUNK] { };
     bool active = false;
 
     explicit Pool(Env &env)
@@ -71,23 +79,23 @@ struct Pool : Noncopyable
 
     bool attach(size_t page)
     {
-        auto &ds = backing[page / PER_SUPER];
+        auto &ds = backing[page / PER_CHUNK];
         if (!ds.valid())
-            pd.alloc_ram(SUPER).with_result(
+            pd.alloc_ram(CHUNK).with_result(
                 [&] (auto const &cap) { ds = cap; }, [] (auto) { });
         if (!ds.valid()) return false;
 
         return map.attach(ds, {
-            .size = PAGE, .offset = (page % PER_SUPER) * PAGE,
+            .size = PAGE, .offset = (page % PER_CHUNK) * PAGE,
             .use_at = true, .at = at(page), .executable = false, .writeable = true
         }).ok();
     }
 
     void free_unused(size_t first, size_t end)
     {
-        for (size_t i = first / PER_SUPER; i <= (end - 1) / PER_SUPER; ++i) {
+        for (size_t i = first / PER_CHUNK; i <= (end - 1) / PER_CHUNK; ++i) {
             auto &ds = backing[i];
-            if (ds.valid() && mapped.get(i * PER_SUPER, PER_SUPER) == false) {
+            if (ds.valid() && mapped.get(i * PER_CHUNK, PER_CHUNK) == false) {
                 pd.free_ram(ds);
                 ds = Ram_dataspace_capability { };
             }
@@ -159,6 +167,22 @@ void init_chromium_pool(Genode::Env &env)
         if (!pool.constructed()) pool.construct(env);
         return 1;
     });
+}
+
+void report_chromium_pool()
+{
+    unsigned chunks = 0, supers = 0;
+    if (locked(false, [&] (Constructible<Pool> &pool) {
+        if (!pool.constructed() || !pool->active) return false;
+        for (size_t i = 0; i < POOL / CHUNK; ++i)
+            if (pool->backing[i].valid()) ++chunks;
+        for (size_t i = 0; i < PAGES; i += SUPER / PAGE)
+            if (pool->mapped.get(i, SUPER / PAGE) == true) ++supers;
+        return true;
+    }))
+        Genode::log("PA backing_kib=", chunks * (CHUNK / 1024),
+                    " whole_kib=", supers * (SUPER / 1024),
+                    " chunks=", chunks, " supers=", supers);
 }
 
 extern "C" unsigned long genode_pa_reserve(unsigned long length)

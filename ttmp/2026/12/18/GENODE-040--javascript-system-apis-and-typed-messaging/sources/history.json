@@ -1,0 +1,97 @@
+{
+  "epoch": 3,
+  "version": 1,
+  "records": [
+    {
+      "seq": 1,
+      "us": 1041540,
+      "done": false
+    },
+    {
+      "seq": 2,
+      "us": 2042050,
+      "done": false
+    },
+    {
+      "seq": 3,
+      "us": 3043216,
+      "done": false
+    },
+    {
+      "seq": 4,
+      "us": 4043483,
+      "done": false
+    },
+    {
+      "seq": 5,
+      "us": 5043924,
+      "done": false
+    },
+    {
+      "seq": 6,
+      "us": 6045037,
+      "done": false
+    },
+    {
+      "seq": 7,
+      "us": 7045747,
+      "done": false
+    },
+    {
+      "seq": 8,
+      "us": 8046028,
+      "done": false
+    },
+    {
+      "seq": 9,
+      "us": 9046607,
+      "done": false
+    },
+    {
+      "seq": 10,
+      "us": 10047209,
+      "done": false
+    },
+    {
+      "seq": 11,
+      "us": 11047558,
+      "done": false
+    },
+    {
+      "seq": 12,
+      "us": 12047889,
+      "done": false
+    },
+    {
+      "seq": 13,
+      "us": 13048507,
+      "done": false
+    },
+    {
+      "seq": 14,
+      "us": 14049101,
+      "done": false
+    },
+    {
+      "seq": 15,
+      "us": 15049359,
+      "done": false
+    },
+    {
+      "seq": 16,
+      "us": 16049596,
+      "done": false
+    },
+    {
+      "seq": 17,
+      "us": 17049993,
+      "done": false
+    }
+  ],
+  "interval_count": 16,
+  "min_us": 1000237,
+  "median_us": 1000475.5,
+  "max_us": 1001166,
+  "elapsed_us": 16008453,
+  "excess_us": 8453
+}

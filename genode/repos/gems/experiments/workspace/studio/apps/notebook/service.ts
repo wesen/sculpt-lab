@@ -1,7 +1,9 @@
-import type {Database,Broker} from '../../api'
+import type {Database,Broker,SharedText} from '../../api'
 import {documentFields,type Doc} from './document'
-
-export default function notebook({query,rpc}:Database & Broker){
+import {sharedEditor} from '../files/shared'
+export default function notebook(api:Database & Broker & SharedText){
+  const {query,rpc}=api
+  const editor=sharedEditor(api)
   let selected=0,offset=0,phrase=''
   const summary=()=>query<{total:number,pending:number}>(`SELECT json_object('total',count(*),
     'pending',coalesce(sum(indexed<revision),0)) FROM docs`)
@@ -19,11 +21,13 @@ export default function notebook({query,rpc}:Database & Broker){
   }
   return {
     methods:{
+      openfile:editor.openfile,savefile:editor.write,
       summary:async()=>JSON.stringify(await summary()),
       read:async(id:number)=>JSON.stringify(await read(id)),
       save:(text:string)=>save(JSON.parse(text)),search
     },
     actions:{
+      ...editor.actions,
       async save(doc:Doc){selected=await save(doc);phrase='';offset=0},
       open({id}:{id:number}){selected=id},
       page({start}:{start:number}){offset=Math.max(0,start)},
@@ -48,7 +52,7 @@ export default function notebook({query,rpc}:Database & Broker){
         `SELECT json_group_array(json_object('id',id,'title',title))
          FROM (SELECT id,title FROM docs ORDER BY id DESC LIMIT 8 OFFSET json_extract(?1,'$.offset'))`,{offset})
       if(!selected&&items.length)selected=items[0].id
-      return {...counts,items,unavailable,phrase,offset,doc:selected?await read(selected):null}
+      return {...counts,shared:editor.current(),items,unavailable,phrase,offset,doc:selected?await read(selected):null}
     }
   }
 }

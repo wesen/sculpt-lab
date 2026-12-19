@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+here=$(dirname "$(realpath "$0")")
+day=$(realpath "$here"/../..)
+local=$(realpath "$here/../sources/local")
+export PATH="$PWD/build/venv/bin:$PWD/build/utils/usr/bin:/home/manuel/.local/bin:/home/manuel/.local/share/pnpm:/home/manuel/.nvm/versions/node/v24.18.0/bin:/usr/local/bin:/usr/bin:/bin"
+e=repos/gems/experiments
+if [[ ${1:-} != staged ]]; then
+    bash "$day"/GENODE-023--*/scripts/01-window.sh
+    bash "$day"/GENODE-019--*/scripts/04-build.sh relink
+    bash "$day"/GENODE-021--*/scripts/01-build.sh studio stage
+fi
+(cd "$e"/desktop_shell/ui; pnpm run check && node ../../workspace/build.mjs Fleet)
+"$e"/desktop_shell/stage
+python3 -B "$e"/workspace/studio/fleet/stage.py
+tool/hid check repos/gems/sculpt/deploy/fleet
+dest="$local/${2:-desk36}.img"
+test ! -e "$dest"
+bash "$day"/GENODE-019--*/scripts/05-pack.sh fleet desk36-build
+cp --sparse=always "$day"/GENODE-030--*/sources/local/pack/desk36-build.img "$dest"
+sha256sum "$dest"

@@ -1,6 +1,8 @@
 /* One Genode application per Blink document. All calls into the renderer
  * run on the libc component entrypoint that created the V8 context. */
 #include <base/attached_dataspace.h>
+#include <base/attached_ram_dataspace.h>
+#include "damage.h"
 #include <base/attached_rom_dataspace.h>
 #include <gui_session/connection.h>
 #include <libc/component.h>
@@ -54,11 +56,36 @@ struct Window : Document_input, Channel::Handler {
     Genode::Attached_dataspace fb {env.rm(), buffer()};
     Gui::Top_level_view view {gui};
 
+    Genode::Constructible<Genode::Attached_ram_dataspace> raster;
+    unsigned presented = 0;
+
     void paint() {
         blink_pump();
-        if (!blink_paint(fb.local_addr<void>(), area.w * sizeof(uint32_t)))
+        auto const row = area.w * sizeof(uint32_t);
+        auto *dst = fb.local_addr<unsigned char>();
+        auto *pixels = studio ? raster->local_addr<unsigned char>() : dst;
+        // Sample the first twelve presentations as in GENODE-015. Avoid
+        // steady-state timer calls and unbounded serial logging on input.
+        bool const sample = studio && presented < 12;
+        auto const start = sample ? timer->elapsed_us() : 0;
+        if (!blink_paint(pixels, row))
             throw Failure {"Blink did not paint"};
-        gui.framebuffer.refresh({{0,0},area});
+        if (!studio) {
+            gui.framebuffer.refresh({{0,0},area});
+            return;
+        }
+        auto const painted = sample ? timer->elapsed_us() : 0;
+        auto const d = Blink_window::copy_changes(dst, pixels, row, row, area.h, !presented);
+        if (d.rows)
+            gui.framebuffer.refresh({{0,int(d.first)},{area.w,d.past - d.first}});
+        if (sample) {
+            auto const end = timer->elapsed_us();
+            ++presented;
+            Genode::log("PRESENT frame=", presented, " rows=", d.rows,
+                        " first=", d.rows ? d.first : 0u, " past=", d.past,
+                        " raster_us=", painted - start, " publish_us=", end - painted);
+            if (presented == 1 || presented == 12) report_chromium_pool();
+        }
     }
 
     void fail(Failure const &f) {
@@ -160,8 +187,10 @@ struct Window : Document_input, Channel::Handler {
 
     Window(Libc::Env &e, bool integrated) : env(e), desktop(integrated) {
         Genode::log("blink starting ", role.c_str(), " ", area.w, "x", area.h);
-        if (fb.size() < size_t(area.w)*area.h*sizeof(uint32_t))
+        auto const bytes = size_t(area.w)*area.h*sizeof(uint32_t);
+        if (fb.size() < bytes)
             throw Failure {"short GUI mapping"};
+        if (studio) raster.construct(env.ram(), env.rm(), bytes);
         if (notebook) application.construct(env,*this);
         else if (panel || notes) {
             outgoing.construct(env, "request");

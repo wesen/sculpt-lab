@@ -7,6 +7,9 @@ namespace Genode { struct Env; }
 /* Prepare the managed region and its quota before entering Chromium. */
 void init_chromium_pool(Genode::Env &);
 
+/* Log actual backing and occupied superpages at a presentation boundary. */
+void report_chromium_pool();
+
 /* A reservation returns its aligned base, or zero on failure. Other
  * operations return 1 for success, 0 for unrelated memory, -1 for failure. */
 extern "C" {

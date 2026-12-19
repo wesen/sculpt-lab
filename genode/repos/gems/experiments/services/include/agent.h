@@ -83,6 +83,10 @@ struct Agent : Channel::Handler, Http::Handler {
             args.GetReturnValue().Set(double(timer.elapsed_us()));
             return;
         }
+        if (!strcmp(*op,"exit") && self.control.constructed()) {
+            self.env.parent().exit(1);
+            return;
+        }
         if (!strcmp(*op,"alarm") && self.control.constructed() && self.clock.constructed())
             self.clock->trigger_once(token);
         else if (!strcmp(*op,"ack") && self.admin.constructed()) self.admin->acknowledge(text);
@@ -122,6 +126,7 @@ struct Agent : Channel::Handler, Http::Handler {
         if (graph.constructed() && !strcmp(root->request_label(id).string(),"fleet -> state")) {
             state=value;
             root->consumed(id);
+            if (value.find("exited")!=std::string::npos) event("child_exit",value);
             return;
         }
         if (value.starts_with("@watch:")) { root->watch(id,value.substr(7)); return; }

@@ -1,0 +1,4 @@
+Sample | Input | Records write | Studio call | Files view | Notebook view
+ASCII | 2048 | 4276 | 4324 | 7575 | 9487
+UTF8 | 2048 | 4276 | 4324 | 7575 | 9487
+U+0001 | 2048 | 24756 | 28900 | 17815 | 19727

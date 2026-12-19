@@ -1,7 +1,9 @@
+import {Editor} from '../files/editor'
+import type {Shared} from '../files/shared'
 import type {Props} from '../../api'
 import type {Doc} from './document'
 declare const React:typeof import('react')
-type State={unavailable:boolean,total:number,pending:number,offset:number,phrase:string,items:Pick<Doc,'id'|'title'>[],doc:Doc|null}
+type State={shared:Shared|null,unavailable:boolean,total:number,pending:number,offset:number,phrase:string,items:Pick<Doc,'id'|'title'>[],doc:Doc|null}
 const blank=():Doc=>({id:0,title:'',body:'',revision:0})
 export default function Notebook({state:s,busy,act,refresh}:Props<State>){
   const [draft,set]=React.useState(s.doc||blank)
@@ -45,6 +47,7 @@ export default function Notebook({state:s,busy,act,refresh}:Props<State>){
     const id=setTimeout(()=>void save(),666)
     return ()=>clearTimeout(id)
   },[dirty,draft,busy,failed])
+  if(s.shared)return <Editor key={s.shared.generation} state={s.shared} act={act} busy={busy}/>
   const locked=busy||dirty
   return <section>
     <div className="line"><h1>Notebook</h1><button disabled={locked} onClick={()=>{set(blank());create(true)}}>New document</button></div>

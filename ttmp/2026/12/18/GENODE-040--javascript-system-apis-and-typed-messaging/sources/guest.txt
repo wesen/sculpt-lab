@@ -1,0 +1,12 @@
+inspect pulse {"id": "pulse", "title": "Pulse", "version": 1, "epoch": 3, "state": "ready", "window": false, "resources": {"ram": 64, "caps": 1024}, "network": false, "database": "none", "imports": [], "exports": {"next": {"args": {"after": "number"}, "result": {"seq": "number", "us": "number", "done": "boolean"}}}}
+discover web {"notebook.summary": {"args": "null", "result": "string"}, "pulse.next": {"args": {"after": "number"}, "result": {"seq": "number", "us": "number", "done": "boolean"}}, "tasks.summary": {"args": "null", "result": "string"}}
+init child identifiers {'console_ui': 11, 'console': 10, 'files_ui': 9, 'files': 8, 'web': 7, 'tasks_ui': 6, 'tasks': 5, 'pulse': 4, 'notebook_ui': 3, 'notebook': 2, 'indexer': 1}
+call pulse {"error": "argument type"}
+call pulse {"value": {"seq": 1, "us": 1041540, "done": false}}
+GET / 200 {"id": "web", "version": 1, "state": {"tasks": {"total": 0, "done": 0}, "notebook": {"total": 0, "pending": 0}}}
+GET /unregistered 404 {}
+profile pulse {"completed": 1, "failed": 0, "totalUs": 635, "lastUs": 635}
+GET /samples 200 {"samples": [{"seq": 1, "us": 1041540, "done": false}, {"seq": 2, "us": 2042050, "done": false}, {"seq": 3, "us": 3043216, "done": false}]}
+profile pulse {"completed": 4, "failed": 0, "totalUs": 1990, "lastUs": 130}
+Intervals (us) [1000510, 1001166] Broker time for three calls (us) 1355
+PASS guest Pulse child, record grant, application summary, exact routes and three pulls

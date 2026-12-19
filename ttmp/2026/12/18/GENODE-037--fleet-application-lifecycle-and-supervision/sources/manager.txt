@@ -1,0 +1,4 @@
+PASS missing provider, missing export, cycle, capacity all before graph publication
+PASS readiness, one automatic restart, stale exit ignored, repeated exit stopped
+PASS uninstall guard, removal, review identity, decline, approval and Console-only project control
+PASS namespace, reserved ID, compiler labels, fixed grants, UTF-8 reopen. SDK envelope bytes 25020

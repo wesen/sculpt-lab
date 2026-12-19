@@ -1,8 +1,18 @@
 // Only validated identifiers and integers enter the config. Package code stays out of HID.
 const validName=s=>typeof s==='string'&&/^[a-z][a-z0-9_]{0,31}$/.test(s)
 const scalar=(type,v)=>type==='null'?v===null:typeof v===type&&(type!=='number'||Number.isFinite(v))
+const scalarTypes=['null','number','string','boolean']
+const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
+function signature(type){
+  return scalarTypes.includes(type)||record(type)&&Object.keys(type).length>0&&
+    Object.entries(type).every(([key,t])=>validName(key)&&scalarTypes.includes(t))
+}
+function matches(type,value){
+  if(!record(type))return scalar(type,value)
+  return record(value)&&Object.keys(value).length===Object.keys(type).length&&
+    Object.entries(type).every(([k,t])=>Object.hasOwn(value,k)&&scalar(t,value[k]))
+}
 function check(p){
-  const types=['null','number','string','boolean']
   if(!validName(p.id)||p.id.endsWith('_ui')||!Number.isSafeInteger(p.version)||p.version<1||
      typeof p.title!=='string'||!p.title.trim()||p.title.length>48||
      !['private','none'].includes(p.database)||typeof p.window!=='boolean'||typeof p.network!=='boolean'||
@@ -10,10 +20,10 @@ function check(p){
      !Number.isSafeInteger(p.resources.caps)||p.resources.caps<1024||
      !Array.isArray(p.imports)||!p.imports.every(n=>typeof n==='string'&&n.split('.').length===2&&n.split('.').every(validName))||
      !p.exports||Array.isArray(p.exports)||typeof p.exports!=='object'||
-     !Object.entries(p.exports).every(([name,s])=>validName(name)&&types.includes(s?.args)&&types.includes(s?.result))||
+     !Object.entries(p.exports).every(([name,s])=>validName(name)&&signature(s?.args)&&signature(s?.result))||
      !['service','view','css','html','schema'].every(k=>typeof p[k]==='string'))throw Error('manifest')
-  if(p.window)new Function('React',p.view)
-  new Function(p.service)
+  try{new Function(p.service)}catch(e){throw Error('service.js · '+e.message)}
+  if(p.window)try{new Function('React',p.view)}catch(e){throw Error('view.js · '+e.message)}
 }
 function permissions(p){
   return JSON.stringify([p.id,p.database,p.schema,p.resources,p.network,p.window,p.imports,p.exports])
@@ -47,9 +57,9 @@ function graph(entries){
       for(const name of services.slice(0,7))route(name)
     }
     component(false,p.resources.ram,p.resources.caps)
-    if(p.window)component(true,768,2048)
+    if(p.window)component(true,704,2048)
   }
-  // Parent budget 5 GiB / 20,480 caps. Reserve one service budget for init.
-  if(ram>5120-64||caps>20480-1024||nics>1)throw Error('fleet capacity')
+  // Parent budget 5 GiB / 22,528 caps. Six 704 MiB views and nine workers fit with one init reserve.
+  if(ram>5120-64||caps>22528-1024||nics>1)throw Error('fleet capacity')
   return out.concat('-','').join('\n')
 }

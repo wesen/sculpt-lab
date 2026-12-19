@@ -2,6 +2,7 @@ TARGET = blink_window
 REQUIRES = x86_64
 LIBS = base libc libm stdcxx expat nss3
 SRC_CC = main.cc pool.cc
+CC_OPT_pool += -DBLINK_WINDOW_POOL
 POOL_DIR := $(BLINK_ROOT)/repos/gems/experiments/blink/pool
 INC_DIR += $(POOL_DIR) $(BLINK_ROOT)/repos/gems/experiments/services/include
 vpath pool.cc $(POOL_DIR)

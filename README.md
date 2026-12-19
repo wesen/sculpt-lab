@@ -41,6 +41,8 @@ The experiments use x86-64 Sculpt. My everyday test platform is **base-hw under 
 
 *The first Notes experiment. Closing the editor destroys the view. A new view receives the committed document from a standalone V8 process.*
 
+[Run the current nine-application experiment](#running-the-current-desktop-and-editing-an-application)
+
 ## Reconstruct the source tree
 
 This repository contains my changes **on top of Sculpt 26.10**. The [genode](genode/) directory is an overlay. It contains complete copies of added and modified files. The upstream checkout supplies unchanged files. The original Genode license and notices apply to the corresponding sources. See [the upstream license](UPSTREAM-LICENSE).
@@ -179,7 +181,45 @@ The HTTP endpoint returns Tally's JSON snapshot. To view the desktop, the [monit
 
 Install only trusted local packages. The operator socket controls execution in the guest. This experiment handles normal lifecycle changes. It does not implement automatic crash recovery, package signing or migrations.
 
-## Running the seven-application desktop
+## Running the current desktop and editing an application
+
+![Console beside its running project after editing service and view](ttmp/2026/12/18/GENODE-038--an-in-guest-javascript-development-workstation/sources/second-release.png)
+
+The [Atlas launcher](guides/36.md) can install a proposed package, start stopped applications, show recent events and save a layout. [Fleet](guides/37.md) resolves imports and supervises each worker and window pair. [Console](guides/38.md) edits plain JavaScript directly in the guest. [Files and Notebook](guides/39.md) share guarded UTF-8 documents. [Pulse and Web](guides/40.md) demonstrate timed records and pull-based RPC. The [renderer experiment](guides/41.md) measures selective writes and the memory cost of keeping a Blink process per window.
+
+On the prepared checkout described above, use a fresh overlay and an unused name. The boot script uses base-hw, two virtual CPUs, 12 GiB and the loopback port 8082. Run the following from the Genode root with `TICKETS` pointing at this repository's `ttmp/2026/12/18`. A prior native desktop build is needed for relinking. Run the build once and wait for readback and the image digest before booting.
+
+```sh
+s=$(echo "$TICKETS"/GENODE-036--*/scripts)
+e=$(echo "$TICKETS"/GENODE-038--*/scripts)
+tmux new-session -d -s build36 "bash '$s/03-build.sh' >'$s/../build.log' 2>&1"
+# After successful build
+tmux new-session -d -s desk36 "bash '$s/02-boot.sh' desk36 example"
+# After 'Fleet ready packages=0' in GENODE-036/sources/local/desk36.serial
+python3 -B "$s/05-exercise.py" desk36 install
+```
+
+In an interactive display, press F12 to dismiss the Sculpt overview. Select Atlas → Review → Install, search for Monitor and press Enter. In Developer console select Code editor → Run project. Change the increment line, edit the button label and run again. The revised JavaScript is persisted by the guest. The current project format has no database, network or declared RPC imports. Only run your own trusted programs.
+
+For a headless replay, leave the pointer and keyboard untouched after the install command. Run these in sequence, waiting for each to finish. They exercise the default 1920 × 1080 display. The last script intentionally terminates the Tasks worker twice to exercise recovery, imports test documents and saves the session. Use a disposable overlay.
+
+```sh
+tmux new-session -d -s editor38 "python3 -uB '$e/01-editor.py' desk36 >'$s/../sources/local/editor.log' 2>&1"
+# After PASS in editor.log
+tmux new-session -d -s save36 "timeout 300 bash '$s/08-save.sh' desk36 >'$s/../sources/local/save.log' 2>&1"
+# After PASS in save.log
+curl http://127.0.0.1:8082/samples
+repos/gems/experiments/workspace/studio/studio --socket ../desk36.operator list
+python3 -B "$s/06-input.py" desk36 quit
+# Wait for the boot tmux session to exit before reopening the disk.
+tmux new-session -d -s cold36 "bash '$s/02-boot.sh' desk36 example"
+# After Fleet reports the installed packages
+python3 -B "$s/05-exercise.py" desk36 recover
+```
+
+The recovery check reads the catalog without launching anything. [Process traces](ttmp/2026/12/18/GENODE-038--an-in-guest-javascript-development-workstation/sources/processes.txt) distinguish a release change from a process restart. Earlier sections describe historical configurations. For the exact seven-application run and its older Web mock, use commit `4e78f03` of this lab.
+
+## Historical seven-application desktop
 
 [GENODE-035](guides/35.md) combines Notebook, Tasks, Files, Monitor and the developer console with a headless FTS5 indexer and a web service. Five independent Blink windows and seven V8 workers ran together on base-hw.
 

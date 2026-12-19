@@ -1,0 +1,2 @@
+Distinct manager, tasks and tally rows, rejected malformed routes and out-of-scope operations, existing Notebook and Studio calls passed
+Records passed route, path, links, empty, conflict, staging, UTF-8, byte and NUL checks

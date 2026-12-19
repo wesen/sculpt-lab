@@ -3,7 +3,7 @@ REQUIRES = x86_64
 LIBS = base libc libm stdcxx expat nss3
 SRC_CC = main.cc pool.cc
 POOL_DIR := $(BLINK_ROOT)/repos/gems/experiments/blink/pool
-INC_DIR += $(POOL_DIR)
+INC_DIR += $(POOL_DIR) $(BLINK_ROOT)/repos/gems/experiments/services/include
 vpath pool.cc $(POOL_DIR)
 BLINK := $(BLINK_ROOT)/build/blink
 DOCUMENT := $(BLINK)/out/obj/third_party/blink/genode/libdocument.a

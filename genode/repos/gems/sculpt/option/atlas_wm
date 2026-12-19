@@ -6,6 +6,7 @@ option
     + gui             | + child wm
     + rom components  | + child model | label: child/atlas_components
     + rom window_list | + child wm
+    + report | label_last: desktop | + child manager
     + report          | + child wm
     + rtc             | + child system_clock
     + rm              | + parent

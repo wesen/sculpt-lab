@@ -1,0 +1,42 @@
+== run1 first ==
+[init -> runtime -> manager] Fleet ready packages=0
+[init -> runtime -> manager] Report session label=shell -> desktop
+[init -> runtime -> manager] Fleet indexer ready epoch=1
+[init -> runtime -> manager] Fleet notebook ready epoch=2
+[init -> runtime -> manager] Fleet pulse ready epoch=3
+[init -> runtime -> shell] DESK mounted fleet/notebook id=2
+[init -> runtime -> manager] Fleet tasks ready epoch=4
+[init -> runtime -> shell] DESK mounted fleet/tasks id=3
+[init -> runtime -> manager] Fleet web ready epoch=5
+[init -> runtime -> manager] Fleet files ready epoch=6
+[init -> runtime -> manager] Fleet console ready epoch=7
+[init -> runtime -> shell] DESK mounted fleet/files id=4
+[init -> runtime -> shell] DESK mounted fleet/console id=5
+[init -> runtime -> manager] Fleet monitor ready epoch=8
+[init -> runtime -> shell] DESK mounted fleet/monitor id=6
+[init -> runtime -> manager] Fleet dev_counter ready epoch=9
+[init -> runtime -> shell] DESK mounted fleet/dev_counter id=7
+[init -> runtime -> manager] Fleet tasks ready epoch=10
+[init -> runtime -> shell] DESK mounted fleet/tasks id=8
+[init -> runtime -> manager] Fleet tasks ready epoch=11
+[init -> runtime -> shell] DESK mounted fleet/tasks id=9
+[init -> runtime -> manager] Fleet Atlas session saved
+== run1 restore ==
+[init -> runtime -> manager] Fleet ready packages=9
+[init -> runtime -> manager] Report session label=shell -> desktop
+[init -> runtime -> manager] Fleet monitor ready epoch=4
+[init -> runtime -> manager] Fleet console ready epoch=3
+[init -> runtime -> manager] Fleet tasks ready epoch=6
+[init -> runtime -> manager] Fleet dev_counter ready epoch=5
+[init -> runtime -> manager] Fleet pulse ready epoch=2
+[init -> runtime -> manager] Fleet indexer ready epoch=1
+[init -> runtime -> manager] Fleet notebook ready epoch=7
+[init -> runtime -> manager] Fleet files ready epoch=9
+[init -> runtime -> shell] DESK mounted fleet/dev_counter id=3
+[init -> runtime -> shell] DESK mounted fleet/console id=4
+[init -> runtime -> shell] DESK mounted fleet/monitor id=2
+[init -> runtime -> manager] Fleet web ready epoch=8
+[init -> runtime -> shell] DESK mounted fleet/notebook id=6
+[init -> runtime -> shell] DESK mounted fleet/files id=7
+== studio list after recovery ==
+[{"id": "console", "title": "Developer console", "version": 2, "epoch": 3, "state": "ready", "window": true}, {"id": "dev_counter", "title": "counter", "version": 2, "epoch": 5, "state": "ready", "window": true}, {"id": "files", "title": "Files", "version": 2, "epoch": 9, "state": "ready", "window": true}, {"id": "indexer", "title": "Indexer", "version": 1, "epoch": 1, "state": "ready", "window": false}, {"id": "monitor", "title": "Monitor", "version": 1, "epoch": 4, "state": "ready", "window": true}, {"id": "notebook", "title": "Notebook", "version": 3, "epoch": 7, "state": "ready", "window": true}, {"id": "pulse", "title": "Pulse", "version": 1, "epoch": 2, "state": "ready", "window": false}, {"id": "tasks", "title": "Tasks", "version": 1, "epoch": 6, "state": "ready", "window": true}, {"id": "web", "title": "Web", "version": 1, "epoch": 8, "state": "ready", "window": false}]

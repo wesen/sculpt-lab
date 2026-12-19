@@ -1,7 +1,7 @@
 {
   "id": "console",
   "title": "Developer console",
-  "version": 1,
+  "version": 2,
   "database": "none",
   "window": true,
   "network": false,

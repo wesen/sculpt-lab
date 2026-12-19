@@ -1,0 +1,19 @@
+http://127.0.0.1:8082/samples {
+  "samples": [
+    {
+      "seq": 1,
+      "us": 1041540,
+      "done": false
+    },
+    {
+      "seq": 2,
+      "us": 2042050,
+      "done": false
+    },
+    {
+      "seq": 3,
+      "us": 3043216,
+      "done": false
+    }
+  ]
+}

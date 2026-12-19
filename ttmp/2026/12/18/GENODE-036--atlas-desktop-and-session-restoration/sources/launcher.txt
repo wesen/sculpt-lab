@@ -1,0 +1,6 @@
+Fleet bundle SHA256 1d5af7b3494dbcf79f4338e611408044faccd09b61c0b08d86b44f7362767a90
+PASS title and ID search, Backspace, active minimize/activate, headless details, stopped start before registration
+PASS review grants and install command, acknowledged empty review and ordered activity
+PASS appearance, explicit save and unsaved movement survives catalog refresh {"op":"desktop","action":"save","theme":"slate","restore":true,"layout":[{"id":"notebook","x":972,"y":139,"hidden":true},{"id":"tasks","x":233,"y":180,"hidden":false}]}
+PASS registry first restores replacement handle and hidden peer; + layer | id: 32 | x: 233 | y: 214 | w: 800 | h: 768
+PASS catalog first restores replacement handle and hidden peer; + layer | id: 32 | x: 233 | y: 214 | w: 800 | h: 768

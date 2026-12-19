@@ -1,0 +1,64 @@
+install indexer {'id': 'indexer', 'title': 'Indexer', 'version': 1, 'epoch': 0, 'state': 'stopped', 'window': False}
+install tasks {'id': 'tasks', 'title': 'Tasks', 'version': 1, 'epoch': 0, 'state': 'stopped', 'window': True}
+install notebook {'id': 'notebook', 'title': 'Notebook', 'version': 3, 'epoch': 0, 'state': 'stopped', 'window': True}
+install pulse {'id': 'pulse', 'title': 'Pulse', 'version': 1, 'epoch': 0, 'state': 'stopped', 'window': False}
+install web {'id': 'web', 'title': 'Web', 'version': 1, 'epoch': 0, 'state': 'stopped', 'window': False}
+install files {'id': 'files', 'title': 'Files', 'version': 2, 'epoch': 0, 'state': 'stopped', 'window': True}
+install console {'id': 'console', 'title': 'Developer console', 'version': 2, 'epoch': 0, 'state': 'stopped', 'window': True}
+stage monitor {'id': 'monitor', 'version': 1}
+start web {'id': 'web', 'title': 'Web', 'version': 1, 'epoch': 5, 'state': 'starting', 'window': False}
+ready {'indexer': 1, 'tasks': 4, 'notebook': 2, 'pulse': 3, 'web': 5}
+start files {'id': 'files', 'title': 'Files', 'version': 2, 'epoch': 6, 'state': 'starting', 'window': True}
+ready {'indexer': 1, 'tasks': 4, 'notebook': 2, 'pulse': 3, 'web': 5, 'files': 6}
+start console {'id': 'console', 'title': 'Developer console', 'version': 2, 'epoch': 7, 'state': 'starting', 'window': True}
+ready {'indexer': 1, 'tasks': 4, 'notebook': 2, 'pulse': 3, 'web': 5, 'files': 6, 'console': 7}
+ready {'indexer': 1, 'tasks': 4, 'notebook': 2, 'pulse': 3, 'web': 5, 'files': 6, 'console': 7, 'monitor': 8, 'dev_counter': 9}
+exit tasks {'id': 'tasks', 'title': 'Tasks', 'version': 1, 'epoch': 4, 'state': 'ready', 'window': True}
+logs tasks ['26639155 install version=1', '29756264 start epoch=4', '30209829 ready epoch=4', '31768538 rpc ok us=5440', '47137962 rpc ok us=3749', '165340140 exit tasks epoch=4', '165340813 retired epoch=4', '165342401 restart epoch=10', '165659366 ready epoch=10']
+{"id": "tasks", "title": "Tasks", "version": 1, "epoch": 10, "state": "ready", "window": true}
+["26639155 install version=1", "29756264 start epoch=4", "30209829 ready epoch=4", "31768538 rpc ok us=5440", "47137962 rpc ok us=3749", "165340140 exit tasks epoch=4", "165340813 retired epoch=4", "165342401 restart epoch=10", "165659366 ready epoch=10", "178307747 exit tasks epoch=10", "178308431 retired epoch=10", "178309077 stop epoch=0"]
+{"error": "required by web"}
+{"id": "web", "title": "Web", "version": 1, "epoch": 5, "state": "ready", "window": false}
+{"id": "tasks", "title": "Tasks", "version": 1, "epoch": 11, "state": "ready", "window": true, "resources": {"ram": 64, "caps": 1024}, "network": false, "database": "private", "imports": [], "exports": {"summary": {"args": "null", "result": "string"}, "toggle": {"args": "number", "result": "number"}, "size": {"args": "null", "result": "number"}, "add": {"args": "string", "result": "number"}}, "report": "state\n+ child tasks_ui | binary: blink_window | version: 11 | id: 19\n  + ram  | assigned: 704M | quota: 730772488 | used: 143968K | avail: 583349256\n  + caps | assigned: 2048 | quota: 1398      | used: 148     | avail: 1250\n+ child tasks | binary: js_service | version: 11 | id: 18\n  + ram  | assigned: 64M  | quota: 66676148 | used: 32648K | avail: 33244596\n  + caps | assigned: 1024 | quota: 947      | used: 80     | avail: 867\n+ child dev_counter_ui | binary: blink_window | version: 9 | id: 15\n  + ram  | assigned: 704M | quota: 730772488 | used: 143416K | avail: 583914504\n  + caps | assigned: 2048 | quota: 1398      | used: 149     | avail: 1249\n+ child dev_counter | binary: js_service | version: 9 | id: 14\n  + ram  | assigned: 64M  | quota: 66751924 | used: 32648K | avail: 33320372\n  + caps | assigned: 1024 | quota: 950      | used: 79     | avail: 871\n+ child monitor_ui | binary: blink_window | version: 8 | id: 13\n  + ram  | assigned: 704M | quota: 730756104 | used: 157220K | avail: 569762824\n  + caps | assigned: 2048 | quota: 1394      | used: 181     | avail: 1213\n+ child monitor | binary: js_service | version: 8 | id: 12\n  + ram  | assigned: 64M  | quota: 66751924 | used: 33700K | avail: 32243124\n  + caps | assigned: 1024 | quota: 950      | used: 86     | avail: 864\n+ child console_ui | binary: blink_window | version: 7 | id: 11\n  + ram  | assigned: 704M | quota: 730756104 | used: 151304K | avail: 575820808\n  + caps | assigned: 2048 | quota: 1396      | used: 173     | avail: 1223\n+ child console | binary: js_service | version: 7 | id: 10\n  + ram  | assigned: 64M  | quota: 66751924 | used: 32648K | avail: 33320372\n  + caps | assigned: 1024 | quota: 950      | used: 79     | avail: 871\n+ child files_ui | binary: blink_window | version: 6 | id: 9\n  + ram  | assigned: 704M | quota: 730772488 | used: 143784K | avail: 583537672\n  + caps | assigned: 2048 | quota: 1398      | used: 150     | avail: 1248\n+ child files | binary: js_service | version: 6 | id: 8\n  + ram  | assigned: 64M  | quota: 66676148 | used: 35212K | avail: 30619060\n  + caps | assigned: 1024 | quota: 947      | used: 82     | avail: 865\n+ child web | binary: js_service | version: 5 | id: 7\n  + ram  | assigned: 64M  | quota: 63030280 | used: 35344K | avail: 26838024\n  + caps | assigned: 1024 | quota: 926      | used: 89     | avail: 837\n+ child pulse | binary: js_service | version: 3 | id: 4\n  + ram  | assigned: 64M  | quota: 66601992 | used: 32508K | avail: 33313800\n  + caps | assigned: 1024 | quota: 944      | used: 70     | avail: 874\n+ child notebook_ui | binary: blink_window | version: 2 | id: 3\n  + ram  | assigned: 704M | quota: 730772488 | used: 143612K | avail: 583713800\n  + caps | assigned: 2048 | quota: 1398      | used: 148     | avail: 1250\n+ child notebook | binary: js_service | version: 2 | id: 2\n  + ram  | assigned: 64M  | quota: 66676148 | used: 32648K | avail: 33244596\n  + caps | assigned: 1024 | quota: 947      | used: 80     | avail: 867\n+ child indexer | binary: js_service | version: 1 | id: 1\n  + ram  | assigned: 64M  | quota: 66526216 | used: 32508K | avail: 33238024\n  + caps | assigned: 1024 | quota: 941      | used: 71     | avail: 870\n-\n"}
+== run1 serial ==
+[init -> runtime] child "prepare" exited with exit value 0
+[init -> runtime -> manager] Fleet indexer install version=1
+[init -> runtime -> manager] Fleet tasks install version=1
+[init -> runtime -> manager] Fleet notebook install version=3
+[init -> runtime -> manager] Fleet pulse install version=1
+[init -> runtime -> manager] Fleet web install version=1
+[init -> runtime -> manager] Fleet files install version=2
+[init -> runtime -> manager] Fleet console install version=2
+[init -> runtime -> manager] Fleet monitor pending installation
+[init -> runtime -> manager] Fleet indexer start epoch=1
+[init -> runtime -> manager] Fleet indexer ready epoch=1
+[init -> runtime -> manager] Fleet notebook start epoch=2
+[init -> runtime -> manager] Fleet notebook ready epoch=2
+[init -> runtime -> manager] Fleet pulse start epoch=3
+[init -> runtime -> manager] Fleet pulse ready epoch=3
+[init -> runtime -> manager] Fleet tasks start epoch=4
+[init -> runtime -> manager] Fleet tasks ready epoch=4
+[init -> runtime -> manager] Fleet web start epoch=5
+[init -> runtime -> manager] Fleet web ready epoch=5
+[init -> runtime -> manager] Fleet files start epoch=6
+[init -> runtime -> manager] Fleet files ready epoch=6
+[init -> runtime -> manager] Fleet console start epoch=7
+[init -> runtime -> manager] Fleet console ready epoch=7
+[init -> runtime -> manager] Fleet monitor install version=1
+[init -> runtime -> manager] Fleet monitor start epoch=8
+[init -> runtime -> manager] Fleet monitor ready epoch=8
+[init -> runtime -> manager] Fleet dev_counter install version=1
+[init -> runtime -> manager] Fleet dev_counter start epoch=9
+[init -> runtime -> manager] Fleet dev_counter ready epoch=9
+[init -> runtime -> fleet] child "tasks" exited with exit value 1
+[init -> runtime -> manager] Fleet tasks exit tasks epoch=4
+[init -> runtime -> manager] Fleet tasks retired epoch=4
+[init -> runtime -> manager] Fleet tasks restart epoch=10
+[init -> runtime -> manager] Fleet tasks ready epoch=10
+[init -> runtime -> fleet] child "tasks" exited with exit value 1
+[init -> runtime -> manager] Fleet tasks exit tasks epoch=10
+[init -> runtime -> manager] Fleet tasks retired epoch=10
+[init -> runtime -> manager] Fleet tasks stop epoch=0
+[init -> runtime -> manager] Fleet error required by web
+[init -> runtime -> manager] Fleet tasks start epoch=11
+[init -> runtime -> manager] Fleet tasks ready epoch=11

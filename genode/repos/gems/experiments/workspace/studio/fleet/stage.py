@@ -49,7 +49,7 @@ for source in (lab/'raw/notebook/local').iterdir():
         shutil.copyfile(source,lab/'raw/fleet/local'/source.name)
         assets.add(source.name)
 package('fleet',archives('notebook')+archives('js_svc_http')+['genodelabs/src/init/2026-10-26'],
-'''runtime | ram: 5G | caps: 20480 | binary: init
+'''runtime | ram: 5G | caps: 22528 | binary: init
 + requires
   + rom config
   + report state

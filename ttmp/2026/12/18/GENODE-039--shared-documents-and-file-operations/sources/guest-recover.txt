@@ -1,0 +1,4 @@
+export Field journal.md /tmp/tmpflhd6d_j/final {"value": 180}
+Documents {'Field journal.md': 180, 'Reading list.txt': 40}
+Private Notebook count unchanged 0
+PASS recover reopened and exported Field journal.md

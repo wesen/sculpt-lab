@@ -5,6 +5,7 @@
 #include <libc/component.h>
 #include <os/reporter.h>
 #include <vector>
+#include <channel.h>
 #include <algorithm>
 #include "local_input.h"
 #include "pool.h"
@@ -50,7 +51,13 @@ struct Layer {
     Rect rect;
 };
 
-struct Desktop : Document_input {
+struct Desktop : Document_input, Channel::Handler {
+    Constructible<Channel::Client> fleet;
+    void request(unsigned, std::string const &) override { }
+    void response(std::string const &text) override {
+        blink_state("fleet",text.data(),text.size());
+        flush();
+    }
     Libc::Env &env;
     Gui::Connection decor {env, "desktop"}, layout {env, "layouter"};
     Gui::Session_client mounts {decor.cap()};
@@ -237,7 +244,11 @@ struct Desktop : Document_input {
         [] (void *, char const *s) { log("DESK JS ",s); },
         [] (void *p, char const *s, size_t n) { static_cast<Desktop *>(p)->pending.assign(s,n); },
         [] (void *p, char const *s, size_t n) {
-            static_cast<Desktop *>(p)->command(Node{Const_byte_range_ptr(s,n)});
+            auto &self = *static_cast<Desktop *>(p);
+            if (n && s[0]=='{') {
+                if (!self.fleet.constructed()) self.fleet.construct(self.env,self,"desktop");
+                if (!self.fleet->send(std::string(s,n))) warning("Atlas desktop request rejected");
+            } else self.command(Node{Const_byte_range_ptr(s,n)});
         }
     };
 
