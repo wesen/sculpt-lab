@@ -40,6 +40,8 @@ Atlas and the application windows now load [one Blink executable](genode/repos/g
 
 [Native sparse backing for V8](guides/52.md) keeps the full 64 MiB code range. In a six-window boot, the code ranges used 2.5 MiB of RAM and Fleet charged 376.45 MiB less. The [Tap board](ttmp/2026/12/19/GENODE-052--native-sparse-backing-for-v8-code-ranges-in-blink-on-genode/scripts/06-board.js) shows both page maps. [Verify the recordings](ttmp/2026/12/19/GENODE-052--native-sparse-backing-for-v8-code-ranges-in-blink-on-genode/scripts/13-verify.py) offline with Python.
 
+[Read the full experiment](guides/52-results.md) for the measurement protocol, page permissions, stress results and annotated charts.
+
 The [profiling guide](guides/49.md) covers the SQLite recorder, the live Observatory console and the executable cache. The [replay scripts](ttmp/2026/12/19/GENODE-049--profiling-fleet-applications-with-the-sqlite-observability-console/scripts/) and [measured results](ttmp/2026/12/19/GENODE-049--profiling-fleet-applications-with-the-sqlite-observability-console/sources/) include a synthetic Desktop Notes edit and a Tasks restart. The [native HTTP and TLS guide](guides/50.md) describes the proposed replacement for Relay's Linux provider client. Live inference still uses the host.
 
 ![Fleet memory, frame timings and input on the Observatory dashboard](ttmp/2026/12/19/GENODE-049--profiling-fleet-applications-with-the-sqlite-observability-console/sources/screenshots/dashboard.png)
