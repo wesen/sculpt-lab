@@ -1,0 +1,23 @@
+{
+  "id": "indexer",
+  "title": "Indexer",
+  "version": 1,
+  "database": "private",
+  "window": false,
+  "network": false,
+  "resources": {
+    "ram": 64,
+    "caps": 1024
+  },
+  "imports": [],
+  "exports": {
+    "index": {
+      "args": "string",
+      "result": "number"
+    },
+    "search": {
+      "args": "string",
+      "result": "string"
+    }
+  }
+}

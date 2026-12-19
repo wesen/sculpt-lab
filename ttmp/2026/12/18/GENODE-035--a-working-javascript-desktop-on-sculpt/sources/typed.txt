@@ -1,0 +1,2 @@
+{"value": "{\"id\":2,\"title\":\"Garden journal\",\"body\":\"Winter light in the greenhouse\",\"revision\":2}"}
+{"value": "[{\"id\":2,\"title\":\"Garden journal\"}]"}

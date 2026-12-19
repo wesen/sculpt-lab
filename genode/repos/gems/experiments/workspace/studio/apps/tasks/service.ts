@@ -4,6 +4,8 @@ export default function tasks({query}:Database){
   const thisService={
     methods:{
       size,
+      summary:async()=>JSON.stringify(await query("SELECT json_object('total',count(*),'done',coalesce(sum(done),0)) FROM tasks")),
+      async toggle(id:number){await thisService.actions.toggle({id});return id},
       async add(title:string){await thisService.actions.add({title});return size()}
     },
     snapshot:()=>query(`SELECT json_group_array(json_object('id',id,'title',title,'done',done))

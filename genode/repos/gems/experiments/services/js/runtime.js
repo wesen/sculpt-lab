@@ -24,6 +24,8 @@
       try {current.resolve(JSON.parse(text))} catch {current.reject(Error('invalid reply'))}
     } else if (topic==='control'||topic==='inbox') {
       port(topic,JSON.parse(text))
+    } else if (topic==='alarm') {
+      background()
     } else if (topic==='start') {
       start(text).catch(e=>log('FAIL '+e.message))
     } else if (topic==='operator') {

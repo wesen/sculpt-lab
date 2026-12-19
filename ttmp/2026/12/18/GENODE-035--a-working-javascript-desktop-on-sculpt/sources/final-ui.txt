@@ -1,0 +1,8 @@
+notebook 2 8044 package bytes
+indexer 1 1825 package bytes
+tasks 1 4047 package bytes
+files 1 3264 package bytes
+monitor 1 4105 package bytes
+web 1 992 package bytes
+console 1 3649 package bytes
+PASS real React autosave, typing during acknowledgement, conflict, FTS update, task completion and web projection

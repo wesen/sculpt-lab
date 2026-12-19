@@ -1,0 +1,34 @@
+{
+  "id": "notebook",
+  "title": "Notebook",
+  "version": 2,
+  "database": "private",
+  "window": true,
+  "network": false,
+  "resources": {
+    "ram": 64,
+    "caps": 1024
+  },
+  "imports": [
+    "indexer.index",
+    "indexer.search"
+  ],
+  "exports": {
+    "summary": {
+      "args": "null",
+      "result": "string"
+    },
+    "save": {
+      "args": "string",
+      "result": "number"
+    },
+    "read": {
+      "args": "number",
+      "result": "string"
+    },
+    "search": {
+      "args": "string",
+      "result": "string"
+    }
+  }
+}

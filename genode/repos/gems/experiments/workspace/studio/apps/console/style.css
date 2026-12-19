@@ -1,0 +1,8 @@
+.services{display:grid;grid-template-columns:31% 1fr;min-height:390px;border-top:1px solid #d8e0da}
+aside{padding:15px 14px 0 0;border-right:1px solid #d8e0da}
+aside .flat{width:100%;padding:13px 10px;margin:2px 0}
+aside .flat[aria-pressed=true]{font-weight:bold}
+aside span{color:#537366;margin-left:auto}
+.details{padding:22px}
+.details h2{font-size:23px}
+pre{background:#25332f;color:#deebe5;padding:16px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.8}

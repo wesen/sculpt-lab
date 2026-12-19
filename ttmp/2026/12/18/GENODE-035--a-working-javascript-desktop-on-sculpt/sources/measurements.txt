@@ -1,0 +1,5 @@
+live.txt 5 children 380.59 MiB 519 used caps
+boot-initial.txt 12 children 940.39 MiB 1279 used caps
+staged.txt 12 children 940.88 MiB 1283 used caps
+activated.txt 12 children 948.68 MiB 1318 used caps
+boot-recover.txt 12 children 940.52 MiB 1280 used caps

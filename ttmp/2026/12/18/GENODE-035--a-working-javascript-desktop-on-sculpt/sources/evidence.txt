@@ -1,0 +1,59 @@
+base-hw x86_64 / KVM / two vCPUs / 12288 MiB
+blink_window NEEDED expat.lib.so ld.lib.so libc.lib.so libm.lib.so nss3.lib.so stdcxx.lib.so
+desktop_shell NEEDED expat.lib.so ld.lib.so libc.lib.so libm.lib.so nss3.lib.so stdcxx.lib.so
+js_service NEEDED ld.lib.so libc.lib.so libm.lib.so stdcxx.lib.so
+Checked 28 ELF files and all depot paths for Qt
+67ab6cfc01ee27953b6bc9114bf1c3120b96e9e1c2320c303d8815a0bdd3da2a  depot/lab/bin/x86_64/js_service/local/js_service
+dbd57f5498ae79df88bfd403b5df04aee9488793abc712bfa989c6f70336bbb8  /home/manuel/code/wesen/2026-12-15--genode-falkon-sel4/ttmp/2026/12/18/GENODE-035--a-working-javascript-desktop-on-sculpt/sources/local/desktop35.img
+first
+PASS
+Catalog []
+starting {'id': 'indexer', 'title': 'Indexer', 'version': 1, 'epoch': 1, 'state': 'starting', 'window': False}
+starting {'id': 'tasks', 'title': 'Tasks', 'version': 1, 'epoch': 2, 'state': 'starting', 'window': True}
+starting {'id': 'files', 'title': 'Files', 'version': 1, 'epoch': 3, 'state': 'starting', 'window': True}
+starting {'id': 'monitor', 'title': 'Monitor', 'version': 1, 'epoch': 4, 'state': 'starting', 'window': True}
+starting {'id': 'notebook', 'title': 'Notebook', 'version': 1, 'epoch': 5, 'state': 'starting', 'window': True}
+starting {'id': 'web', 'title': 'Web', 'version': 1, 'epoch': 6, 'state': 'starting', 'window': False}
+starting {'id': 'console', 'title': 'Developer console', 'version': 1, 'epoch': 7, 'state': 'starting', 'window': True}
+Children {'console_ui': 12, 'console': 11, 'web': 10, 'notebook_ui': 9, 'notebook': 8, 'monitor_ui': 7, 'monitor': 6, 'files_ui': 5, 'files': 4, 'tasks_ui': 3, 'tasks': 2, 'indexer': 1}
+Body-only hit [{'id': 1, 'title': 'Field notes'}]
+Saved while offline {'id': 1, 'title': 'Field notes', 'body': 'The jasmine garden opens at noon.', 'revision': 2}
+starting {'id': 'indexer', 'title': 'Indexer', 'version': 1, 'epoch': 8, 'state': 'starting', 'window': False}
+Pending revision indexed after restart, old term removed
+{"id": "tasks", "version": 2}
+Rejected extra network grant, staged Tasks version 2
+Pre-deploy IDs {'indexer': 13, 'console_ui': 12, 'console': 11, 'web': 10, 'notebook_ui': 9, 'notebook': 8, 'monitor_ui': 7, 'monitor': 6, 'files_ui': 5, 'files': 4, 'tasks_ui': 3, 'tasks': 2}
+Storage [{'name': 'notes.db', 'directory': False, 'size': 28672}, {'name': 'app-_studio.db', 'directory': False, 'size': 45056}, {'name': 'app-indexer.db', 'directory': False, 'size': 24576}, {'name': 'app-tasks.db', 'directory': False, 'size': 8192}, {'name': 'app-notebook.db', 'directory': False, 'size': 8192}]
+Mounts [{'name': 'tmp', 'directory': True, 'size': 0}, {'name': 'dev', 'directory': True, 'size': 0}, {'name': 'data', 'directory': True, 'size': 0}]
+Monitor observed calls 5 6
+HTTP 200 {'id': 'web', 'version': 1, 'state': {'tasks': {'total': 3, 'done': 1}, 'notebook': {'total': 1, 'pending': 0}}}
+PASS initial
+verify
+Live deployment retained all child IDs
+Storage [{'name': 'notes.db', 'directory': False, 'size': 28672}, {'name': 'app-_studio.db', 'directory': False, 'size': 49152}, {'name': 'app-indexer.db', 'directory': False, 'size': 24576}, {'name': 'app-tasks.db', 'directory': False, 'size': 8192}, {'name': 'app-notebook.db', 'directory': False, 'size': 8192}]
+Mounts [{'name': 'tmp', 'directory': True, 'size': 0}, {'name': 'dev', 'directory': True, 'size': 0}, {'name': 'data', 'directory': True, 'size': 0}]
+Monitor observed calls 7 8
+HTTP 200 {'id': 'web', 'version': 1, 'state': {'tasks': {'total': 3, 'done': 1}, 'notebook': {'total': 2, 'pending': 0}}}
+PASS verify
+typed
+{"value": "{\"id\":2,\"title\":\"Garden journal\",\"body\":\"Winter light in the greenhouse\",\"revision\":2}"}
+{"value": "[{\"id\":2,\"title\":\"Garden journal\"}]"}
+notebook-release
+{"id": "notebook", "title": "Notebook", "version": 2, "epoch": 5, "state": "ready", "window": true}
+recovery
+Catalog [{'id': 'console', 'title': 'Developer console', 'version': 1, 'epoch': 0, 'state': 'stopped', 'window': True}, {'id': 'files', 'title': 'Files', 'version': 1, 'epoch': 0, 'state': 'stopped', 'window': True}, {'id': 'indexer', 'title': 'Indexer', 'version': 1, 'epoch': 0, 'state': 'stopped', 'window': False}, {'id': 'monitor', 'title': 'Monitor', 'version': 1, 'epoch': 0, 'state': 'stopped', 'window': True}, {'id': 'notebook', 'title': 'Notebook', 'version': 2, 'epoch': 0, 'state': 'stopped', 'window': True}, {'id': 'tasks', 'title': 'Tasks', 'version': 2, 'epoch': 0, 'state': 'stopped', 'window': True}, {'id': 'web', 'title': 'Web', 'version': 1, 'epoch': 0, 'state': 'stopped', 'window': False}]
+starting {'id': 'indexer', 'title': 'Indexer', 'version': 1, 'epoch': 1, 'state': 'starting', 'window': False}
+starting {'id': 'tasks', 'title': 'Tasks', 'version': 2, 'epoch': 2, 'state': 'starting', 'window': True}
+starting {'id': 'files', 'title': 'Files', 'version': 1, 'epoch': 3, 'state': 'starting', 'window': True}
+starting {'id': 'monitor', 'title': 'Monitor', 'version': 1, 'epoch': 4, 'state': 'starting', 'window': True}
+starting {'id': 'notebook', 'title': 'Notebook', 'version': 2, 'epoch': 5, 'state': 'starting', 'window': True}
+starting {'id': 'web', 'title': 'Web', 'version': 1, 'epoch': 6, 'state': 'starting', 'window': False}
+starting {'id': 'console', 'title': 'Developer console', 'version': 1, 'epoch': 7, 'state': 'starting', 'window': True}
+Children {'console_ui': 12, 'console': 11, 'web': 10, 'notebook_ui': 9, 'notebook': 8, 'monitor_ui': 7, 'monitor': 6, 'files_ui': 5, 'files': 4, 'tasks_ui': 3, 'tasks': 2, 'indexer': 1}
+Recovered release, document, search and autosaved keyboard input {'id': 2, 'title': 'Garden journal', 'body': 'Winter light in the greenhouse', 'revision': 2}
+Storage [{'name': 'notes.db', 'directory': False, 'size': 28672}, {'name': 'app-_studio.db', 'directory': False, 'size': 53248}, {'name': 'app-indexer.db', 'directory': False, 'size': 24576}, {'name': 'app-tasks.db', 'directory': False, 'size': 8192}, {'name': 'app-notebook.db', 'directory': False, 'size': 8192}]
+Mounts [{'name': 'tmp', 'directory': True, 'size': 0}, {'name': 'dev', 'directory': True, 'size': 0}, {'name': 'data', 'directory': True, 'size': 0}]
+Monitor observed calls 1 2
+HTTP 200 {'id': 'web', 'version': 1, 'state': {'tasks': {'total': 3, 'done': 1}, 'notebook': {'total': 2, 'pending': 0}}}
+PASS recover
+/home/manuel/code/wesen/2026-12-15--genode-falkon-sel4/ttmp/2026/12/18/GENODE-035--a-working-javascript-desktop-on-sculpt/sources/local/recovered.png

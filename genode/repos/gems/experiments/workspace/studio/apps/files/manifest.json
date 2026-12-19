@@ -1,0 +1,19 @@
+{
+  "id": "files",
+  "title": "Files",
+  "version": 1,
+  "database": "none",
+  "window": true,
+  "network": false,
+  "resources": {
+    "ram": 64,
+    "caps": 1024
+  },
+  "imports": [],
+  "exports": {
+    "list": {
+      "args": "string",
+      "result": "string"
+    }
+  }
+}

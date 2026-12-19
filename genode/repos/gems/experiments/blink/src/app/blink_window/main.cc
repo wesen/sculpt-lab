@@ -31,7 +31,10 @@ struct Window : Document_input, Channel::Handler {
     }
     Genode::Constructible<Timer::Connection> timer;
     void tick() {
-        Libc::with_libc([&] { blink_state("tick","null",4); });
+        Libc::with_libc([&] {
+            if (studio) blink_pump();
+            else blink_state("tick","null",4);
+        });
     }
     Genode::Signal_handler<Window> pulse {env.ep(), *this, &Window::tick};
     void request(unsigned,std::string const &) override { }
@@ -173,10 +176,12 @@ struct Window : Document_input, Channel::Handler {
                          "/blink_resources.pak", area.w, area.h))
             throw Failure {"renderer startup"};
         if (studio) watch.construct(env,*this);
-        else if (notebook) {
+        if (notebook) {
             timer.construct(env);
             timer->sigh(pulse);
-            timer->trigger_periodic(1000000); // one refresh opportunity per second
+            // Bound idle DOM timer jitter to a quarter of Monitor's 1 s sample.
+            // No view request or paint unless a scheduled callback asks for one.
+            timer->trigger_periodic(studio ? 250000 : 1000000);
         } else if (panel || notes) state.construct(*this, "state");
         if (panel) {
             metrics.construct(*this, "metrics");

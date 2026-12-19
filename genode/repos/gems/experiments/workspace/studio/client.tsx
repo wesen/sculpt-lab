@@ -73,7 +73,7 @@ function Studio(){
     {s&&<article>
       <style>{s.css}</style>
       <div className="crumb" dangerouslySetInnerHTML={{__html:s.html}}/>
-      <View key={s.instance} state={s.state} act={act} busy={busy}/>
+      <View key={s.instance} state={s.state} act={act} busy={busy} refresh={exchange}/>
     </article>}
     <footer>{s?<><span>● Connected</span>{s.id} · v{s.version} · instance {s.instance} · change {s.generation}</>:'Connecting…'}</footer>
   </main>

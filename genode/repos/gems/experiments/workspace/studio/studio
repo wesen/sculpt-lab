@@ -16,7 +16,7 @@ def main():
                         help='QEMU operator socket (default %(default)s)')
     commands = parser.add_subparsers(dest='op', required=True)
     commands.add_parser('list', help='List installed applications')
-    for op in ('install', 'reload'):
+    for op in ('install', 'reload', 'stage'):
         command = commands.add_parser(op, help=f'Build and {op} a trusted application directory')
         command.add_argument('application', type=Path)
     for op in ('start', 'stop', 'restart', 'inspect', 'logs', 'profile', 'discover', 'call'):

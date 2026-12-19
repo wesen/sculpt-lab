@@ -1,0 +1,17 @@
+{
+  "id": "web",
+  "title": "Web",
+  "version": 1,
+  "database": "none",
+  "window": false,
+  "network": true,
+  "resources": {
+    "ram": 64,
+    "caps": 1024
+  },
+  "imports": [
+    "notebook.summary",
+    "tasks.summary"
+  ],
+  "exports": {}
+}

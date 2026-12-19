@@ -45,10 +45,14 @@ struct Agent : Channel::Handler, Http::Handler {
     Genode::Constructible<Channel::Watch<Agent>> watch;
     void changed_generation(std::string const &value) { http->generation=value; }
     Genode::Constructible<Timer::Connection> clock;
+    void wake() {
+        Libc::with_libc([&] { event("alarm",""); });
+    }
     void dispatch(char const *route,std::string const &body) override { event(route,body); }
     Libc::Env &env;
     Engine &engine;
     Genode::Sliced_heap heap;
+    Genode::Signal_handler<Agent> alarm;
     Genode::Constructible<Graph> graph;
     Genode::Constructible<Channel::Client> client;
     struct Port : Channel::Handler {
@@ -79,7 +83,9 @@ struct Agent : Channel::Handler, Http::Handler {
             args.GetReturnValue().Set(double(timer.elapsed_us()));
             return;
         }
-        if (!strcmp(*op,"ack") && self.admin.constructed()) self.admin->acknowledge(text);
+        if (!strcmp(*op,"alarm") && self.control.constructed() && self.clock.constructed())
+            self.clock->trigger_once(token);
+        else if (!strcmp(*op,"ack") && self.admin.constructed()) self.admin->acknowledge(text);
         else if (!strcmp(*op,"changed") && self.root.constructed()) self.root->changed(std::to_string(token));
         else if (!strcmp(*op,"call")) {
             if (!self.client.constructed()) self.client.construct(self.env,self);
@@ -124,7 +130,7 @@ struct Agent : Channel::Handler, Http::Handler {
     }
     void response(std::string const &value) override { event("response",value); }
     Agent(Libc::Env &e, Engine &v, std::string const &role)
-    : env(e),engine(v),heap(env.ram(),env.rm()) {
+    : env(e),engine(v),heap(env.ram(),env.rm()),alarm(env.ep(),*this,&Agent::wake) {
         v.run([&](v8::Local<v8::Context> ctx) {
             auto function=v8::Function::New(ctx,send,v8::External::New(v.isolate,this)).ToLocalChecked();
             return ctx->Global()->Set(ctx,v.string("host"),function).FromMaybe(false);
@@ -137,6 +143,7 @@ struct Agent : Channel::Handler, Http::Handler {
         event("start",role);
         if (role=="svc_app" || role=="svc_studio" || graph.constructed() || control.constructed()) {
             clock.construct(env);
+            if (control.constructed()) clock->sigh(alarm);
             root.construct(env,heap,*this);
         }
         if (role=="svc_http" || role=="svc_gateway" || role=="svc_web") http.construct(env,*this,role);

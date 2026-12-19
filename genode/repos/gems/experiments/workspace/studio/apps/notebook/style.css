@@ -1,0 +1,10 @@
+.book{display:grid;grid-template-columns:30% 1fr;border-top:1px solid #dce4dc;min-height:380px}
+.book aside{padding:20px 15px 0 0;border-right:1px solid #dce4dc;overflow-wrap:anywhere}
+.book aside small{display:block;margin:0 0 12px 10px}
+.book aside .flat{width:100%;padding:12px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:3px}
+.book aside .flat[aria-pressed=true]{color:#204c3f;font-weight:bold}
+.paper{display:flex;flex-direction:column;gap:10px;padding:12px 0 0 22px}
+.paper input,.paper textarea{background:transparent;border:0;color:inherit;padding:7px 4px;width:100%;resize:none}
+.paper input{font-size:22px;font-weight:bold;flex:none}
+.paper textarea{flex:1;font:17px/1.65 Lato,sans-serif}
+.paper .line{border-top:1px solid #dce4dc;padding-top:14px}

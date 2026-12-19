@@ -11,6 +11,8 @@
   },
   "imports": [],
   "exports": {
+    "summary": {"args":"null","result":"string"},
+    "toggle": {"args":"number","result":"number"},
     "size": {
       "args": "null",
       "result": "number"

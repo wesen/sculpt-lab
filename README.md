@@ -178,3 +178,22 @@ curl http://127.0.0.1:8082/
 The HTTP endpoint returns Tally's JSON snapshot. To view the desktop, the [monitor tool](ttmp/2026/12/17/GENODE-006--blink-in-a-native-genode-window/scripts/04-monitor.py) accepts `fleet30 'sendkey f12' wait:1 shot:desktop` to dismiss Sculpt's initial component overlay and save a frame. The same tool accepts `fleet30 quit`. Use `studio stop tally` to withdraw one application. Use `studio reload DIRECTORY` for a trusted compatible package with a higher release version. The [automated replay](ttmp/2026/12/18/GENODE-030--independent-javascript-applications-on-sculpt/scripts/06-replay.py) builds a replacement, tests a rejected permission change, compares child IDs and exercises a second boot on the same disk.
 
 Install only trusted local packages. The operator socket controls execution in the guest. This experiment handles normal lifecycle changes. It does not implement automatic crash recovery, package signing or migrations.
+
+## Running the seven-application desktop
+
+[GENODE-035](guides/35.md) combines Notebook, Tasks, Files, Monitor and the developer console with a headless FTS5 indexer and a web service. Five independent Blink windows and seven V8 workers ran together on base-hw.
+
+![Monitor and a recovered full-text search in Notebook](ttmp/2026/12/18/GENODE-035--a-working-javascript-desktop-on-sculpt/sources/post-search.png)
+
+Use the same prepared source tree and `TICKETS` directory described above. The Fleet guest needs exclusive use of the local port 8082. The replay uses a fresh `demo35` overlay, the default screen geometry and an uninterrupted sequence of mouse and keyboard events. Run each command after the preceding one finishes successfully. Keep the backing image unchanged across the two boots.
+
+```sh
+scripts=$(echo "$TICKETS"/GENODE-035--*/scripts)
+tmux new-session -d -s build35 "bash '$scripts/01-build.sh'"
+tmux new-session -d -s check35 "bash '$scripts/07-first-run.sh'"
+tmux new-session -d -s recover35 "bash '$scripts/10-recover.sh'"
+```
+
+After the second boot, `curl http://127.0.0.1:8082/` returns document and task counts. Use `repos/gems/experiments/workspace/studio/studio --socket ../desk35.operator list` to inspect the installed packages. Only stage trusted local code. The Console activates a compatible package selected with the operator's `stage DIRECTORY` command. Files lists metadata in the records component's guest filesystem. Monitor shows Fleet children and broker calls.
+
+The [two-boot evidence](ttmp/2026/12/18/GENODE-035--a-working-javascript-desktop-on-sculpt/sources/evidence.txt) and [measurements](ttmp/2026/12/18/GENODE-035--a-working-javascript-desktop-on-sculpt/sources/measurements.txt) describe the qualified run. The UI actions were exercised in phases. The first-run script collects those actions for repetition.

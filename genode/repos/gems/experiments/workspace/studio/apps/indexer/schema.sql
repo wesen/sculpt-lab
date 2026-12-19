@@ -1,0 +1,1 @@
+CREATE VIRTUAL TABLE IF NOT EXISTS terms USING fts5(title,body);

@@ -1,6 +1,13 @@
 #pragma once
 #include <sqlite3.h>
 #include <memory>
+#include <dirent.h>
+// Genode libc sys/time.h includes narrowing inline helpers.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wconversion"
+#include <sys/stat.h>
+#pragma GCC diagnostic pop
+#include <cerrno>
 #include <string>
 #include <string_view>
 
@@ -47,6 +54,35 @@ class Database {
         if (value.empty()) value="null";
         if (scalar("SELECT json_valid(?1)",value)!="1") return R"({"error":"expected JSON"})";
         return "{\"value\":"+value+"}";
+    }
+    // Only enumerate this component's own mount points. No file reads or
+    // user-supplied path fragments are handed to stat.
+    Text listing(Text const &path) {
+        if (path!="/" && path!="/data" && path!="/tmp" && path!="/dev")
+            return R"({"error":"directory"})";
+        std::unique_ptr<DIR,int(*)(DIR*)> dir(opendir(path.c_str()),closedir);
+        if (!dir) return R"({"error":"directory unavailable"})";
+        Text rows;
+        for (;;) {
+            errno=0;
+            auto entry=readdir(dir.get());
+            if (!entry) {
+                if (errno) return R"({"error":"directory read"})";
+                break;
+            }
+            Text name(entry->d_name);
+            if (name=="." || name=="..") continue;
+            auto file=(path=="/" ? Text() : path)+"/"+name;
+            struct stat info {};
+            if (lstat(file.c_str(),&info)) continue; // transient journal
+            if (!rows.empty()) rows+=",";
+            rows+="{\"name\":"+scalar("SELECT json_quote(?1)",name)
+                +",\"directory\":"+(S_ISDIR(info.st_mode)?"true":"false")
+                +",\"size\":"+std::to_string(info.st_size)+"}";
+            // Leave space for the response envelope and the caller's serialization.
+            if (rows.size()>32768) return R"({"error":"directory too large"})";
+        }
+        return "{\"value\":["+rows+"]}";
     }
     Text read(Text const &r) {
         auto value=scalar(R"SQL(
@@ -101,6 +137,10 @@ public:
         }
         if (scalar("SELECT json_valid(?1)",r)!="1") return R"({"error":"invalid"})";
         auto op=scalar("SELECT coalesce(json_extract(?1,'$.op'),'')",r);
+        if (owner=="files") {
+            if (op!="listdir") return R"({"error":"directory operation"})";
+            return listing(scalar("SELECT json_extract(?1,'$.path')",r));
+        }
         if (op=="sdk" && (!owner.empty() || label=="application -> call")) return sdk(r,owner);
         if (!owner.empty()) return R"({"error":"database operation"})";
         if (op=="get") return read(r);

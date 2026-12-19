@@ -1,0 +1,7 @@
+td,th{padding:7px 6px}
+td:first-child{color:#74837b}
+td:nth-child(2){font-weight:bold}
+tr:hover td{background:#eef3ef}
+.stats{margin-bottom:10px}
+.stats div{padding:10px 13px;font-size:13px}
+.stats b{font-size:21px}

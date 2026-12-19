@@ -41,15 +41,15 @@ function graph(entries){
       }else{
         route('ROM | label: role','parent | label: '+(p.network?'web':'worker')+'.role')
         route('Report | label: control')
-        if(p.database==='private')route('Report | label: call')
+        if(p.database==='private'||p.id==='files')route('Report | label: call')
         if(p.network)route('Nic')
       }
       for(const name of services.slice(0,7))route(name)
     }
     component(false,p.resources.ram,p.resources.caps)
-    if(p.window)component(true,2048,3072)
+    if(p.window)component(true,768,2048)
   }
-  // Parent budget 5 GiB / 12,288 caps. Reserve one service budget for init.
-  if(ram>5120-64||caps>12288-1024||nics>1)throw Error('fleet capacity')
+  // Parent budget 5 GiB / 20,480 caps. Reserve one service budget for init.
+  if(ram>5120-64||caps>20480-1024||nics>1)throw Error('fleet capacity')
   return out.concat('-','').join('\n')
 }

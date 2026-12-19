@@ -1,6 +1,6 @@
 // Administrative changes serialize on catalogQueue. Worker replies must still
 // run while a command waits for a provider or a reload acknowledgement.
-const running=new Map(), installed=new Map(), logs=new Map()
+const running=new Map(), installed=new Map(), logs=new Map(), staged=new Map()
 let serial=0,jobSequence=0,catalogQueue
 const now=()=>host('time',0,'')
 function note(id,message){
@@ -110,6 +110,16 @@ function receive(a,r){
   a.ready=true
   return new Promise(resolve=>{a.wait=resolve})
 }
+function observation(detail){
+  const apps=Array.from(installed.values(),p=>{
+    const a=running.get(p.id)
+    const entry={...describe(p),profile:a?.profile}
+    if(!detail)return entry
+    return {...entry,imports:p.imports,exports:Object.keys(p.exports),candidate:staged.get(p.id)?.version,
+      logs:logs.get(p.id)?.slice(-4)||[]}
+  })
+  return {apps,at:now(),report:host('state',0,'')}
+}
 async function handle(r,token){
   const source=host('source',token,'')
   const label=/^fleet -> ([a-z][a-z0-9_]*) -> control$/.exec(source)
@@ -118,6 +128,11 @@ async function handle(r,token){
   if(r.op==='boot')return {pkg:a.pkg,epoch:a.epoch}
   if(r.epoch!==a.epoch)throw Error('retired worker')
   if(r.op==='wait')return receive(a,r)
+  // These are reserved operator-installed identities, bound by init's session labels.
+  if(r.op==='observe'&&['monitor','console'].includes(a.pkg.id))
+    return {value:observation(a.pkg.id==='console')}
+  if(r.op==='deploy'&&a.pkg.id==='console')
+    return manage({op:'apply',id:r.id,version:r.version})
   if(r.op==='discover')return discover(a)
   if(r.op==='log'){note(a.pkg.id,String(r.message).slice(0,512));return {}}
   if(r.op==='call'){
@@ -128,7 +143,12 @@ async function handle(r,token){
 }
 async function command(r){
   if(r.op==='list')return Array.from(installed.values(),describe)
-  if(r.op==='install'||r.op==='reload'){
+  if(r.op==='apply'){
+    const candidate=staged.get(r.id)
+    if(!candidate||candidate.version!==r.version||r.id==='console')throw Error('candidate unavailable')
+    return command({op:'reload',package:candidate})
+  }
+  if(['install','stage','reload'].includes(r.op)){
     const p=r.package
     check(p)
     graph([{pkg:p,epoch:1}])
@@ -139,12 +159,19 @@ async function command(r){
     }else{
       if(!old||p.version<=old.version||permissions(old)!==permissions(p))throw Error('incompatible replacement')
       if(!a?.ready)throw Error('not ready')
+      if(r.op==='stage'){
+        if(p.id==='console')throw Error('use operator reload for console')
+        staged.set(p.id,p)
+        note(p.id,'staged version='+p.version)
+        return {id:p.id,version:p.version}
+      }
       a.updating=true
       try{
         await dispatch(a,{op:'prepare',pkg:p})
         await db("UPDATE fleet SET package=?1 WHERE id=json_extract(?1,'$.id') RETURNING 1",p)
         await dispatch(a,{op:'activate'})
         a.pkg=p
+        staged.delete(p.id)
       }finally{a.updating=false}
     }
     installed.set(p.id,p)
@@ -165,6 +192,6 @@ async function command(r){
 function manage(r){
   const result=catalogQueue.then(()=>command(r)).catch(e=>{log('Fleet error '+e.message);return {error:e.message}})
   // A stalled RPC must not hold up an operator stop or restart.
-  if(r.op==='install'||r.op==='reload')catalogQueue=result
+  if(['install','stage','apply','reload'].includes(r.op))catalogQueue=result
   return result
 }

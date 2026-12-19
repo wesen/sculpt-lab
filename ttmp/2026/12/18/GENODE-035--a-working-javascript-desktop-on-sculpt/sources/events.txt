@@ -1,0 +1,28 @@
+[init -> runtime -> manager] Fleet indexer start epoch=1
+[init -> runtime -> manager] Fleet indexer ready epoch=1
+[init -> runtime -> manager] Fleet tasks start epoch=2
+[init -> runtime -> manager] Fleet tasks ready epoch=2
+[init -> runtime -> shell] DESK mounted fleet/tasks id=2
+[init -> runtime -> shell] DESK mounted fleet/files id=3
+[init -> runtime -> shell] DESK mounted fleet/monitor id=4
+[init -> runtime -> manager] Fleet notebook start epoch=5
+[init -> runtime -> manager] Fleet notebook ready epoch=5
+[init -> runtime -> shell] DESK mounted fleet/notebook id=5
+[init -> runtime -> shell] DESK mounted fleet/console id=6
+[init -> runtime -> manager] Fleet indexer retired epoch=1
+[init -> runtime -> manager] Fleet indexer stop epoch=0
+[init -> runtime -> fleet -> notebook] Background deferred unknown export
+[init -> runtime -> fleet -> notebook] Background deferred unknown export
+[init -> runtime -> manager] Fleet indexer start epoch=8
+[init -> runtime -> fleet -> notebook] Background deferred unknown export
+[init -> runtime -> manager] Fleet indexer ready epoch=8
+[init -> runtime -> manager] Fleet error incompatible replacement
+[init -> runtime -> manager] Fleet tasks staged version=2
+[init -> runtime -> manager] Fleet tasks reload version=2
+[init -> runtime -> fleet -> tasks_ui] blink Studio view tasks instance=3 version=2 generation=8
+[init -> runtime -> fleet -> tasks_ui] blink Studio view tasks instance=3 version=2 generation=9
+[init -> runtime -> fleet -> tasks_ui] blink Studio view tasks instance=3 version=2 generation=10
+[init -> runtime -> manager] Fleet notebook reload version=2
+[init -> runtime -> fleet -> notebook_ui] blink Studio view notebook instance=6 version=2 generation=20
+[init -> runtime -> fleet -> notebook_ui] blink Studio view notebook instance=6 version=2 generation=21
+[init -> runtime -> fleet -> notebook_ui] blink Studio view notebook instance=6 version=2 generation=21

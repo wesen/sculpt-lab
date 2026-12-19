@@ -4,6 +4,7 @@ set -euo pipefail
 dir=/dev/shm/genode21
 if [[ $1 == fleet ]];then dir=$(realpath "$(dirname "$0")"/../../GENODE-030--*/sources/local)/pack;fi
 base=$dir/$1.img
+if [[ $1 == /* ]];then dir=$(dirname "$1");base=$1.img;fi
 image=$dir/$2.img
 part=$dir/$2.ext2
 shift 2

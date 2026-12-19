@@ -1,0 +1,5 @@
+.location{background:#edf1ef;border-radius:8px;padding:9px 15px 9px 9px;margin:5px 0 16px}
+.location .hint{margin-left:auto}
+td{padding:14px 7px}
+td:first-child{font-weight:bold;overflow-wrap:anywhere}
+td .flat{width:100%;font-weight:bold;padding:3px}

@@ -20,3 +20,30 @@ input{flex:1;min-width:0}
 button{border:none;background:#234c41;color:white;cursor:pointer;justify-content:center;font-weight:bold}
 button:disabled{opacity:.55}
 [role=alert]{color:#974e38;padding:0 30px}
+
+/* Shared application surfaces for the five Fleet clients. */
+body{font-size:15px;background:#e5eae8;color:#243530}
+main{background:#fcfdfa}
+header{padding:15px 25px;font-size:17px;background:#f3f6f2}
+header b{font-weight:500}
+footer{padding:13px 25px;font-size:12px;border-top:1px solid #dce3dc}
+article{padding:25px 30px}
+.crumb{color:#567269;font-weight:bold}
+button,select,input,textarea{font-family:inherit}
+button{padding:10px 15px;font-size:14px}
+button:not(:disabled):hover{filter:brightness(.94)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #548d81;outline-offset:2px}
+button.quiet{background:#e6eeea;color:#244b42}
+button.flat{background:transparent;text-align:left;justify-content:flex-start;color:inherit;font-weight:normal}
+button.flat:hover,button.flat[aria-pressed=true]{background:#e7efeb}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:29px;margin:12px 0 18px}
+h2{font-size:18px;margin:15px 0 10px}
+.hint{font-size:13px;color:#61756c}
+.stats{display:flex;gap:12px;margin:0 0 20px}
+.stats div{flex:1;border-top:2px solid #8ead9f;background:#f2f5f1;padding:13px 14px}
+.stats b{display:block;font-size:23px;margin-bottom:4px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{padding:9px 6px;text-align:left;border-bottom:1px solid #e0e6e0}
+th{color:#587068;font-size:12px}
+.num{text-align:right}
