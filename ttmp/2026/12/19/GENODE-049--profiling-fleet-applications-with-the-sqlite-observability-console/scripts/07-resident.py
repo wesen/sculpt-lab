@@ -25,8 +25,23 @@ while True:
     time.sleep(.2)
 
 parent = Path("/proc") / str(pid)
-children = (parent/"task"/str(pid)/"children").read_text().split()
-proc, = [p for child in children if (p:=Path("/proc")/child).joinpath("comm").read_text().startswith("qemu-system")]
+# The recorder row can be visible before the child execs QEMU. Reuse
+# the startup guard and poll period above, following only this recorder.
+while True:
+    if time.monotonic() > end or not parent.is_dir():
+        raise SystemExit("no QEMU child for recorder")
+    matches = []
+    for child in (parent/"task"/str(pid)/"children").read_text().split():
+        p = Path("/proc")/child
+        try:
+            if (p/"comm").read_text().startswith("qemu-system"):
+                matches.append(p)
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+    if matches:
+        proc, = matches
+        break
+    time.sleep(.2)
 st = ("VmSize","VmLck","VmPin","VmRSS","RssAnon","RssFile","RssShmem","VmSwap")
 fields = ("Size","Rss","Pss","Locked","Swap")
 writer = csv.writer(sys.stdout,lineterminator="\n")

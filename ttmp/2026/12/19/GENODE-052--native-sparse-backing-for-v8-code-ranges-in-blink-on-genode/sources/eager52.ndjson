@@ -1,0 +1,93 @@
+{"type":"code.desktop","run":"eager52","data":{"checkpoint":"vault","step":1,"views":0.0,"workers":31.74609375,"fleet":31.74609375,"host":833.6015625}}
+{"type":"code.desktop","run":"eager52","data":{"checkpoint":"relay","step":2,"views":160.71484375,"workers":63.62890625,"fleet":224.34375,"host":956.8515625}}
+{"type":"code.desktop","run":"eager52","data":{"checkpoint":"desktop_notes","step":3,"views":279.9453125,"workers":95.51171875,"fleet":375.45703125,"host":1101.8515625}}
+{"type":"code.desktop","run":"eager52","data":{"checkpoint":"tasks","step":4,"views":418.46484375,"workers":127.39453125,"fleet":545.859375,"host":1385.6015625}}
+{"type":"code.desktop","run":"eager52","data":{"checkpoint":"files","step":5,"views":700.31640625,"workers":222.90625,"fleet":923.22265625,"host":1781.4765625}}
+{"type":"code.desktop","run":"eager52","data":{"checkpoint":"apps","step":6,"views":700.4453125,"workers":222.90625,"fleet":923.3515625,"host":1781.6015625}}
+{"type":"code.desktop","run":"eager52","data":{"checkpoint":"monitor","step":7,"views":839.578125,"workers":254.7890625,"fleet":1094.3671875,"host":1959.3515625}}
+{"type":"code.desktop","run":"eager52","data":{"checkpoint":"full","step":8,"views":845.45703125,"workers":254.7890625,"fleet":1100.24609375,"host":1963.2265625}}
+{"type":"code.desktop","run":"eager52","data":{"checkpoint":"stopped","step":9,"views":704.98046875,"workers":222.90625,"fleet":927.88671875,"host":1963.2265625}}
+{"type":"code.desktop","run":"eager52","data":{"checkpoint":"held","step":10,"views":703.53515625,"workers":222.90625,"fleet":926.44140625,"host":1963.2265625}}
+{"type":"code.desktop","run":"eager52","data":{"checkpoint":"relaunch","step":11,"views":843.25,"workers":254.7890625,"fleet":1098.0390625,"host":1969.1015625}}
+{"type":"code.desktop","run":"eager52","data":{"checkpoint":"repeat","step":12,"views":845.92578125,"workers":254.7890625,"fleet":1100.71484375,"host":1971.6015625}}
+{"type":"code.operation","run":"eager52","data":{"app":"desktop_notes","epoch":3,"step":1,"us":33708995,"op":"reserve","offset":0,"length":67108864,"mode":"JIT reserve","accessible":0,"primary":true}}
+{"type":"code.window","run":"eager52","data":{"app":"desktop_notes","epoch":3,"pd":119.6171875,"caps":121,"reserved":67108864,"accessible":0,"rwx":0}}
+{"type":"code.operation","run":"eager52","data":{"app":"files","epoch":7,"step":1,"us":56243324,"op":"reserve","offset":0,"length":67108864,"mode":"JIT reserve","accessible":0,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"files","epoch":7,"step":3,"us":56572769,"op":"SetPermissions","offset":0,"length":8192,"mode":"RW","accessible":8192,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"files","epoch":7,"step":4,"us":56578893,"op":"SetPermissions","offset":8192,"length":4096,"mode":"none","accessible":8192,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"files","epoch":7,"step":5,"us":56593838,"op":"SetPermissions","offset":12288,"length":245760,"mode":"RWX","accessible":253952,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"files","epoch":7,"step":6,"us":56594015,"op":"SetPermissions","offset":258048,"length":4096,"mode":"none","accessible":253952,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"files","epoch":7,"step":7,"us":56803173,"op":"SetPermissions","offset":262144,"length":8192,"mode":"RW","accessible":262144,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"files","epoch":7,"step":8,"us":56807024,"op":"SetPermissions","offset":270336,"length":4096,"mode":"none","accessible":262144,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"files","epoch":7,"step":9,"us":56808343,"op":"SetPermissions","offset":274432,"length":245760,"mode":"RWX","accessible":507904,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"files","epoch":7,"step":10,"us":56818662,"op":"SetPermissions","offset":520192,"length":4096,"mode":"none","accessible":507904,"primary":true}}
+{"type":"code.window","run":"eager52","data":{"app":"files","epoch":7,"pd":140.7421875,"caps":150,"reserved":67108864,"accessible":507904,"rwx":491520}}
+{"type":"code.operation","run":"eager52","data":{"app":"monitor","epoch":8,"step":1,"us":68853549,"op":"reserve","offset":0,"length":67108864,"mode":"JIT reserve","accessible":0,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"monitor","epoch":8,"step":3,"us":69060567,"op":"SetPermissions","offset":0,"length":8192,"mode":"RW","accessible":8192,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"monitor","epoch":8,"step":4,"us":69063843,"op":"SetPermissions","offset":8192,"length":4096,"mode":"none","accessible":8192,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"monitor","epoch":8,"step":5,"us":69064012,"op":"SetPermissions","offset":12288,"length":245760,"mode":"RWX","accessible":253952,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"monitor","epoch":8,"step":6,"us":69064098,"op":"SetPermissions","offset":258048,"length":4096,"mode":"none","accessible":253952,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"monitor","epoch":8,"step":7,"us":69111091,"op":"SetPermissions","offset":262144,"length":8192,"mode":"RW","accessible":262144,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"monitor","epoch":8,"step":8,"us":69112498,"op":"SetPermissions","offset":270336,"length":4096,"mode":"none","accessible":262144,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"monitor","epoch":8,"step":9,"us":69114045,"op":"SetPermissions","offset":274432,"length":245760,"mode":"RWX","accessible":507904,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"monitor","epoch":8,"step":10,"us":69115458,"op":"SetPermissions","offset":520192,"length":4096,"mode":"none","accessible":507904,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"monitor","epoch":8,"step":11,"us":72523912,"op":"SetPermissions","offset":524288,"length":8192,"mode":"RW","accessible":516096,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"monitor","epoch":8,"step":12,"us":72524821,"op":"SetPermissions","offset":532480,"length":4096,"mode":"none","accessible":516096,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"monitor","epoch":8,"step":13,"us":72527439,"op":"SetPermissions","offset":536576,"length":245760,"mode":"RWX","accessible":761856,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"monitor","epoch":8,"step":14,"us":72533645,"op":"SetPermissions","offset":782336,"length":4096,"mode":"none","accessible":761856,"primary":true}}
+{"type":"code.window","run":"eager52","data":{"app":"monitor","epoch":8,"pd":145.01171875,"caps":167,"reserved":67108864,"accessible":761856,"rwx":737280}}
+{"type":"code.operation","run":"eager52","data":{"app":"notebook","epoch":6,"step":1,"us":55344724,"op":"reserve","offset":0,"length":67108864,"mode":"JIT reserve","accessible":0,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"notebook","epoch":6,"step":3,"us":56029975,"op":"SetPermissions","offset":0,"length":8192,"mode":"RW","accessible":8192,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"notebook","epoch":6,"step":4,"us":56030893,"op":"SetPermissions","offset":8192,"length":4096,"mode":"none","accessible":8192,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"notebook","epoch":6,"step":5,"us":56031850,"op":"SetPermissions","offset":12288,"length":245760,"mode":"RWX","accessible":253952,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"notebook","epoch":6,"step":6,"us":56032990,"op":"SetPermissions","offset":258048,"length":4096,"mode":"none","accessible":253952,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"notebook","epoch":6,"step":7,"us":56105529,"op":"SetPermissions","offset":262144,"length":8192,"mode":"RW","accessible":262144,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"notebook","epoch":6,"step":8,"us":56109581,"op":"SetPermissions","offset":270336,"length":4096,"mode":"none","accessible":262144,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"notebook","epoch":6,"step":9,"us":56110801,"op":"SetPermissions","offset":274432,"length":245760,"mode":"RWX","accessible":507904,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"notebook","epoch":6,"step":10,"us":56111844,"op":"SetPermissions","offset":520192,"length":4096,"mode":"none","accessible":507904,"primary":true}}
+{"type":"code.window","run":"eager52","data":{"app":"notebook","epoch":6,"pd":141.109375,"caps":151,"reserved":67108864,"accessible":507904,"rwx":491520}}
+{"type":"code.operation","run":"eager52","data":{"app":"relay","epoch":2,"step":1,"us":22319992,"op":"reserve","offset":0,"length":67108864,"mode":"JIT reserve","accessible":0,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"relay","epoch":2,"step":3,"us":22542052,"op":"SetPermissions","offset":0,"length":8192,"mode":"RW","accessible":8192,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"relay","epoch":2,"step":4,"us":22542672,"op":"SetPermissions","offset":8192,"length":4096,"mode":"none","accessible":8192,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"relay","epoch":2,"step":5,"us":22543443,"op":"SetPermissions","offset":12288,"length":245760,"mode":"RWX","accessible":253952,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"relay","epoch":2,"step":6,"us":22545692,"op":"SetPermissions","offset":258048,"length":4096,"mode":"none","accessible":253952,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"relay","epoch":2,"step":7,"us":52752609,"op":"DiscardSystem","offset":57344,"length":24576,"mode":"-","accessible":253952,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"relay","epoch":2,"step":8,"us":52756430,"op":"DiscardSystem","offset":114688,"length":143360,"mode":"-","accessible":253952,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"relay","epoch":2,"step":9,"us":78172244,"op":"DiscardSystem","offset":57344,"length":24576,"mode":"-","accessible":253952,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"relay","epoch":2,"step":10,"us":78173264,"op":"DiscardSystem","offset":114688,"length":143360,"mode":"-","accessible":253952,"primary":true}}
+{"type":"code.window","run":"eager52","data":{"app":"relay","epoch":2,"pd":158.37109375,"caps":197,"reserved":67108864,"accessible":253952,"rwx":245760}}
+{"type":"code.operation","run":"eager52","data":{"app":"tasks","epoch":4,"step":1,"us":52396626,"op":"reserve","offset":0,"length":67108864,"mode":"JIT reserve","accessible":0,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"tasks","epoch":4,"step":3,"us":52608250,"op":"SetPermissions","offset":0,"length":8192,"mode":"RW","accessible":8192,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"tasks","epoch":4,"step":4,"us":52611849,"op":"SetPermissions","offset":8192,"length":4096,"mode":"none","accessible":8192,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"tasks","epoch":4,"step":5,"us":52612125,"op":"SetPermissions","offset":12288,"length":245760,"mode":"RWX","accessible":253952,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"tasks","epoch":4,"step":6,"us":52612886,"op":"SetPermissions","offset":258048,"length":4096,"mode":"none","accessible":253952,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"tasks","epoch":4,"step":7,"us":52689088,"op":"SetPermissions","offset":262144,"length":8192,"mode":"RW","accessible":262144,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"tasks","epoch":4,"step":8,"us":52694368,"op":"SetPermissions","offset":270336,"length":4096,"mode":"none","accessible":262144,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"tasks","epoch":4,"step":9,"us":52697286,"op":"SetPermissions","offset":274432,"length":245760,"mode":"RWX","accessible":507904,"primary":true}}
+{"type":"code.operation","run":"eager52","data":{"app":"tasks","epoch":4,"step":10,"us":52698979,"op":"SetPermissions","offset":520192,"length":4096,"mode":"none","accessible":507904,"primary":true}}
+{"type":"code.window","run":"eager52","data":{"app":"tasks","epoch":4,"pd":140.60546875,"caps":149,"reserved":67108864,"accessible":507904,"rwx":491520}}
+{"type":"code.operation","run":"eager52","data":{"app":"tasks","epoch":9,"step":1,"us":93524477,"op":"reserve","offset":0,"length":67108864,"mode":"JIT reserve","accessible":0,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"tasks","epoch":9,"step":3,"us":93705506,"op":"SetPermissions","offset":0,"length":8192,"mode":"RW","accessible":8192,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"tasks","epoch":9,"step":4,"us":93706337,"op":"SetPermissions","offset":8192,"length":4096,"mode":"none","accessible":8192,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"tasks","epoch":9,"step":5,"us":93707282,"op":"SetPermissions","offset":12288,"length":245760,"mode":"RWX","accessible":253952,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"tasks","epoch":9,"step":6,"us":93708160,"op":"SetPermissions","offset":258048,"length":4096,"mode":"none","accessible":253952,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"tasks","epoch":9,"step":7,"us":93760342,"op":"SetPermissions","offset":262144,"length":8192,"mode":"RW","accessible":262144,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"tasks","epoch":9,"step":8,"us":93768905,"op":"SetPermissions","offset":270336,"length":4096,"mode":"none","accessible":262144,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"tasks","epoch":9,"step":9,"us":93770129,"op":"SetPermissions","offset":274432,"length":245760,"mode":"RWX","accessible":507904,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"tasks","epoch":9,"step":10,"us":93771173,"op":"SetPermissions","offset":520192,"length":4096,"mode":"none","accessible":507904,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"atlas","epoch":0,"step":1,"us":7440245,"op":"reserve","offset":0,"length":67108864,"mode":"JIT reserve","accessible":0,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"atlas","epoch":0,"step":3,"us":7551480,"op":"SetPermissions","offset":0,"length":8192,"mode":"RW","accessible":8192,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"atlas","epoch":0,"step":4,"us":7552152,"op":"SetPermissions","offset":8192,"length":4096,"mode":"none","accessible":8192,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"atlas","epoch":0,"step":5,"us":7552848,"op":"SetPermissions","offset":12288,"length":245760,"mode":"RWX","accessible":253952,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"atlas","epoch":0,"step":6,"us":7553562,"op":"SetPermissions","offset":258048,"length":4096,"mode":"none","accessible":253952,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"atlas","epoch":0,"step":7,"us":7628886,"op":"SetPermissions","offset":262144,"length":8192,"mode":"RW","accessible":262144,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"atlas","epoch":0,"step":8,"us":7629728,"op":"SetPermissions","offset":270336,"length":4096,"mode":"none","accessible":262144,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"atlas","epoch":0,"step":9,"us":7632172,"op":"SetPermissions","offset":274432,"length":245760,"mode":"RWX","accessible":507904,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"atlas","epoch":0,"step":10,"us":7634666,"op":"SetPermissions","offset":520192,"length":4096,"mode":"none","accessible":507904,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"atlas","epoch":0,"step":11,"us":46357255,"op":"DiscardSystem","offset":167936,"length":4096,"mode":"-","accessible":507904,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"atlas","epoch":0,"step":12,"us":46358825,"op":"DiscardSystem","offset":241664,"length":16384,"mode":"-","accessible":507904,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"atlas","epoch":0,"step":13,"us":49539842,"op":"DiscardSystem","offset":241664,"length":16384,"mode":"-","accessible":507904,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"atlas","epoch":0,"step":14,"us":53899040,"op":"SetPermissions","offset":524288,"length":8192,"mode":"RW","accessible":516096,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"atlas","epoch":0,"step":15,"us":53900401,"op":"SetPermissions","offset":532480,"length":4096,"mode":"none","accessible":516096,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"atlas","epoch":0,"step":16,"us":53901730,"op":"SetPermissions","offset":536576,"length":245760,"mode":"RWX","accessible":761856,"primary":false}}
+{"type":"code.operation","run":"eager52","data":{"app":"atlas","epoch":0,"step":17,"us":53909059,"op":"SetPermissions","offset":782336,"length":4096,"mode":"none","accessible":761856,"primary":false}}

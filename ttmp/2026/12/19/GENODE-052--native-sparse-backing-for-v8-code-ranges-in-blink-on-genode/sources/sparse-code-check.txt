@@ -1,0 +1,19 @@
+panel      kind        rows  shows                                             problem
+before     stat        1     1.07 GiB
+after      stat        1     724 MiB
+backed     stat        1     2.50 MiB
+charge     heat        24    run, window, charged
+windows    table       6     window=monitor PD_MiB=81.6 accessible=761,856 b…
+whole      heat        384   MiB, app, KiB
+zoom       heat        384   page, app, mode
+series     chart.bar   9     step, backed, accessible
+trace      table       9     step=1 op=reserve offset=0 length=67,108,864 mo…
+lifecycle  chart.bar   12    step, checkpoint, all_windows, all_workers
+host       table       12    step=1 phase=vault Fleet=31.7 QEMU=772
+members    table       12    step=1 after=vault Relay=0 Notes=0 Tasks=0 File…
+surface    table       6     window=relay width=1,440 height=900 PD=99.8 ras…
+pressure   chart.line  34    step, backed, accessible
+peaks      table       6     window=monitor peak=1.25 MiB events=43
+all        table       4     run=eager52 views=845 workers=255 Fleet=1,100 Q…
+params: app="relay" · detail="sparse52"
+checked 16 of 16 panels; each shows a value

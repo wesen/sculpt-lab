@@ -1,0 +1,20 @@
+eager52 views 845.45703125 workers 254.7890625 full 1100.24609375 held 926.44140625 repeat 1100.71484375
+sparse52 views 469.01171875 workers 254.7890625 full 723.80078125 held 613.3828125 repeat 723.15625
+  desktop_notes KiB peak 0 final 0
+  files KiB peak 512 final 512
+  monitor KiB peak 768 final 768
+  notebook KiB peak 512 final 512
+  relay KiB peak 256 final 256
+  tasks KiB peak 512 final 512
+ total code MiB 2.5
+release52 views 469.71484375 workers 254.81640625 full 724.53125 held 613.68359375 repeat 724.47265625
+hot52 views 651.8046875 workers 254.7890625 full 906.59375 held 777.1484375 repeat 912.1796875
+  desktop_notes KiB peak 768 final 256
+  files KiB peak 1024 final 512
+  monitor KiB peak 1280 final 1280
+  notebook KiB peak 768 final 512
+  relay KiB peak 1024 final 256
+  tasks KiB peak 768 final 256
+ total code MiB 3.0
+monitor checkpoint 463.71484375 raster MiB 16.66259765625
+paired reduction MiB 376.4453125

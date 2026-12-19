@@ -161,8 +161,13 @@ T locked(T failure, Fn const &fn)
 
 } /* namespace */
 
+#include "code_range.h"
+
 void init_chromium_pool(Genode::Env &env)
 {
+#ifdef BLINK_WINDOW_POOL
+    code_state().env = &env;
+#endif
     locked(0, [&] (Constructible<Pool> &pool) {
         if (!pool.constructed()) pool.construct(env);
         return 1;
