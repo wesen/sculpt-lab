@@ -1,3 +1,20 @@
+---
+Title: Operating and checking the local ticket gallery
+Ticket: GENODE-042
+Status: complete
+Topics:
+    - genode
+DocType: reference
+Intent: long-term
+Owners: []
+RelatedFiles: []
+ExternalSources: []
+Summary: "Run the loopback gallery and verify image updates and document rendering."
+LastUpdated: 2026-12-19T14:30:00-05:00
+WhatFor: "Gallery operation and verification"
+WhenToUse: "When following a guest experiment or reviewing ticket material"
+---
+
 # Local Sculpt Lab gallery
 
 From this directory, start the viewer in tmux.
