@@ -1,133 +1,16 @@
-/* PC-only probe. Bind a link-time NOBITS range to an independent fault EP. */
+/* Bind a link-time NOBITS range to the managed memory service. */
 #pragma once
-#include <base/entrypoint.h>
-#include <base/attached_ram_dataspace.h>
-#include <base/mutex.h>
-#include <region_map/client.h>
-#include <rm_session/connection.h>
-#include <pd_session/client.h>
+#include <sparse_memory.h>
 
 namespace Table_pages {
-using namespace Genode;
-constexpr size_t page = 4096;
+using namespace Sparse_memory;
 extern "C" unsigned char __tables_start[], __tables_end[];
-
-static uint64_t ticks()
-{
-    unsigned lo, hi;
-    asm volatile ("lfence; rdtsc; lfence" : "=a"(lo), "=d"(hi) : : "memory");
-    return (uint64_t(hi) << 32) | lo;
-}
-
-static void require(bool ok, char const *step)
-{
-    if (!ok) {
-        Genode::error("PAGER56 ", step);
-        throw Genode::Exception();
-    }
-}
-
-/* A single pager dispatches both the private test map and the real tables.
-   Each map has one access context and one handler. The fault thread never
-   needs Blink or libc to allocate a page. */
-struct Service : Noncopyable {
-    Env &env;
-    Pd_session_client pd {env.pd_session_cap()};
-    Rm_connection rm {env};
-    Entrypoint ep {env, sizeof(addr_t)*2048, "table_fault", Affinity::Location()};
-    Service(Env &e) : env(e) { }
-};
-
-template <size_t pages>
-struct Range : Noncopyable {
-    Service &s;
-    Capability<Region_map> cap { s.rm.create(pages*page) };
-    Region_map_client map {cap};
-    Ram_dataspace_capability backing[pages] {};
-    Attached_ram_dataspace *source = nullptr;
-    Mutex mutex;
-    unsigned reads = 0, writes = 0;
-    uint64_t elapsed = 0;
-    Signal_handler<Range> handler {s.ep,*this,&Range::handle};
-
-    Range(Service &service) : s(service)
-    {
-        map.fault_handler(handler);
-    }
-
-    /* Destroy only after the outer mapping is gone and all clients stopped. */
-    ~Range()
-    {
-        map.fault_handler({});
-        s.rm.destroy(cap);
-        for (auto &ds : backing) if (ds.valid()) s.pd.free_ram(ds);
-    }
-
-    void attach(Dataspace_capability ds, addr_t at, bool writable)
-    {
-        for (;;) {
-            auto result = map.attach(ds, { .size=page, .offset=0, .use_at=true,
-                .at=at, .executable=false, .writeable=writable });
-            if (result.ok()) return;
-            result.with_error([&] (Region_map::Attach_error e) {
-                using Error = Region_map::Attach_error;
-                if (e == Error::OUT_OF_RAM) s.rm.upgrade_ram(8192);
-                else if (e == Error::OUT_OF_CAPS) s.rm.upgrade_caps(2);
-                else require(false, "cannot attach page");
-            });
-        }
-    }
-
-    /* Last page is a read-only initialized template in the COW control. */
-    void share(Attached_ram_dataspace &original)
-    {
-        Mutex::Guard guard(mutex);
-        source = &original;
-        attach(original.cap(), (pages-1)*page, false);
-    }
-
-    void handle()
-    {
-        using Type = Region_map::Fault::Type;
-        Mutex::Guard guard(mutex);
-        for (;;) {
-            auto const f = map.fault();
-            if (f.type == Type::NONE) return;
-            auto const start = ticks();
-            size_t i = f.addr / page;
-            require(i < pages && (f.type == Type::READ || f.type == Type::WRITE),
-                    "unexpected fault");
-            bool const cow = source && i == pages-1;
-            require(!backing[i].valid() && (!cow || f.type == Type::WRITE),
-                    "repeated fault");
-            s.pd.alloc_ram(page).with_result(
-                [&] (Ram_dataspace_capability ds) { backing[i] = ds; },
-                [] (auto) { require(false, "RAM grant denied"); });
-            if (cow) {
-                Attached_dataspace dest(s.env.rm(), backing[i]);
-                Genode::memcpy(dest.local_addr<void>(), source->local_addr<void>(), page);
-                map.detach(i*page);
-            }
-            attach(backing[i], i*page, true);
-            if (f.type == Type::READ) ++reads;
-            else ++writes;
-            elapsed += ticks()-start;
-        }
-    }
-
-    void report(char const *kind)
-    {
-        Mutex::Guard guard(mutex);
-        log("PAGER56 ", kind, " pages=", pages, " reads=", reads, " writes=", writes,
-            " bytes=", (reads+writes)*page, " handler_ticks=", elapsed);
-    }
-};
 
 /* Six FFmpeg tables of size 2^n + 4, n=16..21. Each begins at a 32-byte
    alignment. Verify the resulting rounded size against the linked symbols. */
 constexpr size_t count = ((1UL<<22) - (1UL<<16))/page + 1;
 struct Tables : Noncopyable {
-    Service service;
+    Sparse_memory::Service service;
     Range<count> tables {service};
     Tables(Env &env) : service(env)
     {
@@ -201,6 +84,40 @@ static void controls(Env &env)
             require(p[i]==(i ? i%256 : 17) && o[i]==i%256, "copy mismatch");
         r.report("cow");
         require(!r.reads && r.writes==1, "unexpected copy fault count");
+    }
+    for (auto policy : {Policy::SHARED_ZERO,Policy::GROW}) {
+        Range<n> r(s,policy);
+        Attached_dataspace a(env.rm(),r.map.dataspace());
+        volatile unsigned char *p=a.local_addr<unsigned char>();
+        require(!p[0] && !p[(n-1)*page],"zero aliases");
+        r.report("aliases");
+        require(!r.live,"premature backing");
+        p[0]=3;
+        require(p[0]==3 && !p[(n-1)*page] && !*s.zero.local_addr<unsigned char>(),
+                "shared source modified");
+        p[(n-1)*page]=9;
+        r.report("edges");
+        require(r.live==2 && r.discard(0,1),"sparse edges");
+        require(!p[0] && p[(n-1)*page]==9,"recommit or neighbor");
+        r.report("reused");
+    }
+    for (auto policy : {Policy::PRIVATE,Policy::GROW}) {
+        Range<n> r(s,policy);
+        Attached_dataspace a(env.rm(),r.map.dataspace());
+        volatile unsigned char *p=a.local_addr<unsigned char>();
+        auto start=ticks();
+        for (size_t i=0;i<n;++i) p[i*page]=i+1;
+        auto populated=ticks();
+        for (size_t i=0;i<n;++i) require(p[i*page]==i+1,"dense data");
+        auto done=ticks();
+        auto const *kind=policy==Policy::GROW ? "grow" : "single";
+        r.report(kind);
+        log("DENSE57 ",kind," populate=",populated-start," repeat=",done-populated);
+        if (policy==Policy::GROW) {
+            require(!r.discard(2,1) && r.discard(1,2),"release granularity");
+            require(!p[page] && !p[2*page] && p[0]==1 && p[3*page]==4,"unit reuse");
+            r.report("unit");
+        }
     }
     /* In this probe only, touch both ends of the linked range before Blink
        starts. Restore the padding byte and keep the first table unchanged. */

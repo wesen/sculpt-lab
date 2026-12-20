@@ -1,0 +1,20 @@
+PAGER56 installed pages=1009 reads=0 writes=0 bytes=0 handler_ticks=0 returned=0
+TEST56 eager setup_ticks=2214855
+TEST56 eager edge_ticks=85593 fill_ticks=496315 repeat_ticks=336
+TEST56 lazy setup_ticks=1884338
+TEST56 lazy edge_ticks=9255024 fill_ticks=110714101 repeat_ticks=2170
+PAGER56 anonymous pages=17 reads=17 writes=0 bytes=69632 handler_ticks=104239737 returned=0
+PAGER56 cow pages=1 reads=0 writes=1 bytes=4096 handler_ticks=6848545 returned=0
+PAGER56 aliases pages=17 reads=2 writes=0 bytes=0 handler_ticks=795122 returned=0
+PAGER56 edges pages=17 reads=2 writes=2 bytes=8192 handler_ticks=4663292 returned=0
+PAGER56 reused pages=17 reads=3 writes=2 bytes=4096 handler_ticks=4767269 returned=4096
+PAGER56 aliases pages=17 reads=2 writes=0 bytes=0 handler_ticks=199028 returned=0
+PAGER56 edges pages=17 reads=2 writes=2 bytes=8192 handler_ticks=1992005 returned=0
+PAGER56 reused pages=17 reads=3 writes=2 bytes=4096 handler_ticks=2105520 returned=4096
+PAGER56 single pages=17 reads=0 writes=17 bytes=69632 handler_ticks=25834160 returned=0
+DENSE57 single populate=34370821 repeat=1186
+PAGER56 grow pages=17 reads=0 writes=6 bytes=69632 handler_ticks=4172843 returned=0
+DENSE57 grow populate=21288453 repeat=551
+PAGER56 unit pages=17 reads=2 writes=6 bytes=61440 handler_ticks=4470701 returned=8192
+PAGER56 bounds pages=1009 reads=1 writes=1 bytes=8192 handler_ticks=1246755 returned=0
+TEST56 PASS

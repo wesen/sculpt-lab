@@ -6,6 +6,9 @@ namespace {
 struct Mapping {
     void *start;
     size_t bytes;
+#ifdef FLEET_PAGE_ACTIVITY
+    Genode::addr_t site;
+#endif
 };
 // Each live anonymous mapping owns a cap. Fleet budgets 2048 caps per view.
 Mapping mappings[2048] {};
@@ -28,7 +31,11 @@ extern "C" void *__wrap_mmap(void *a,size_t len,int prot,int flags,int fd,off_t 
     if (p==MAP_FAILED || !(flags & MAP_ANON)) return p;
     Genode::Mutex::Guard guard(map_mutex);
     for (auto &m : mappings) if (!m.bytes) {
-        m={p,(len+4095UL)&~4095UL};
+        m={p,(len+4095UL)&~4095UL
+#ifdef FLEET_PAGE_ACTIVITY
+           ,Genode::addr_t(__builtin_return_address(0))
+#endif
+        };
         return p;
     }
     ++dropped;

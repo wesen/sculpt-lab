@@ -26,10 +26,18 @@
 #include "table_pages.h"
 #endif
 
+#ifdef FLEET_PAGE_ACTIVITY
+#include "page_activity.h"
+#endif
+
 namespace Local {
 
 struct Window : Document_input, Channel::Handler {
     Libc::Env &env;
+#ifdef FLEET_PAGE_ACTIVITY
+    Page_activity::Monitor activity {env};
+    Genode::addr_t surface() { return Genode::addr_t(raster->local_addr<void>()); }
+#endif
     bool const desktop;
     std::string const role = read("/role");
     bool const panel = role == "panel";
@@ -67,6 +75,10 @@ struct Window : Document_input, Channel::Handler {
                 try { paint(); } catch (Failure const &f) { fail(f); }
             } else if (studio) blink_pump();
             else blink_state("tick","null",4);
+#ifdef FLEET_PAGE_ACTIVITY
+            if (studio && presented && raster.constructed())
+                activity.timer(workbench,surface(),size_t(area.w)*area.h*4);
+#endif
 #ifdef FLEET_HEAP
             // Four 250 ms Studio pulses match the worker's one-second cadence.
             if (studio && presented && ++heap_ticks == 4) {
@@ -226,6 +238,10 @@ struct Window : Document_input, Channel::Handler {
         Libc::with_libc([&] {
             try {
                 gui.input.for_each_event([&](Input::Event const &e) {
+#ifdef FLEET_PAGE_ACTIVITY
+                    if (studio && raster.constructed() &&
+                        activity.input(e,surface(),size_t(area.w)*area.h*4)) return;
+#endif
                     if (!closing) dispatch(e);
                 });
                 if (closing) {

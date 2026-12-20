@@ -38,6 +38,8 @@ Atlas and the application windows now load [one Blink executable](genode/repos/g
 
 [Read the paired experiment](guides/51-results.md) for the 64 and 32 MiB code ranges, including the six window measurements, the stop and relaunch test and the limits of the RSS data.
 
+[Tracking hardware page activity](guides/57.md) explains how to inspect a Blink window through its base-hw native PD. The [five runs](ttmp/2026/12/19/GENODE-057--optional-page-profiling-and-sparse-memory-on-base-hw/sources) compare a dormant observer, two page-table walks, the ordinary desktop and a sparse allocator. The optional summary walk took a median 5.63 ms after skipping adjacent holes.
+
 [Demand paging in a Blink window](guides/56.md) follows a data access from ELF layout to a user-level fault handler. Six windows saved 22.80 and 25.31 MiB across two pairs of boots. The [measurements and screenshots](ttmp/2026/12/19/GENODE-056--measure-zeroing-and-defer-private-page-allocation-in-blink/sources) include a test where eager allocation was faster. Run `python3 -B ttmp/2026/12/19/GENODE-056--measure-zeroing-and-defer-private-page-allocation-in-blink/scripts/08-verify.py` to check the five grant histories offline. The pager is opt-in.
 
 [Running JavaScript heaps and Blink memory](guides/55.md) measures the desktop after frame submission. The six windows used 17.62 MiB of JavaScript heap against 306.50 MiB charged. See the [recorded samples and dashboard preview](ttmp/2026/12/19/GENODE-055--measure-running-javascript-services-and-displayed-blink-views/sources) for the allocator comparison.
