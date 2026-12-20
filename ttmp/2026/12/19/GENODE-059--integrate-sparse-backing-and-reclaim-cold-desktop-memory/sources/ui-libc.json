@@ -1,0 +1,2299 @@
+{
+  "libc": {
+    "jem": {
+      "alignment": 4096,
+      "malloc": "GLOBAL",
+      "writable": 2609680
+    },
+    "slab": {
+      "alignment": 4096,
+      "malloc": "WEAK",
+      "writable": 381608
+    }
+  },
+  "order": [
+    "slab59a",
+    "jem59a",
+    "jem59b",
+    "slab59b"
+  ],
+  "runs": {
+    "jem59a": {
+      "actions_us": {
+        "key": [
+          53031,
+          88552
+        ],
+        "pointer": [
+          770704,
+          816235
+        ]
+      },
+      "launches": [
+        {
+          "app": "relay",
+          "epoch": 2,
+          "frame_us": 1911432,
+          "worker_us": 1187321
+        },
+        {
+          "app": "desktop_notes",
+          "epoch": 3,
+          "frame_us": 972712,
+          "worker_us": 798623
+        },
+        {
+          "app": "tasks",
+          "epoch": 4,
+          "frame_us": 1203272,
+          "worker_us": 567226
+        },
+        {
+          "app": "notebook",
+          "epoch": 6,
+          "frame_us": 2534050,
+          "worker_us": 945610
+        },
+        {
+          "app": "files",
+          "epoch": 7,
+          "frame_us": 2022348,
+          "worker_us": 808836
+        },
+        {
+          "app": "monitor",
+          "epoch": 8,
+          "frame_us": 1433474,
+          "worker_us": 483440
+        },
+        {
+          "app": "tasks",
+          "epoch": 9,
+          "frame_us": 1403224,
+          "worker_us": 660915
+        }
+      ],
+      "samples": {
+        "full": {
+          "desktop_notes": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 3,
+            "pd": 6033408
+          },
+          "desktop_notes_ui": {
+            "binary": "blink_window",
+            "caps": 132,
+            "epoch": 3,
+            "pd": 34258944,
+            "window": {
+              "age_us": 6952,
+              "anon": 5373952,
+              "code": 0,
+              "external": 13780,
+              "jem": {
+                "active": 2035712,
+                "allocated": 1735584,
+                "mapped": 9900032,
+                "reserved": 1110016
+              },
+              "pa": 2359296,
+              "physical": 2629632,
+              "self_pd": 34258944,
+              "tables": 0,
+              "total": 2883584,
+              "used": 1688584
+            }
+          },
+          "files": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 7,
+            "pd": 6033408
+          },
+          "files_ui": {
+            "binary": "blink_window",
+            "caps": 192,
+            "epoch": 7,
+            "pd": 50061312,
+            "window": {
+              "age_us": 652789,
+              "anon": 7892992,
+              "code": 524288,
+              "external": 320338,
+              "jem": {
+                "active": 2101248,
+                "allocated": 1826680,
+                "mapped": 8413184,
+                "reserved": 5742592
+              },
+              "pa": 6684672,
+              "physical": 6152192,
+              "self_pd": 50061312,
+              "tables": 0,
+              "total": 6168576,
+              "used": 3025352
+            }
+          },
+          "indexer": {
+            "binary": "js_service",
+            "caps": 71,
+            "epoch": 5,
+            "pd": 5890048
+          },
+          "monitor": {
+            "binary": "js_service",
+            "caps": 79,
+            "epoch": 8,
+            "pd": 6033408
+          },
+          "monitor_ui": {
+            "binary": "blink_window",
+            "caps": 203,
+            "epoch": 8,
+            "pd": 50712576,
+            "window": {
+              "age_us": 460220,
+              "anon": 9072640,
+              "code": 786432,
+              "external": 320437,
+              "jem": {
+                "active": 2220032,
+                "allocated": 1950088,
+                "mapped": 9158656,
+                "reserved": 4997120
+              },
+              "pa": 6946816,
+              "physical": 6668288,
+              "self_pd": 50712576,
+              "tables": 0,
+              "total": 6692864,
+              "used": 3875424
+            }
+          },
+          "notebook": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 6,
+            "pd": 6033408
+          },
+          "notebook_ui": {
+            "binary": "blink_window",
+            "caps": 189,
+            "epoch": 6,
+            "pd": 49082368,
+            "window": {
+              "age_us": 144999,
+              "anon": 8015872,
+              "code": 524288,
+              "external": 320501,
+              "jem": {
+                "active": 2084864,
+                "allocated": 1813056,
+                "mapped": 8388608,
+                "reserved": 5767168
+              },
+              "pa": 6684672,
+              "physical": 6275072,
+              "self_pd": 49082368,
+              "tables": 0,
+              "total": 6291456,
+              "used": 3104880
+            }
+          },
+          "relay": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 2,
+            "pd": 6033408
+          },
+          "relay_ui": {
+            "binary": "blink_window",
+            "caps": 268,
+            "epoch": 2,
+            "pd": 60882944,
+            "window": {
+              "age_us": 943068,
+              "anon": 10362880,
+              "code": 262144,
+              "external": 1503619,
+              "jem": {
+                "active": 2760704,
+                "allocated": 2398976,
+                "mapped": 9076736,
+                "reserved": 1933312
+              },
+              "pa": 12582912,
+              "physical": 5009408,
+              "self_pd": 60882944,
+              "tables": 0,
+              "total": 6168576,
+              "used": 4118360
+            }
+          },
+          "tasks": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 4,
+            "pd": 6033408
+          },
+          "tasks_ui": {
+            "binary": "blink_window",
+            "caps": 188,
+            "epoch": 4,
+            "pd": 48816128,
+            "window": {
+              "age_us": 474946,
+              "anon": 7753728,
+              "code": 524288,
+              "external": 320377,
+              "jem": {
+                "active": 1986560,
+                "allocated": 1650488,
+                "mapped": 8278016,
+                "reserved": 5877760
+              },
+              "pa": 6684672,
+              "physical": 6012928,
+              "self_pd": 48816128,
+              "tables": 0,
+              "total": 6029312,
+              "used": 2881032
+            }
+          },
+          "vault": {
+            "binary": "js_service",
+            "caps": 70,
+            "epoch": 1,
+            "pd": 5890048
+          }
+        },
+        "held": {
+          "desktop_notes": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 3,
+            "pd": 6033408
+          },
+          "desktop_notes_ui": {
+            "binary": "blink_window",
+            "caps": 132,
+            "epoch": 3,
+            "pd": 34258944,
+            "window": {
+              "age_us": 15394,
+              "anon": 5373952,
+              "code": 0,
+              "external": 13780,
+              "jem": {
+                "active": 2035712,
+                "allocated": 1735584,
+                "mapped": 9920512,
+                "reserved": 1089536
+              },
+              "pa": 2359296,
+              "physical": 2629632,
+              "self_pd": 34258944,
+              "tables": 0,
+              "total": 2883584,
+              "used": 1688584
+            }
+          },
+          "files": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 7,
+            "pd": 6033408
+          },
+          "files_ui": {
+            "binary": "blink_window",
+            "caps": 188,
+            "epoch": 7,
+            "pd": 49020928,
+            "window": {
+              "age_us": 660657,
+              "anon": 6844416,
+              "code": 524288,
+              "external": 320284,
+              "jem": {
+                "active": 1978368,
+                "allocated": 1659640,
+                "mapped": 8572928,
+                "reserved": 5582848
+              },
+              "pa": 6684672,
+              "physical": 4861952,
+              "self_pd": 49020928,
+              "tables": 0,
+              "total": 5120000,
+              "used": 2819336
+            }
+          },
+          "indexer": {
+            "binary": "js_service",
+            "caps": 71,
+            "epoch": 5,
+            "pd": 5890048
+          },
+          "monitor": {
+            "binary": "js_service",
+            "caps": 79,
+            "epoch": 8,
+            "pd": 6033408
+          },
+          "monitor_ui": {
+            "binary": "blink_window",
+            "caps": 209,
+            "epoch": 8,
+            "pd": 51392512,
+            "window": {
+              "age_us": 467731,
+              "anon": 9728000,
+              "code": 786432,
+              "external": 320472,
+              "jem": {
+                "active": 2289664,
+                "allocated": 1952872,
+                "mapped": 8761344,
+                "reserved": 5394432
+              },
+              "pa": 6946816,
+              "physical": 5619712,
+              "self_pd": 51392512,
+              "tables": 0,
+              "total": 5644288,
+              "used": 4276968
+            }
+          },
+          "notebook": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 6,
+            "pd": 6033408
+          },
+          "notebook_ui": {
+            "binary": "blink_window",
+            "caps": 184,
+            "epoch": 6,
+            "pd": 47521792,
+            "window": {
+              "age_us": 155593,
+              "anon": 6443008,
+              "code": 524288,
+              "external": 320405,
+              "jem": {
+                "active": 1949696,
+                "allocated": 1641448,
+                "mapped": 8335360,
+                "reserved": 5820416
+              },
+              "pa": 6684672,
+              "physical": 4493312,
+              "self_pd": 47521792,
+              "tables": 0,
+              "total": 4718592,
+              "used": 2861120
+            }
+          },
+          "relay": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 2,
+            "pd": 6033408
+          },
+          "relay_ui": {
+            "binary": "blink_window",
+            "caps": 268,
+            "epoch": 2,
+            "pd": 59981824,
+            "window": {
+              "age_us": 942611,
+              "anon": 10362880,
+              "code": 262144,
+              "external": 1503619,
+              "jem": {
+                "active": 2736128,
+                "allocated": 2399464,
+                "mapped": 9097216,
+                "reserved": 1912832
+              },
+              "pa": 12713984,
+              "physical": 5009408,
+              "self_pd": 59981824,
+              "tables": 0,
+              "total": 6168576,
+              "used": 4124120
+            }
+          },
+          "vault": {
+            "binary": "js_service",
+            "caps": 70,
+            "epoch": 1,
+            "pd": 5890048
+          }
+        },
+        "repeat": {
+          "desktop_notes": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 3,
+            "pd": 6033408
+          },
+          "desktop_notes_ui": {
+            "binary": "blink_window",
+            "caps": 133,
+            "epoch": 3,
+            "pd": 34394112,
+            "window": {
+              "age_us": 371225,
+              "anon": 5505024,
+              "code": 0,
+              "external": 13780,
+              "jem": {
+                "active": 2035712,
+                "allocated": 1738280,
+                "mapped": 9920512,
+                "reserved": 1089536
+              },
+              "pa": 2359296,
+              "physical": 2629632,
+              "self_pd": 34394112,
+              "tables": 0,
+              "total": 2883584,
+              "used": 1689384
+            }
+          },
+          "files": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 7,
+            "pd": 6033408
+          },
+          "files_ui": {
+            "binary": "blink_window",
+            "caps": 188,
+            "epoch": 7,
+            "pd": 49020928,
+            "window": {
+              "age_us": 18522,
+              "anon": 6844416,
+              "code": 524288,
+              "external": 320284,
+              "jem": {
+                "active": 1978368,
+                "allocated": 1659640,
+                "mapped": 8548352,
+                "reserved": 5607424
+              },
+              "pa": 6684672,
+              "physical": 4861952,
+              "self_pd": 49020928,
+              "tables": 0,
+              "total": 5120000,
+              "used": 2819336
+            }
+          },
+          "indexer": {
+            "binary": "js_service",
+            "caps": 71,
+            "epoch": 5,
+            "pd": 5890048
+          },
+          "monitor": {
+            "binary": "js_service",
+            "caps": 79,
+            "epoch": 8,
+            "pd": 6033408
+          },
+          "monitor_ui": {
+            "binary": "blink_window",
+            "caps": 211,
+            "epoch": 8,
+            "pd": 50958336,
+            "window": {
+              "age_us": 827395,
+              "anon": 9072640,
+              "code": 786432,
+              "external": 320493,
+              "jem": {
+                "active": 2596864,
+                "allocated": 2224592,
+                "mapped": 11067392,
+                "reserved": 3088384
+              },
+              "pa": 7077888,
+              "physical": 4616192,
+              "self_pd": 50958336,
+              "tables": 0,
+              "total": 5382144,
+              "used": 3942704
+            }
+          },
+          "notebook": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 6,
+            "pd": 6033408
+          },
+          "notebook_ui": {
+            "binary": "blink_window",
+            "caps": 184,
+            "epoch": 6,
+            "pd": 47521792,
+            "window": {
+              "age_us": 508938,
+              "anon": 6443008,
+              "code": 524288,
+              "external": 320405,
+              "jem": {
+                "active": 1957888,
+                "allocated": 1661160,
+                "mapped": 8413184,
+                "reserved": 5742592
+              },
+              "pa": 6684672,
+              "physical": 3141632,
+              "self_pd": 47521792,
+              "tables": 0,
+              "total": 4718592,
+              "used": 2851240
+            }
+          },
+          "relay": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 2,
+            "pd": 6033408
+          },
+          "relay_ui": {
+            "binary": "blink_window",
+            "caps": 268,
+            "epoch": 2,
+            "pd": 59981824,
+            "window": {
+              "age_us": 303573,
+              "anon": 10362880,
+              "code": 262144,
+              "external": 1503619,
+              "jem": {
+                "active": 2736128,
+                "allocated": 2399464,
+                "mapped": 9035776,
+                "reserved": 1974272
+              },
+              "pa": 12713984,
+              "physical": 5009408,
+              "self_pd": 59981824,
+              "tables": 0,
+              "total": 6168576,
+              "used": 4130360
+            }
+          },
+          "tasks": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 9,
+            "pd": 6033408
+          },
+          "tasks_ui": {
+            "binary": "blink_window",
+            "caps": 186,
+            "epoch": 9,
+            "pd": 48283648,
+            "window": {
+              "age_us": 985709,
+              "anon": 7229440,
+              "code": 524288,
+              "external": 320379,
+              "jem": {
+                "active": 1978368,
+                "allocated": 1651752,
+                "mapped": 8478720,
+                "reserved": 5677056
+              },
+              "pa": 6684672,
+              "physical": 5300224,
+              "self_pd": 48283648,
+              "tables": 0,
+              "total": 5505024,
+              "used": 3089296
+            }
+          },
+          "vault": {
+            "binary": "js_service",
+            "caps": 70,
+            "epoch": 1,
+            "pd": 5890048
+          }
+        }
+      }
+    },
+    "jem59b": {
+      "actions_us": {
+        "key": [
+          27600,
+          75429
+        ],
+        "pointer": [
+          1077819,
+          1133282
+        ]
+      },
+      "launches": [
+        {
+          "app": "relay",
+          "epoch": 2,
+          "frame_us": 1383680,
+          "worker_us": 885148
+        },
+        {
+          "app": "desktop_notes",
+          "epoch": 3,
+          "frame_us": 1117182,
+          "worker_us": 935315
+        },
+        {
+          "app": "tasks",
+          "epoch": 4,
+          "frame_us": 1482971,
+          "worker_us": 737404
+        },
+        {
+          "app": "notebook",
+          "epoch": 6,
+          "frame_us": 3043133,
+          "worker_us": 980539
+        },
+        {
+          "app": "files",
+          "epoch": 7,
+          "frame_us": 2627546,
+          "worker_us": 1178435
+        },
+        {
+          "app": "monitor",
+          "epoch": 8,
+          "frame_us": 1645315,
+          "worker_us": 732320
+        },
+        {
+          "app": "tasks",
+          "epoch": 9,
+          "frame_us": 1911453,
+          "worker_us": 726625
+        }
+      ],
+      "samples": {
+        "full": {
+          "desktop_notes": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 3,
+            "pd": 6033408
+          },
+          "desktop_notes_ui": {
+            "binary": "blink_window",
+            "caps": 132,
+            "epoch": 3,
+            "pd": 34258944,
+            "window": {
+              "age_us": 467276,
+              "anon": 5373952,
+              "code": 0,
+              "external": 13780,
+              "jem": {
+                "active": 2035712,
+                "allocated": 1735584,
+                "mapped": 9994240,
+                "reserved": 1015808
+              },
+              "pa": 2359296,
+              "physical": 2629632,
+              "self_pd": 34258944,
+              "tables": 0,
+              "total": 2883584,
+              "used": 1688584
+            }
+          },
+          "files": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 7,
+            "pd": 6033408
+          },
+          "files_ui": {
+            "binary": "blink_window",
+            "caps": 189,
+            "epoch": 7,
+            "pd": 48959488,
+            "window": {
+              "age_us": 861355,
+              "anon": 7892992,
+              "code": 524288,
+              "external": 320338,
+              "jem": {
+                "active": 2048000,
+                "allocated": 1765064,
+                "mapped": 8359936,
+                "reserved": 5795840
+              },
+              "pa": 6684672,
+              "physical": 6152192,
+              "self_pd": 48959488,
+              "tables": 0,
+              "total": 6168576,
+              "used": 3005280
+            }
+          },
+          "indexer": {
+            "binary": "js_service",
+            "caps": 71,
+            "epoch": 5,
+            "pd": 5890048
+          },
+          "monitor": {
+            "binary": "js_service",
+            "caps": 79,
+            "epoch": 8,
+            "pd": 6033408
+          },
+          "monitor_ui": {
+            "binary": "blink_window",
+            "caps": 204,
+            "epoch": 8,
+            "pd": 50778112,
+            "window": {
+              "age_us": 68037,
+              "anon": 9072640,
+              "code": 786432,
+              "external": 320444,
+              "jem": {
+                "active": 2220032,
+                "allocated": 1949944,
+                "mapped": 9359360,
+                "reserved": 4796416
+              },
+              "pa": 6946816,
+              "physical": 6668288,
+              "self_pd": 50778112,
+              "tables": 0,
+              "total": 6692864,
+              "used": 3904040
+            }
+          },
+          "notebook": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 6,
+            "pd": 6033408
+          },
+          "notebook_ui": {
+            "binary": "blink_window",
+            "caps": 191,
+            "epoch": 6,
+            "pd": 49917952,
+            "window": {
+              "age_us": 452676,
+              "anon": 7753728,
+              "code": 524288,
+              "external": 320501,
+              "jem": {
+                "active": 2084864,
+                "allocated": 1821472,
+                "mapped": 8388608,
+                "reserved": 5767168
+              },
+              "pa": 6684672,
+              "physical": 6012928,
+              "self_pd": 49917952,
+              "tables": 0,
+              "total": 6029312,
+              "used": 3120320
+            }
+          },
+          "relay": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 2,
+            "pd": 6033408
+          },
+          "relay_ui": {
+            "binary": "blink_window",
+            "caps": 267,
+            "epoch": 2,
+            "pd": 59592704,
+            "window": {
+              "age_us": 76651,
+              "anon": 10100736,
+              "code": 262144,
+              "external": 1503619,
+              "jem": {
+                "active": 2764800,
+                "allocated": 2399520,
+                "mapped": 9715712,
+                "reserved": 1294336
+              },
+              "pa": 12713984,
+              "physical": 4554752,
+              "self_pd": 59723776,
+              "tables": 0,
+              "total": 5906432,
+              "used": 4120280
+            }
+          },
+          "tasks": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 4,
+            "pd": 6033408
+          },
+          "tasks_ui": {
+            "binary": "blink_window",
+            "caps": 186,
+            "epoch": 4,
+            "pd": 48283648,
+            "window": {
+              "age_us": 43991,
+              "anon": 7229440,
+              "code": 524288,
+              "external": 320379,
+              "jem": {
+                "active": 1982464,
+                "allocated": 1651688,
+                "mapped": 8273920,
+                "reserved": 5881856
+              },
+              "pa": 6684672,
+              "physical": 5300224,
+              "self_pd": 48283648,
+              "tables": 0,
+              "total": 5505024,
+              "used": 3088896
+            }
+          },
+          "vault": {
+            "binary": "js_service",
+            "caps": 70,
+            "epoch": 1,
+            "pd": 5890048
+          }
+        },
+        "held": {
+          "desktop_notes": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 3,
+            "pd": 6033408
+          },
+          "desktop_notes_ui": {
+            "binary": "blink_window",
+            "caps": 133,
+            "epoch": 3,
+            "pd": 34394112,
+            "window": {
+              "age_us": 517226,
+              "anon": 5505024,
+              "code": 0,
+              "external": 13780,
+              "jem": {
+                "active": 2035712,
+                "allocated": 1738280,
+                "mapped": 9904128,
+                "reserved": 1105920
+              },
+              "pa": 2359296,
+              "physical": 2629632,
+              "self_pd": 34394112,
+              "tables": 0,
+              "total": 2883584,
+              "used": 1689384
+            }
+          },
+          "files": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 7,
+            "pd": 6033408
+          },
+          "files_ui": {
+            "binary": "blink_window",
+            "caps": 186,
+            "epoch": 7,
+            "pd": 47923200,
+            "window": {
+              "age_us": 920812,
+              "anon": 6844416,
+              "code": 524288,
+              "external": 320284,
+              "jem": {
+                "active": 1916928,
+                "allocated": 1598184,
+                "mapped": 8503296,
+                "reserved": 5652480
+              },
+              "pa": 6684672,
+              "physical": 4890624,
+              "self_pd": 47923200,
+              "tables": 0,
+              "total": 5120000,
+              "used": 2819336
+            }
+          },
+          "indexer": {
+            "binary": "js_service",
+            "caps": 71,
+            "epoch": 5,
+            "pd": 5890048
+          },
+          "monitor": {
+            "binary": "js_service",
+            "caps": 79,
+            "epoch": 8,
+            "pd": 6033408
+          },
+          "monitor_ui": {
+            "binary": "blink_window",
+            "caps": 212,
+            "epoch": 8,
+            "pd": 51859456,
+            "window": {
+              "age_us": 117528,
+              "anon": 10121216,
+              "code": 786432,
+              "external": 320500,
+              "jem": {
+                "active": 2289664,
+                "allocated": 1954752,
+                "mapped": 8781824,
+                "reserved": 5373952
+              },
+              "pa": 6946816,
+              "physical": 5881856,
+              "self_pd": 51859456,
+              "tables": 0,
+              "total": 5906432,
+              "used": 4277480
+            }
+          },
+          "notebook": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 6,
+            "pd": 6033408
+          },
+          "notebook_ui": {
+            "binary": "blink_window",
+            "caps": 186,
+            "epoch": 6,
+            "pd": 48611328,
+            "window": {
+              "age_us": 257103,
+              "anon": 6443008,
+              "code": 524288,
+              "external": 320405,
+              "jem": {
+                "active": 1953792,
+                "allocated": 1652008,
+                "mapped": 8536064,
+                "reserved": 5619712
+              },
+              "pa": 6684672,
+              "physical": 4317184,
+              "self_pd": 48611328,
+              "tables": 0,
+              "total": 4718592,
+              "used": 2862976
+            }
+          },
+          "relay": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 2,
+            "pd": 6033408
+          },
+          "relay_ui": {
+            "binary": "blink_window",
+            "caps": 268,
+            "epoch": 2,
+            "pd": 59723776,
+            "window": {
+              "age_us": 129096,
+              "anon": 10100736,
+              "code": 262144,
+              "external": 1503619,
+              "jem": {
+                "active": 2764800,
+                "allocated": 2391720,
+                "mapped": 9089024,
+                "reserved": 1921024
+              },
+              "pa": 12713984,
+              "physical": 4554752,
+              "self_pd": 59723776,
+              "tables": 0,
+              "total": 5906432,
+              "used": 4126040
+            }
+          },
+          "vault": {
+            "binary": "js_service",
+            "caps": 70,
+            "epoch": 1,
+            "pd": 5890048
+          }
+        },
+        "repeat": {
+          "desktop_notes": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 3,
+            "pd": 6033408
+          },
+          "desktop_notes_ui": {
+            "binary": "blink_window",
+            "caps": 133,
+            "epoch": 3,
+            "pd": 34394112,
+            "window": {
+              "age_us": 866398,
+              "anon": 5505024,
+              "code": 0,
+              "external": 13780,
+              "jem": {
+                "active": 2035712,
+                "allocated": 1738280,
+                "mapped": 9904128,
+                "reserved": 1105920
+              },
+              "pa": 2359296,
+              "physical": 2629632,
+              "self_pd": 34394112,
+              "tables": 0,
+              "total": 2883584,
+              "used": 1689384
+            }
+          },
+          "files": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 7,
+            "pd": 6033408
+          },
+          "files_ui": {
+            "binary": "blink_window",
+            "caps": 186,
+            "epoch": 7,
+            "pd": 47923200,
+            "window": {
+              "age_us": 256733,
+              "anon": 6844416,
+              "code": 524288,
+              "external": 320284,
+              "jem": {
+                "active": 1916928,
+                "allocated": 1598216,
+                "mapped": 8368128,
+                "reserved": 5787648
+              },
+              "pa": 6684672,
+              "physical": 4890624,
+              "self_pd": 47923200,
+              "tables": 0,
+              "total": 5120000,
+              "used": 2819336
+            }
+          },
+          "indexer": {
+            "binary": "js_service",
+            "caps": 71,
+            "epoch": 5,
+            "pd": 5890048
+          },
+          "monitor": {
+            "binary": "js_service",
+            "caps": 79,
+            "epoch": 8,
+            "pd": 6033408
+          },
+          "monitor_ui": {
+            "binary": "blink_window",
+            "caps": 214,
+            "epoch": 8,
+            "pd": 51109888,
+            "window": {
+              "age_us": 436335,
+              "anon": 9203712,
+              "code": 786432,
+              "external": 320526,
+              "jem": {
+                "active": 2150400,
+                "allocated": 1798520,
+                "mapped": 11411456,
+                "reserved": 2744320
+              },
+              "pa": 7077888,
+              "physical": 4849664,
+              "self_pd": 51109888,
+              "tables": 0,
+              "total": 5382144,
+              "used": 3963808
+            }
+          },
+          "notebook": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 6,
+            "pd": 6033408
+          },
+          "notebook_ui": {
+            "binary": "blink_window",
+            "caps": 186,
+            "epoch": 6,
+            "pd": 48611328,
+            "window": {
+              "age_us": 599704,
+              "anon": 6443008,
+              "code": 524288,
+              "external": 320411,
+              "jem": {
+                "active": 1953792,
+                "allocated": 1652008,
+                "mapped": 8245248,
+                "reserved": 5910528
+              },
+              "pa": 6684672,
+              "physical": 4317184,
+              "self_pd": 48611328,
+              "tables": 0,
+              "total": 4718592,
+              "used": 2869472
+            }
+          },
+          "relay": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 2,
+            "pd": 6033408
+          },
+          "relay_ui": {
+            "binary": "blink_window",
+            "caps": 268,
+            "epoch": 2,
+            "pd": 59723776,
+            "window": {
+              "age_us": 439074,
+              "anon": 10100736,
+              "code": 262144,
+              "external": 1503619,
+              "jem": {
+                "active": 2764800,
+                "allocated": 2391720,
+                "mapped": 9080832,
+                "reserved": 1929216
+              },
+              "pa": 12713984,
+              "physical": 4554752,
+              "self_pd": 59723776,
+              "tables": 0,
+              "total": 5906432,
+              "used": 4132280
+            }
+          },
+          "tasks": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 9,
+            "pd": 6033408
+          },
+          "tasks_ui": {
+            "binary": "blink_window",
+            "caps": 188,
+            "epoch": 9,
+            "pd": 48816128,
+            "window": {
+              "age_us": 74031,
+              "anon": 7753728,
+              "code": 524288,
+              "external": 320379,
+              "jem": {
+                "active": 1982464,
+                "allocated": 1649944,
+                "mapped": 11325440,
+                "reserved": 2830336
+              },
+              "pa": 6684672,
+              "physical": 6012928,
+              "self_pd": 48816128,
+              "tables": 0,
+              "total": 6029312,
+              "used": 2860304
+            }
+          },
+          "vault": {
+            "binary": "js_service",
+            "caps": 70,
+            "epoch": 1,
+            "pd": 5890048
+          }
+        }
+      }
+    },
+    "slab59a": {
+      "actions_us": {
+        "key": [
+          281685,
+          334690
+        ],
+        "pointer": [
+          1166580,
+          1206491
+        ]
+      },
+      "launches": [
+        {
+          "app": "relay",
+          "epoch": 2,
+          "frame_us": 1100612,
+          "worker_us": 807619
+        },
+        {
+          "app": "desktop_notes",
+          "epoch": 3,
+          "frame_us": 870980,
+          "worker_us": 679765
+        },
+        {
+          "app": "tasks",
+          "epoch": 4,
+          "frame_us": 1226040,
+          "worker_us": 619767
+        },
+        {
+          "app": "notebook",
+          "epoch": 6,
+          "frame_us": 2981250,
+          "worker_us": 871667
+        },
+        {
+          "app": "files",
+          "epoch": 7,
+          "frame_us": 2569845,
+          "worker_us": 855465
+        },
+        {
+          "app": "monitor",
+          "epoch": 8,
+          "frame_us": 1505346,
+          "worker_us": 588881
+        },
+        {
+          "app": "tasks",
+          "epoch": 9,
+          "frame_us": 1269196,
+          "worker_us": 563128
+        }
+      ],
+      "samples": {
+        "full": {
+          "desktop_notes": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 3,
+            "pd": 6033408
+          },
+          "desktop_notes_ui": {
+            "binary": "blink_window",
+            "caps": 137,
+            "epoch": 3,
+            "pd": 25313280,
+            "window": {
+              "age_us": 851382,
+              "anon": 5373952,
+              "code": 0,
+              "external": 13780,
+              "jem": null,
+              "pa": 2359296,
+              "physical": 2629632,
+              "self_pd": 25313280,
+              "tables": 0,
+              "total": 2883584,
+              "used": 1688584
+            }
+          },
+          "files": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 7,
+            "pd": 6033408
+          },
+          "files_ui": {
+            "binary": "blink_window",
+            "caps": 195,
+            "epoch": 7,
+            "pd": 39075840,
+            "window": {
+              "age_us": 611568,
+              "anon": 7892992,
+              "code": 524288,
+              "external": 320338,
+              "jem": null,
+              "pa": 6684672,
+              "physical": 6152192,
+              "self_pd": 39075840,
+              "tables": 0,
+              "total": 6168576,
+              "used": 3013048
+            }
+          },
+          "indexer": {
+            "binary": "js_service",
+            "caps": 71,
+            "epoch": 5,
+            "pd": 5890048
+          },
+          "monitor": {
+            "binary": "js_service",
+            "caps": 79,
+            "epoch": 8,
+            "pd": 6033408
+          },
+          "monitor_ui": {
+            "binary": "blink_window",
+            "caps": 212,
+            "epoch": 8,
+            "pd": 41496576,
+            "window": {
+              "age_us": 915674,
+              "anon": 9728000,
+              "code": 786432,
+              "external": 320448,
+              "jem": null,
+              "pa": 6946816,
+              "physical": 6946816,
+              "self_pd": 41496576,
+              "tables": 0,
+              "total": 7217152,
+              "used": 3873856
+            }
+          },
+          "notebook": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 6,
+            "pd": 6033408
+          },
+          "notebook_ui": {
+            "binary": "blink_window",
+            "caps": 195,
+            "epoch": 6,
+            "pd": 39964672,
+            "window": {
+              "age_us": 99266,
+              "anon": 7753728,
+              "code": 524288,
+              "external": 320501,
+              "jem": null,
+              "pa": 6684672,
+              "physical": 6012928,
+              "self_pd": 39964672,
+              "tables": 0,
+              "total": 6029312,
+              "used": 3127856
+            }
+          },
+          "relay": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 2,
+            "pd": 6033408
+          },
+          "relay_ui": {
+            "binary": "blink_window",
+            "caps": 273,
+            "epoch": 2,
+            "pd": 52162560,
+            "window": {
+              "age_us": 30349,
+              "anon": 10362880,
+              "code": 524288,
+              "external": 1503619,
+              "jem": null,
+              "pa": 12582912,
+              "physical": 6397952,
+              "self_pd": 52162560,
+              "tables": 0,
+              "total": 6430720,
+              "used": 4124872
+            }
+          },
+          "tasks": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 4,
+            "pd": 6033408
+          },
+          "tasks_ui": {
+            "binary": "blink_window",
+            "caps": 195,
+            "epoch": 4,
+            "pd": 39964672,
+            "window": {
+              "age_us": 619712,
+              "anon": 7753728,
+              "code": 524288,
+              "external": 320379,
+              "jem": null,
+              "pa": 6684672,
+              "physical": 6012928,
+              "self_pd": 39964672,
+              "tables": 0,
+              "total": 6029312,
+              "used": 2872760
+            }
+          },
+          "vault": {
+            "binary": "js_service",
+            "caps": 70,
+            "epoch": 1,
+            "pd": 5890048
+          }
+        },
+        "held": {
+          "desktop_notes": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 3,
+            "pd": 6033408
+          },
+          "desktop_notes_ui": {
+            "binary": "blink_window",
+            "caps": 138,
+            "epoch": 3,
+            "pd": 25448448,
+            "window": {
+              "age_us": 385341,
+              "anon": 5373952,
+              "code": 0,
+              "external": 13780,
+              "jem": null,
+              "pa": 2359296,
+              "physical": 2629632,
+              "self_pd": 25313280,
+              "tables": 0,
+              "total": 2883584,
+              "used": 1688584
+            }
+          },
+          "files": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 7,
+            "pd": 6033408
+          },
+          "files_ui": {
+            "binary": "blink_window",
+            "caps": 187,
+            "epoch": 7,
+            "pd": 37183488,
+            "window": {
+              "age_us": 397010,
+              "anon": 6320128,
+              "code": 262144,
+              "external": 320284,
+              "jem": null,
+              "pa": 6684672,
+              "physical": 3133440,
+              "self_pd": 37183488,
+              "tables": 0,
+              "total": 4333568,
+              "used": 2807152
+            }
+          },
+          "indexer": {
+            "binary": "js_service",
+            "caps": 71,
+            "epoch": 5,
+            "pd": 5890048
+          },
+          "monitor": {
+            "binary": "js_service",
+            "caps": 79,
+            "epoch": 8,
+            "pd": 6033408
+          },
+          "monitor_ui": {
+            "binary": "blink_window",
+            "caps": 217,
+            "epoch": 8,
+            "pd": 42172416,
+            "window": {
+              "age_us": 702831,
+              "anon": 10383360,
+              "code": 786432,
+              "external": 320483,
+              "jem": null,
+              "pa": 6946816,
+              "physical": 6144000,
+              "self_pd": 42172416,
+              "tables": 0,
+              "total": 6168576,
+              "used": 4269216
+            }
+          },
+          "notebook": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 6,
+            "pd": 6033408
+          },
+          "notebook_ui": {
+            "binary": "blink_window",
+            "caps": 189,
+            "epoch": 6,
+            "pd": 38588416,
+            "window": {
+              "age_us": 893585,
+              "anon": 6443008,
+              "code": 524288,
+              "external": 320405,
+              "jem": null,
+              "pa": 6684672,
+              "physical": 4313088,
+              "self_pd": 38588416,
+              "tables": 0,
+              "total": 4718592,
+              "used": 2862336
+            }
+          },
+          "relay": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 2,
+            "pd": 6033408
+          },
+          "relay_ui": {
+            "binary": "blink_window",
+            "caps": 273,
+            "epoch": 2,
+            "pd": 51261440,
+            "window": {
+              "age_us": 819812,
+              "anon": 10362880,
+              "code": 524288,
+              "external": 1503619,
+              "jem": null,
+              "pa": 12713984,
+              "physical": 6397952,
+              "self_pd": 51261440,
+              "tables": 0,
+              "total": 6430720,
+              "used": 4130152
+            }
+          },
+          "vault": {
+            "binary": "js_service",
+            "caps": 70,
+            "epoch": 1,
+            "pd": 5890048
+          }
+        },
+        "repeat": {
+          "desktop_notes": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 3,
+            "pd": 6033408
+          },
+          "desktop_notes_ui": {
+            "binary": "blink_window",
+            "caps": 138,
+            "epoch": 3,
+            "pd": 25448448,
+            "window": {
+              "age_us": 542469,
+              "anon": 5505024,
+              "code": 0,
+              "external": 13780,
+              "jem": null,
+              "pa": 2359296,
+              "physical": 2629632,
+              "self_pd": 25448448,
+              "tables": 0,
+              "total": 2883584,
+              "used": 1689384
+            }
+          },
+          "files": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 7,
+            "pd": 6033408
+          },
+          "files_ui": {
+            "binary": "blink_window",
+            "caps": 187,
+            "epoch": 7,
+            "pd": 37183488,
+            "window": {
+              "age_us": 557706,
+              "anon": 6320128,
+              "code": 262144,
+              "external": 320284,
+              "jem": null,
+              "pa": 6684672,
+              "physical": 3133440,
+              "self_pd": 37183488,
+              "tables": 0,
+              "total": 4333568,
+              "used": 2807152
+            }
+          },
+          "indexer": {
+            "binary": "js_service",
+            "caps": 71,
+            "epoch": 5,
+            "pd": 5890048
+          },
+          "monitor": {
+            "binary": "js_service",
+            "caps": 79,
+            "epoch": 8,
+            "pd": 6033408
+          },
+          "monitor_ui": {
+            "binary": "blink_window",
+            "caps": 218,
+            "epoch": 8,
+            "pd": 41095168,
+            "window": {
+              "age_us": 860342,
+              "anon": 9203712,
+              "code": 786432,
+              "external": 320504,
+              "jem": null,
+              "pa": 7077888,
+              "physical": 4849664,
+              "self_pd": 41095168,
+              "tables": 0,
+              "total": 5382144,
+              "used": 3847368
+            }
+          },
+          "notebook": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 6,
+            "pd": 6033408
+          },
+          "notebook_ui": {
+            "binary": "blink_window",
+            "caps": 189,
+            "epoch": 6,
+            "pd": 38588416,
+            "window": {
+              "age_us": 55201,
+              "anon": 6443008,
+              "code": 524288,
+              "external": 320405,
+              "jem": null,
+              "pa": 6684672,
+              "physical": 3145728,
+              "self_pd": 38588416,
+              "tables": 0,
+              "total": 4718592,
+              "used": 2850616
+            }
+          },
+          "relay": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 2,
+            "pd": 6033408
+          },
+          "relay_ui": {
+            "binary": "blink_window",
+            "caps": 273,
+            "epoch": 2,
+            "pd": 51261440,
+            "window": {
+              "age_us": 978855,
+              "anon": 10362880,
+              "code": 524288,
+              "external": 1503619,
+              "jem": null,
+              "pa": 12713984,
+              "physical": 6397952,
+              "self_pd": 51261440,
+              "tables": 0,
+              "total": 6430720,
+              "used": 4135912
+            }
+          },
+          "tasks": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 9,
+            "pd": 6033408
+          },
+          "tasks_ui": {
+            "binary": "blink_window",
+            "caps": 194,
+            "epoch": 9,
+            "pd": 38932480,
+            "window": {
+              "age_us": 933283,
+              "anon": 7753728,
+              "code": 524288,
+              "external": 320377,
+              "jem": null,
+              "pa": 6684672,
+              "physical": 6012928,
+              "self_pd": 38932480,
+              "tables": 0,
+              "total": 6029312,
+              "used": 2866568
+            }
+          },
+          "vault": {
+            "binary": "js_service",
+            "caps": 70,
+            "epoch": 1,
+            "pd": 5890048
+          }
+        }
+      }
+    },
+    "slab59b": {
+      "actions_us": {
+        "key": [
+          27813,
+          76393
+        ],
+        "pointer": [
+          896839,
+          940323
+        ]
+      },
+      "launches": [
+        {
+          "app": "relay",
+          "epoch": 2,
+          "frame_us": 1560784,
+          "worker_us": 1063905
+        },
+        {
+          "app": "desktop_notes",
+          "epoch": 3,
+          "frame_us": 2087437,
+          "worker_us": 1578005
+        },
+        {
+          "app": "tasks",
+          "epoch": 4,
+          "frame_us": 1506424,
+          "worker_us": 657363
+        },
+        {
+          "app": "notebook",
+          "epoch": 6,
+          "frame_us": 4221053,
+          "worker_us": 829584
+        },
+        {
+          "app": "files",
+          "epoch": 7,
+          "frame_us": 4141418,
+          "worker_us": 905835
+        },
+        {
+          "app": "monitor",
+          "epoch": 8,
+          "frame_us": 3137012,
+          "worker_us": 1302551
+        },
+        {
+          "app": "tasks",
+          "epoch": 9,
+          "frame_us": 2895616,
+          "worker_us": 1165181
+        }
+      ],
+      "samples": {
+        "full": {
+          "desktop_notes": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 3,
+            "pd": 6033408
+          },
+          "desktop_notes_ui": {
+            "binary": "blink_window",
+            "caps": 137,
+            "epoch": 3,
+            "pd": 25313280,
+            "window": {
+              "age_us": 548220,
+              "anon": 5373952,
+              "code": 0,
+              "external": 13780,
+              "jem": null,
+              "pa": 2359296,
+              "physical": 2629632,
+              "self_pd": 25313280,
+              "tables": 0,
+              "total": 2883584,
+              "used": 1688584
+            }
+          },
+          "files": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 7,
+            "pd": 6033408
+          },
+          "files_ui": {
+            "binary": "blink_window",
+            "caps": 193,
+            "epoch": 7,
+            "pd": 38744064,
+            "window": {
+              "age_us": 489195,
+              "anon": 7630848,
+              "code": 524288,
+              "external": 320338,
+              "jem": null,
+              "pa": 6684672,
+              "physical": 5701632,
+              "self_pd": 38744064,
+              "tables": 0,
+              "total": 5906432,
+              "used": 3213016
+            }
+          },
+          "indexer": {
+            "binary": "js_service",
+            "caps": 71,
+            "epoch": 5,
+            "pd": 5890048
+          },
+          "monitor": {
+            "binary": "js_service",
+            "caps": 79,
+            "epoch": 8,
+            "pd": 6033408
+          },
+          "monitor_ui": {
+            "binary": "blink_window",
+            "caps": 210,
+            "epoch": 8,
+            "pd": 41164800,
+            "window": {
+              "age_us": 424109,
+              "anon": 9465856,
+              "code": 786432,
+              "external": 320459,
+              "jem": null,
+              "pa": 6946816,
+              "physical": 6930432,
+              "self_pd": 41164800,
+              "tables": 0,
+              "total": 6955008,
+              "used": 3996408
+            }
+          },
+          "notebook": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 6,
+            "pd": 6033408
+          },
+          "notebook_ui": {
+            "binary": "blink_window",
+            "caps": 196,
+            "epoch": 6,
+            "pd": 40230912,
+            "window": {
+              "age_us": 722008,
+              "anon": 8015872,
+              "code": 524288,
+              "external": 320499,
+              "jem": null,
+              "pa": 6684672,
+              "physical": 5226496,
+              "self_pd": 40230912,
+              "tables": 0,
+              "total": 5242880,
+              "used": 3111112
+            }
+          },
+          "relay": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 2,
+            "pd": 6033408
+          },
+          "relay_ui": {
+            "binary": "blink_window",
+            "caps": 272,
+            "epoch": 2,
+            "pd": 51007488,
+            "window": {
+              "age_us": 677775,
+              "anon": 10100736,
+              "code": 524288,
+              "external": 1503619,
+              "jem": null,
+              "pa": 12713984,
+              "physical": 6152192,
+              "self_pd": 51007488,
+              "tables": 0,
+              "total": 6168576,
+              "used": 4128936
+            }
+          },
+          "tasks": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 4,
+            "pd": 6033408
+          },
+          "tasks_ui": {
+            "binary": "blink_window",
+            "caps": 189,
+            "epoch": 4,
+            "pd": 37822464,
+            "window": {
+              "age_us": 194402,
+              "anon": 6705152,
+              "code": 524288,
+              "external": 320314,
+              "jem": null,
+              "pa": 6684672,
+              "physical": 4743168,
+              "self_pd": 37822464,
+              "tables": 0,
+              "total": 4980736,
+              "used": 2689376
+            }
+          },
+          "vault": {
+            "binary": "js_service",
+            "caps": 70,
+            "epoch": 1,
+            "pd": 5890048
+          }
+        },
+        "held": {
+          "desktop_notes": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 3,
+            "pd": 6033408
+          },
+          "desktop_notes_ui": {
+            "binary": "blink_window",
+            "caps": 139,
+            "epoch": 3,
+            "pd": 26087424,
+            "window": {
+              "age_us": 383711,
+              "anon": 5505024,
+              "code": 0,
+              "external": 13780,
+              "jem": null,
+              "pa": 2359296,
+              "physical": 2629632,
+              "self_pd": 25448448,
+              "tables": 0,
+              "total": 2883584,
+              "used": 1689384
+            }
+          },
+          "files": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 7,
+            "pd": 6033408
+          },
+          "files_ui": {
+            "binary": "blink_window",
+            "caps": 189,
+            "epoch": 7,
+            "pd": 37707776,
+            "window": {
+              "age_us": 653745,
+              "anon": 6582272,
+              "code": 524288,
+              "external": 320284,
+              "jem": null,
+              "pa": 6684672,
+              "physical": 4841472,
+              "self_pd": 37707776,
+              "tables": 0,
+              "total": 4857856,
+              "used": 2816352
+            }
+          },
+          "indexer": {
+            "binary": "js_service",
+            "caps": 71,
+            "epoch": 5,
+            "pd": 5890048
+          },
+          "monitor": {
+            "binary": "js_service",
+            "caps": 79,
+            "epoch": 8,
+            "pd": 6033408
+          },
+          "monitor_ui": {
+            "binary": "blink_window",
+            "caps": 216,
+            "epoch": 8,
+            "pd": 41906176,
+            "window": {
+              "age_us": 574585,
+              "anon": 10121216,
+              "code": 786432,
+              "external": 320487,
+              "jem": null,
+              "pa": 6946816,
+              "physical": 5881856,
+              "self_pd": 41906176,
+              "tables": 0,
+              "total": 5906432,
+              "used": 4332104
+            }
+          },
+          "notebook": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 6,
+            "pd": 6033408
+          },
+          "notebook_ui": {
+            "binary": "blink_window",
+            "caps": 189,
+            "epoch": 6,
+            "pd": 38596608,
+            "window": {
+              "age_us": 894206,
+              "anon": 6443008,
+              "code": 524288,
+              "external": 320403,
+              "jem": null,
+              "pa": 6684672,
+              "physical": 3477504,
+              "self_pd": 38596608,
+              "tables": 0,
+              "total": 4718592,
+              "used": 2861192
+            }
+          },
+          "relay": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 2,
+            "pd": 6033408
+          },
+          "relay_ui": {
+            "binary": "blink_window",
+            "caps": 272,
+            "epoch": 2,
+            "pd": 51007488,
+            "window": {
+              "age_us": 742511,
+              "anon": 10100736,
+              "code": 524288,
+              "external": 1503619,
+              "jem": null,
+              "pa": 12713984,
+              "physical": 6152192,
+              "self_pd": 51007488,
+              "tables": 0,
+              "total": 6168576,
+              "used": 4134696
+            }
+          },
+          "vault": {
+            "binary": "js_service",
+            "caps": 70,
+            "epoch": 1,
+            "pd": 5890048
+          }
+        },
+        "repeat": {
+          "desktop_notes": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 3,
+            "pd": 6033408
+          },
+          "desktop_notes_ui": {
+            "binary": "blink_window",
+            "caps": 138,
+            "epoch": 3,
+            "pd": 25448448,
+            "window": {
+              "age_us": 715263,
+              "anon": 5505024,
+              "code": 0,
+              "external": 13780,
+              "jem": null,
+              "pa": 2359296,
+              "physical": 2629632,
+              "self_pd": 25448448,
+              "tables": 0,
+              "total": 2883584,
+              "used": 1689384
+            }
+          },
+          "files": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 7,
+            "pd": 6033408
+          },
+          "files_ui": {
+            "binary": "blink_window",
+            "caps": 189,
+            "epoch": 7,
+            "pd": 37707776,
+            "window": {
+              "age_us": 646838,
+              "anon": 6582272,
+              "code": 524288,
+              "external": 320284,
+              "jem": null,
+              "pa": 6684672,
+              "physical": 4841472,
+              "self_pd": 37707776,
+              "tables": 0,
+              "total": 4857856,
+              "used": 2816352
+            }
+          },
+          "indexer": {
+            "binary": "js_service",
+            "caps": 71,
+            "epoch": 5,
+            "pd": 5890048
+          },
+          "monitor": {
+            "binary": "js_service",
+            "caps": 79,
+            "epoch": 8,
+            "pd": 6033408
+          },
+          "monitor_ui": {
+            "binary": "blink_window",
+            "caps": 224,
+            "epoch": 8,
+            "pd": 43302912,
+            "window": {
+              "age_us": 580530,
+              "anon": 9203712,
+              "code": 786432,
+              "external": 320539,
+              "jem": null,
+              "pa": 7208960,
+              "physical": 5103616,
+              "self_pd": 41222144,
+              "tables": 0,
+              "total": 5382144,
+              "used": 4307592
+            }
+          },
+          "notebook": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 6,
+            "pd": 6033408
+          },
+          "notebook_ui": {
+            "binary": "blink_window",
+            "caps": 189,
+            "epoch": 6,
+            "pd": 38596608,
+            "window": {
+              "age_us": 879176,
+              "anon": 6443008,
+              "code": 524288,
+              "external": 320409,
+              "jem": null,
+              "pa": 6684672,
+              "physical": 3731456,
+              "self_pd": 38596608,
+              "tables": 0,
+              "total": 4718592,
+              "used": 2867688
+            }
+          },
+          "relay": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 2,
+            "pd": 6033408
+          },
+          "relay_ui": {
+            "binary": "blink_window",
+            "caps": 272,
+            "epoch": 2,
+            "pd": 51007488,
+            "window": {
+              "age_us": 833542,
+              "anon": 10100736,
+              "code": 524288,
+              "external": 1503619,
+              "jem": null,
+              "pa": 12713984,
+              "physical": 6152192,
+              "self_pd": 51007488,
+              "tables": 0,
+              "total": 6168576,
+              "used": 4141896
+            }
+          },
+          "tasks": {
+            "binary": "js_service",
+            "caps": 80,
+            "epoch": 9,
+            "pd": 6033408
+          },
+          "tasks_ui": {
+            "binary": "blink_window",
+            "caps": 194,
+            "epoch": 9,
+            "pd": 38932480,
+            "window": {
+              "age_us": 946340,
+              "anon": 7753728,
+              "code": 524288,
+              "external": 320377,
+              "jem": null,
+              "pa": 6684672,
+              "physical": 6012928,
+              "self_pd": 38932480,
+              "tables": 0,
+              "total": 6029312,
+              "used": 2875784
+            }
+          },
+          "vault": {
+            "binary": "js_service",
+            "caps": 70,
+            "epoch": 1,
+            "pd": 5890048
+          }
+        }
+      }
+    }
+  },
+  "sha256": {
+    "control.js": "4ebabd88116390b7def9b06903ecd075c2cfef7880f8879375f59c41a1fbdad1",
+    "jem.so": "41569c965fe27b8a84a19b2ef5468f7a4b2c8c5b05aeb2ee2f5064a030a73217",
+    "renderer": "a858ef83d3bb47173fb713945d04a84e4df95a7706381c439706cc81b1e577bf",
+    "slab.so": "d774067ffce3f4989d695db459ac2e8381f8cfa5b35e9e8548d5a0aca54b1c23",
+    "view.js": "671aae453d2275f906eefab77a564adc1aca44579b106ad7f7a9ccb5d9a8607d"
+  }
+}

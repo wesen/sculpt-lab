@@ -1,0 +1,715 @@
+{
+  "both59": {
+    "after_minus_full": 1339392,
+    "capacity": {
+      "desktop_notes_ui": {
+        "active": 2035712,
+        "age_us": 502831,
+        "allocated": 1736480,
+        "ctl": 1,
+        "fleet_pd": 33763328,
+        "mapped": 9924608,
+        "pd": 33763328,
+        "reserved": 1085440,
+        "retain": 1
+      },
+      "files_ui": {
+        "active": 2101248,
+        "age_us": 544654,
+        "allocated": 1814760,
+        "ctl": 1,
+        "fleet_pd": 48242688,
+        "mapped": 8392704,
+        "pd": 48242688,
+        "reserved": 5763072,
+        "retain": 1
+      },
+      "monitor_ui": {
+        "active": 2277376,
+        "age_us": 942582,
+        "allocated": 1968568,
+        "ctl": 1,
+        "fleet_pd": 52494336,
+        "mapped": 8847360,
+        "pd": 52363264,
+        "reserved": 5308416,
+        "retain": 1
+      },
+      "notebook_ui": {
+        "active": 2084864,
+        "age_us": 440156,
+        "allocated": 1813744,
+        "ctl": 1,
+        "fleet_pd": 48570368,
+        "mapped": 8376320,
+        "pd": 48570368,
+        "reserved": 5779456,
+        "retain": 1
+      },
+      "relay_ui": {
+        "active": 2756608,
+        "age_us": 649863,
+        "allocated": 2378040,
+        "ctl": 1,
+        "fleet_pd": 59154432,
+        "mapped": 9236480,
+        "pd": 59154432,
+        "reserved": 1773568,
+        "retain": 1
+      },
+      "tasks_ui": {
+        "active": 1982464,
+        "age_us": 838962,
+        "allocated": 1655080,
+        "ctl": 1,
+        "fleet_pd": 48017408,
+        "mapped": 8273920,
+        "pd": 48017408,
+        "reserved": 5881856,
+        "retain": 1
+      }
+    },
+    "populations": {
+      "full": {
+        "blink_window": {
+          "caps": 1645,
+          "pd": 290242560
+        },
+        "js_service": {
+          "caps": 620,
+          "pd": 47980544
+        }
+      },
+      "held": {
+        "blink_window": {
+          "caps": 1396,
+          "pd": 243150848
+        },
+        "js_service": {
+          "caps": 540,
+          "pd": 41947136
+        }
+      },
+      "repeat": {
+        "blink_window": {
+          "caps": 1657,
+          "pd": 291581952
+        },
+        "js_service": {
+          "caps": 620,
+          "pd": 47980544
+        }
+      }
+    },
+    "stop": 53125120,
+    "survivor_change": {
+      "desktop_notes": 0,
+      "desktop_notes_ui": 131072,
+      "files": 0,
+      "files_ui": 0,
+      "indexer": 0,
+      "monitor": 0,
+      "monitor_ui": 794624,
+      "notebook": 0,
+      "notebook_ui": 0,
+      "relay": 0,
+      "relay_ui": 0,
+      "vault": 0
+    },
+    "task_pair": 54050816
+  },
+  "buffer53": {
+    "fleet": 445956096,
+    "views": 320217088,
+    "workers": 125739008
+  },
+  "control59": {
+    "after_minus_full": -180224,
+    "capacity": {
+      "desktop_notes_ui": {
+        "active": 2035712,
+        "age_us": 478445,
+        "allocated": 1735744,
+        "ctl": 1,
+        "fleet_pd": 35545088,
+        "mapped": 9895936,
+        "pd": 35545088,
+        "reserved": 1114112,
+        "retain": 1
+      },
+      "files_ui": {
+        "active": 2048000,
+        "age_us": 341389,
+        "allocated": 1776248,
+        "ctl": 1,
+        "fleet_pd": 51138560,
+        "mapped": 8359936,
+        "pd": 51138560,
+        "reserved": 5795840,
+        "retain": 1
+      },
+      "monitor_ui": {
+        "active": 2220032,
+        "age_us": 38338,
+        "allocated": 1948280,
+        "ctl": 1,
+        "fleet_pd": 51732480,
+        "mapped": 9482240,
+        "pd": 51732480,
+        "reserved": 4673536,
+        "retain": 1
+      },
+      "notebook_ui": {
+        "active": 2084864,
+        "age_us": 929282,
+        "allocated": 1812576,
+        "ctl": 1,
+        "fleet_pd": 50229248,
+        "mapped": 8388608,
+        "pd": 50229248,
+        "reserved": 5767168,
+        "retain": 1
+      },
+      "relay_ui": {
+        "active": 3403776,
+        "age_us": 847662,
+        "allocated": 3008256,
+        "ctl": 1,
+        "fleet_pd": 62132224,
+        "mapped": 9719808,
+        "pd": 61607936,
+        "reserved": 1290240,
+        "retain": 1
+      },
+      "tasks_ui": {
+        "active": 1855488,
+        "age_us": 5745,
+        "allocated": 1485496,
+        "ctl": 1,
+        "fleet_pd": 48664576,
+        "mapped": 8273920,
+        "pd": 48664576,
+        "reserved": 5881856,
+        "retain": 1
+      }
+    },
+    "populations": {
+      "full": {
+        "blink_window": {
+          "caps": 924,
+          "pd": 299442176
+        },
+        "js_service": {
+          "caps": 620,
+          "pd": 47980544
+        }
+      },
+      "held": {
+        "blink_window": {
+          "caps": 776,
+          "pd": 247767040
+        },
+        "js_service": {
+          "caps": 540,
+          "pd": 41947136
+        }
+      },
+      "repeat": {
+        "blink_window": {
+          "caps": 935,
+          "pd": 299261952
+        },
+        "js_service": {
+          "caps": 620,
+          "pd": 47980544
+        }
+      }
+    },
+    "stop": 57708544,
+    "survivor_change": {
+      "desktop_notes": 0,
+      "desktop_notes_ui": 135168,
+      "files": 0,
+      "files_ui": -1490944,
+      "indexer": 0,
+      "monitor": 0,
+      "monitor_ui": 942080,
+      "notebook": 0,
+      "notebook_ui": -1564672,
+      "relay": 0,
+      "relay_ui": -1032192,
+      "vault": 0
+    },
+    "task_pair": 54697984
+  },
+  "ctrl54": {
+    "fleet": 453840896,
+    "views": 328101888,
+    "workers": 125739008
+  },
+  "data59": {
+    "after_minus_full": 954368,
+    "capacity": {
+      "desktop_notes_ui": {
+        "active": 2035712,
+        "age_us": 578442,
+        "allocated": 1736480,
+        "ctl": 1,
+        "fleet_pd": 35045376,
+        "mapped": 8716288,
+        "pd": 35045376,
+        "reserved": 2293760,
+        "retain": 1
+      },
+      "files_ui": {
+        "active": 2101248,
+        "age_us": 258128,
+        "allocated": 1827144,
+        "ctl": 1,
+        "fleet_pd": 50724864,
+        "mapped": 8421376,
+        "pd": 50724864,
+        "reserved": 5734400,
+        "retain": 1
+      },
+      "monitor_ui": {
+        "active": 2224128,
+        "age_us": 495955,
+        "allocated": 1962616,
+        "ctl": 1,
+        "fleet_pd": 52580352,
+        "mapped": 9543680,
+        "pd": 52580352,
+        "reserved": 4612096,
+        "retain": 1
+      },
+      "notebook_ui": {
+        "active": 2084864,
+        "age_us": 345940,
+        "allocated": 1822784,
+        "ctl": 1,
+        "fleet_pd": 50790400,
+        "mapped": 8400896,
+        "pd": 50790400,
+        "reserved": 5754880,
+        "retain": 1
+      },
+      "relay_ui": {
+        "active": 2764800,
+        "age_us": 86690,
+        "allocated": 2401560,
+        "ctl": 1,
+        "fleet_pd": 63676416,
+        "mapped": 9105408,
+        "pd": 63676416,
+        "reserved": 5050368,
+        "retain": 1
+      },
+      "tasks_ui": {
+        "active": 1855488,
+        "age_us": 975103,
+        "allocated": 1485016,
+        "ctl": 1,
+        "fleet_pd": 48123904,
+        "mapped": 8232960,
+        "pd": 48123904,
+        "reserved": 5922816,
+        "retain": 1
+      }
+    },
+    "populations": {
+      "full": {
+        "blink_window": {
+          "caps": 1392,
+          "pd": 300941312
+        },
+        "js_service": {
+          "caps": 620,
+          "pd": 47980544
+        }
+      },
+      "held": {
+        "blink_window": {
+          "caps": 1176,
+          "pd": 252071936
+        },
+        "js_service": {
+          "caps": 540,
+          "pd": 41947136
+        }
+      },
+      "repeat": {
+        "blink_window": {
+          "caps": 1409,
+          "pd": 301895680
+        },
+        "js_service": {
+          "caps": 620,
+          "pd": 47980544
+        }
+      }
+    },
+    "stop": 54902784,
+    "survivor_change": {
+      "desktop_notes": 0,
+      "desktop_notes_ui": 135168,
+      "files": 0,
+      "files_ui": 0,
+      "indexer": 0,
+      "monitor": 0,
+      "monitor_ui": 688128,
+      "notebook": 0,
+      "notebook_ui": -1568768,
+      "relay": 0,
+      "relay_ui": 0,
+      "vault": 0
+    },
+    "task_pair": 54157312
+  },
+  "direct53": {
+    "fleet": 535699456,
+    "views": 409960448,
+    "workers": 125739008
+  },
+  "eager52": {
+    "fleet": 1153691648,
+    "views": 886525952,
+    "workers": 267165696
+  },
+  "final53": {
+    "fleet": 432967680,
+    "views": 307179520,
+    "workers": 125788160
+  },
+  "fine59": {
+    "after_minus_full": 282624,
+    "capacity": {
+      "desktop_notes_ui": {
+        "active": 2035712,
+        "age_us": 779678,
+        "allocated": 1735520,
+        "ctl": 1,
+        "fleet_pd": 34258944,
+        "mapped": 9801728,
+        "pd": 34258944,
+        "reserved": 1208320,
+        "retain": 1
+      },
+      "files_ui": {
+        "active": 2048000,
+        "age_us": 346262,
+        "allocated": 1765736,
+        "ctl": 1,
+        "fleet_pd": 48959488,
+        "mapped": 8339456,
+        "pd": 48959488,
+        "reserved": 5816320,
+        "retain": 1
+      },
+      "monitor_ui": {
+        "active": 3092480,
+        "age_us": 180357,
+        "allocated": 2739984,
+        "ctl": 1,
+        "fleet_pd": 51179520,
+        "mapped": 9510912,
+        "pd": 51179520,
+        "reserved": 4644864,
+        "retain": 1
+      },
+      "notebook_ui": {
+        "active": 2084864,
+        "age_us": 306722,
+        "allocated": 1811888,
+        "ctl": 1,
+        "fleet_pd": 48816128,
+        "mapped": 8376320,
+        "pd": 48816128,
+        "reserved": 5779456,
+        "retain": 1
+      },
+      "relay_ui": {
+        "active": 2764800,
+        "age_us": 891905,
+        "allocated": 2401576,
+        "ctl": 1,
+        "fleet_pd": 59731968,
+        "mapped": 9187328,
+        "pd": 59731968,
+        "reserved": 1822720,
+        "retain": 1
+      },
+      "tasks_ui": {
+        "active": 1851392,
+        "age_us": 509369,
+        "allocated": 1499464,
+        "ctl": 1,
+        "fleet_pd": 47316992,
+        "mapped": 8290304,
+        "pd": 47316992,
+        "reserved": 5865472,
+        "retain": 1
+      }
+    },
+    "populations": {
+      "full": {
+        "blink_window": {
+          "caps": 1166,
+          "pd": 290263040
+        },
+        "js_service": {
+          "caps": 620,
+          "pd": 47980544
+        }
+      },
+      "held": {
+        "blink_window": {
+          "caps": 977,
+          "pd": 240373760
+        },
+        "js_service": {
+          "caps": 540,
+          "pd": 41947136
+        }
+      },
+      "repeat": {
+        "blink_window": {
+          "caps": 1176,
+          "pd": 290545664
+        },
+        "js_service": {
+          "caps": 620,
+          "pd": 47980544
+        }
+      }
+    },
+    "stop": 55922688,
+    "survivor_change": {
+      "desktop_notes": 0,
+      "desktop_notes_ui": 0,
+      "files": 0,
+      "files_ui": -1822720,
+      "indexer": 0,
+      "monitor": 0,
+      "monitor_ui": 544768,
+      "notebook": 0,
+      "notebook_ui": -1294336,
+      "relay": 0,
+      "relay_ui": 0,
+      "vault": 0
+    },
+    "task_pair": 53350400
+  },
+  "low53": {
+    "fleet": 429805568,
+    "views": 304066560,
+    "workers": 125739008
+  },
+  "manual59": {
+    "notes": {
+      "before": {
+        "active": 1884160,
+        "allocated": 1557720,
+        "ctl": 1,
+        "mapped": 9830400,
+        "pd": 33722368,
+        "reserved": 1179648,
+        "retain": 1
+      },
+      "collect": {
+        "active": 1855488,
+        "allocated": 1523456,
+        "ctl": 1,
+        "mapped": 8323072,
+        "pd": 35815424,
+        "reserved": 2686976,
+        "retain": 1
+      },
+      "purge": {
+        "active": 1855488,
+        "allocated": 1523456,
+        "ctl": 1,
+        "mapped": 8323072,
+        "pd": 35815424,
+        "reserved": 2686976,
+        "retain": 1
+      }
+    }
+  },
+  "native55": {
+    "allocated": 11341256,
+    "allocator": 78643200,
+    "anon": 48472064,
+    "code": 2621440,
+    "elf": 73334784,
+    "live": 322473984,
+    "partition": 49283072,
+    "pd": 326418432,
+    "raster": 17473536,
+    "remainder": 56590336,
+    "used": 19031320
+  },
+  "purge59": {
+    "after_minus_full": 2711552,
+    "capacity": {
+      "desktop_notes_ui": {
+        "active": 2011136,
+        "age_us": 780862,
+        "allocated": 1709504,
+        "ctl": 1,
+        "fleet_pd": 36339712,
+        "mapped": 9863168,
+        "pd": 36339712,
+        "reserved": 1146880,
+        "retain": 1
+      },
+      "files_ui": {
+        "active": 1929216,
+        "age_us": 50684,
+        "allocated": 1623456,
+        "ctl": 1,
+        "fleet_pd": 48250880,
+        "mapped": 8220672,
+        "pd": 48250880,
+        "reserved": 5935104,
+        "retain": 1
+      },
+      "monitor_ui": {
+        "active": 2932736,
+        "age_us": 382098,
+        "allocated": 2597240,
+        "ctl": 1,
+        "fleet_pd": 49938432,
+        "mapped": 9371648,
+        "pd": 49938432,
+        "reserved": 4784128,
+        "retain": 1
+      },
+      "notebook_ui": {
+        "active": 1949696,
+        "age_us": 511864,
+        "allocated": 1660952,
+        "ctl": 1,
+        "fleet_pd": 47587328,
+        "mapped": 8253440,
+        "pd": 47587328,
+        "reserved": 5902336,
+        "retain": 1
+      },
+      "relay_ui": {
+        "active": 2789376,
+        "age_us": 862598,
+        "allocated": 2406536,
+        "ctl": 1,
+        "fleet_pd": 59305984,
+        "mapped": 9101312,
+        "pd": 59305984,
+        "reserved": 1908736,
+        "retain": 1
+      },
+      "tasks_ui": {
+        "active": 1851392,
+        "age_us": 345864,
+        "allocated": 1501784,
+        "ctl": 1,
+        "fleet_pd": 46989312,
+        "mapped": 8142848,
+        "pd": 46989312,
+        "reserved": 6012928,
+        "retain": 1
+      }
+    },
+    "notes": {
+      "before": {
+        "active": 1871872,
+        "allocated": 1555912,
+        "ctl": 1,
+        "mapped": 9826304,
+        "pd": 33722368,
+        "reserved": 1183744,
+        "retain": 1
+      },
+      "collect": {
+        "active": 1855488,
+        "allocated": 1522032,
+        "ctl": 1,
+        "mapped": 8384512,
+        "pd": 35815424,
+        "reserved": 2625536,
+        "retain": 1
+      },
+      "purge": {
+        "active": 1855488,
+        "allocated": 1522032,
+        "ctl": 1,
+        "mapped": 8384512,
+        "pd": 35815424,
+        "reserved": 2625536,
+        "retain": 1
+      }
+    },
+    "populations": {
+      "full": {
+        "blink_window": {
+          "caps": 1155,
+          "pd": 288411648
+        },
+        "js_service": {
+          "caps": 620,
+          "pd": 47980544
+        }
+      },
+      "held": {
+        "blink_window": {
+          "caps": 980,
+          "pd": 242798592
+        },
+        "js_service": {
+          "caps": 540,
+          "pd": 41947136
+        }
+      },
+      "repeat": {
+        "blink_window": {
+          "caps": 1171,
+          "pd": 291123200
+        },
+        "js_service": {
+          "caps": 620,
+          "pd": 47980544
+        }
+      }
+    },
+    "stop": 51646464,
+    "survivor_change": {
+      "desktop_notes": 0,
+      "desktop_notes_ui": 0,
+      "files": 0,
+      "files_ui": 0,
+      "indexer": 0,
+      "monitor": 0,
+      "monitor_ui": 1376256,
+      "notebook": 0,
+      "notebook_ui": 0,
+      "relay": 0,
+      "relay_ui": 0,
+      "vault": 0
+    },
+    "task_pair": 53022720
+  },
+  "release52": {
+    "fleet": 759726080,
+    "views": 492531712,
+    "workers": 267194368
+  },
+  "slab54": {
+    "fleet": 369557504,
+    "views": 321576960,
+    "workers": 47980544
+  },
+  "sparse52": {
+    "fleet": 758960128,
+    "views": 491794432,
+    "workers": 267165696
+  }
+}
