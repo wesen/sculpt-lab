@@ -1,0 +1,2 @@
+ELF56 purge59.blink_window loads (16777216, 132112556, 132112556) (148893696, 3279396, 4770352) tables 402653184 4132864
+RW bytes including rounding, original and candidate 8855552 4771840

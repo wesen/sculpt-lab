@@ -1,0 +1,11 @@
+ADTIME 1 reset=0 calls=1789 walk=149927861 elapsed=1358846802 coarse=0
+ADMODE periodic=0 pulses=4
+ADTIME 2 reset=1 calls=1789 walk=231024445 elapsed=1146205118 coarse=0
+ADMODE periodic=0 pulses=4
+ADMODE periodic=0 pulses=16
+ADMODE periodic=1 pulses=16
+ADTIME 3 reset=1 calls=1789 walk=159167395 elapsed=160925239 coarse=0
+ADMODE periodic=0 pulses=16
+key 318 66954
+pointer 1278055 1339118
+PASS

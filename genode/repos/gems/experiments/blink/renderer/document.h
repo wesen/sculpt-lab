@@ -40,6 +40,10 @@ void blink_pump(void);
 #ifdef FLEET_HEAP
 struct Fleet_heap_sample;
 int blink_heap_sample(struct Fleet_heap_sample *);
+#ifdef FLEET_PRESSURE
+int blink_low_memory(void);
+void blink_reclaim(void);
+#endif
 #endif
 /* Writable XRGB8888 buffer, width and height as supplied to blink_start(). */
 int blink_paint(void *pixels, size_t stride_bytes);

@@ -20,7 +20,11 @@ constexpr unsigned long PAGE = 4096, SUPER = 2UL << 20, POOL = 512UL << 20;
 /* Keep PA's virtual superpage layout independent of RAM allocation.
  * Four chunks per superpage cost at most 1,024 backing caps in a 512 MiB
  * pool. The Studio client retains about 1,398 slots after bootstrap. */
-#ifdef BLINK_WINDOW_POOL
+#ifdef FLEET_FINE_PA
+/* Bounded desktop experiment. The full 512 MiB pool at this granularity
+   exceeds the desktop cap budget. Keep the normal build at 512 KiB. */
+constexpr unsigned long CHUNK = SUPER / 16;
+#elif defined(BLINK_WINDOW_POOL)
 constexpr unsigned long CHUNK = SUPER / 4;
 #else
 constexpr unsigned long CHUNK = SUPER;
@@ -44,6 +48,7 @@ struct Pool : Noncopyable
      * suffix or an interior page without disturbing other threads' pages. */
     Bit_array<PAGES> mapped { };
     Ram_dataspace_capability backing[POOL / CHUNK] { };
+    size_t returned = 0;
     bool active = false;
 
     explicit Pool(Env &env)
@@ -97,6 +102,7 @@ struct Pool : Noncopyable
             auto &ds = backing[i];
             if (ds.valid() && mapped.get(i * PER_CHUNK, PER_CHUNK) == false) {
                 pd.free_ram(ds);
+                returned+=CHUNK;
                 ds = Ram_dataspace_capability { };
             }
         }
@@ -181,11 +187,22 @@ void report_chromium_pool()
         auto &s = code_state();
         Mutex::Guard guard(s.mutex);
         Genode::log("CODE_BACKED ",s.range.constructed() ? s.range->backed : 0UL);
+#ifdef FLEET_DATA
+        if (s.data.constructed()) {
+            auto const &d=*s.data;
+            log("DATA59 count=",d.count," reserved=",d.reserved," mapped=",d.mapped,
+                " backed=",d.backed," returned=",d.returned," frees=",d.frees,
+                " decommits=",d.decommits);
+        }
+#endif
     }
 #endif
     unsigned chunks = 0, supers = 0;
     if (locked(false, [&] (Constructible<Pool> &pool) {
         if (!pool.constructed() || !pool->active) return false;
+#ifdef FLEET_RECLAIM
+        log("RET59 pa=",pool->returned," unit=",CHUNK);
+#endif
         for (size_t i = 0; i < POOL / CHUNK; ++i)
             if (pool->backing[i].valid()) ++chunks;
         for (size_t i = 0; i < PAGES; i += SUPER / PAGE)
@@ -246,3 +263,7 @@ extern "C" int genode_pa_release(unsigned long address, unsigned long length)
         return 1;
     });
 }
+
+#ifdef FLEET_RECLAIM_TEST
+#include "reclaim_test.h"
+#endif

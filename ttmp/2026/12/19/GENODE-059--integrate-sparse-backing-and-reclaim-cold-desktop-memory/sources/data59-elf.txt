@@ -1,0 +1,2 @@
+ELF56 data59.blink_window loads (16777216, 132116924, 132116924) (148897792, 3279396, 4894512) tables 402653184 4132864
+RW bytes including rounding, original and candidate 8855552 4894720

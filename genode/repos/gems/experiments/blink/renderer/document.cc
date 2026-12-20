@@ -3,6 +3,9 @@
 #include "document.h"
 #ifdef FLEET_HEAP
 #include "fleet_heap_sample.h"
+#ifdef FLEET_PRESSURE
+#include "partition_alloc/memory_reclaimer.h"
+#endif
 #endif
 
 #include <algorithm>
@@ -359,6 +362,23 @@ extern "C" void blink_pump() {
 }
 
 #ifdef FLEET_HEAP
+#ifdef FLEET_PRESSURE
+extern "C" int blink_low_memory() {
+  if (!app || app->main_world.IsEmpty())
+    return 0;
+  auto* state = ToScriptStateForMainWorld(app->frame.Get());
+  if (!state || !state->ContextIsValid())
+    return 0;
+  ScriptState::Scope scope(state);
+  state->GetIsolate()->LowMemoryNotification();
+  return 1;
+}
+
+extern "C" void blink_reclaim() {
+  partition_alloc::MemoryReclaimer::Instance()->ReclaimAll();
+}
+#endif
+
 extern "C" int blink_heap_sample(Fleet_heap_sample* out) {
   if (!app || app->main_world.IsEmpty())
     return 0;

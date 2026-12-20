@@ -3,6 +3,7 @@ REQUIRES = x86_64
 LIBS = base libc libm stdcxx expat nss3
 SRC_CC = main.cc atlas.cc pool.cc
 CC_OPT_pool += -DBLINK_WINDOW_POOL
+CC_OPT_pool += $(filter -DFLEET_DATA -DFLEET_FINE_PA -DFLEET_RECLAIM -DFLEET_RECLAIM_TEST,$(CC_OPT_main))
 POOL_DIR := $(BLINK_ROOT)/repos/gems/experiments/blink/pool
 INC_DIR += $(POOL_DIR) $(BLINK_ROOT)/repos/gems/experiments/services/include
 vpath pool.cc $(POOL_DIR)

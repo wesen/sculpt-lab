@@ -1,0 +1,17 @@
+CHECK59 start backed=0 returned=0 pd=18325504 caps=60
+CHECK59 pa_live backed=131072 returned=0 pd=18460672 caps=61
+CHECK59 pa_empty backed=0 returned=131072 pd=18329600 caps=60
+CHECK59 code_live backed=262144 returned=0 pd=18591744 caps=61
+CHECK59 code_empty backed=0 returned=262144 pd=18329600 caps=60
+CHECK59 data_live backed=65536 returned=0 pd=18395136 caps=61
+CHECK59 data_empty backed=0 returned=65536 pd=18329600 caps=60
+CHECK59 end backed=0 returned=0 pd=18329600 caps=60
+CHECK59 start backed=0 returned=0 pd=18329600 caps=60
+CHECK59 pa_live backed=131072 returned=0 pd=18460672 caps=61
+CHECK59 pa_empty backed=0 returned=131072 pd=18329600 caps=60
+CHECK59 code_live backed=262144 returned=0 pd=18591744 caps=61
+CHECK59 code_empty backed=0 returned=262144 pd=18329600 caps=60
+CHECK59 data_live backed=65536 returned=131072 pd=18395136 caps=61
+CHECK59 data_empty backed=0 returned=196608 pd=18329600 caps=60
+CHECK59 end backed=0 returned=0 pd=18329600 caps=60
+CHECK59 PASS

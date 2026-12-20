@@ -1,0 +1,15 @@
+--- a/gin/v8_platform_page_allocator.cc
++++ b/gin/v8_platform_page_allocator.cc
+@@ -15,3 +15,4 @@
+ #if defined(OS_GENODE)
+ #include "genode_pool/code.h"
++extern "C" void *genode_v8_data(size_t size, size_t alignment);
+ #endif
+@@ -105,3 +106,7 @@
+ #if defined(OS_GENODE)
++  if (!address && permissions == Permission::kNoAccess) {
++    if (auto* p = genode_v8_data(length, alignment))
++      return p;
++  }
+   if (permissions == Permission::kNoAccessWillJitLater &&
+       length == Genode_code::capacity) {

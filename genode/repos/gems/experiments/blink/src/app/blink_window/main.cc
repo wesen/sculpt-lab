@@ -24,6 +24,9 @@
 
 #ifdef FLEET_PAGED_TABLES
 #include "table_pages.h"
+#ifdef FLEET_OWNER
+#include "data_pages.h"
+#endif
 #endif
 
 #ifdef FLEET_PAGE_ACTIVITY
@@ -54,6 +57,22 @@ struct Window : Document_input, Channel::Handler {
     Genode::Constructible<Timer::Connection> timer;
 #ifdef FLEET_HEAP
     unsigned heap_ticks = 0;
+#ifdef FLEET_PRESSURE
+    unsigned observations = 0;
+    void reclaim() {
+        if (closing || !studio || !presented) return;
+        sample_heap("before");
+        auto const begin=timer->elapsed_us();
+        if (!blink_low_memory()) return;
+        auto const gc=timer->elapsed_us()-begin;
+        sample_heap("collect");
+        auto const start=timer->elapsed_us();
+        blink_reclaim();
+        auto const purge=timer->elapsed_us()-start;
+        sample_heap("purge");
+        Genode::log("PRESS59 gc_us=",gc," purge_us=",purge);
+    }
+#endif
     void sample_heap(char const *phase) {
         Fleet_heap_sample stats {};
         if (closing || !blink_heap_sample(&stats)) return;
@@ -84,6 +103,10 @@ struct Window : Document_input, Channel::Handler {
             if (studio && presented && ++heap_ticks == 4) {
                 heap_ticks = 0;
                 sample_heap("window");
+#ifdef FLEET_PRESSURE_REPLAY
+                // PA recommends a four second reclaim interval. Run once.
+                if (++observations==4) reclaim();
+#endif
             }
 #endif
         });
@@ -242,6 +265,13 @@ struct Window : Document_input, Channel::Handler {
                     if (studio && raster.constructed() &&
                         activity.input(e,surface(),size_t(area.w)*area.h*4)) return;
 #endif
+#ifdef FLEET_PRESSURE
+                    bool handled=false;
+                    e.handle_press([&](Input::Keycode k,Input::Codepoint) {
+                        if (studio && k==Input::KEY_F6) { reclaim(); handled=true; }
+                    });
+                    if (handled) return;
+#endif
                     if (!closing) dispatch(e);
                 });
                 if (closing) {
@@ -260,6 +290,9 @@ struct Window : Document_input, Channel::Handler {
         auto const bytes = size_t(area.w)*area.h*sizeof(uint32_t);
         if (fb.size() < bytes)
             throw Failure {"short GUI mapping"};
+#ifdef FLEET_RECLAIM_TEST
+        if (workbench) test_chromium_reclaim(env);
+#endif
 #ifdef FLEET_PAGER_TEST
         if (workbench) Table_pages::controls(env);
 #endif

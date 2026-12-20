@@ -12,7 +12,8 @@ const day=resolve(here,'../../../18')
 const req=createRequire(join(day,readdirSync(day).find(f=>f.startsWith('GENODE-013--')),'scripts/console/package.json'))
 const {chromium}=req('playwright-core')
 const tap=resolve(process.argv[2],'apps/tap')
-const current=resolve(here,'../sources')
+const boardFile=resolve(here,process.argv[4])
+const current=resolve(dirname(boardFile),'../sources')
 const folder=join(current,'screenshots')
 const read=f=>readFileSync(f,'utf8')
 const db=new DatabaseSync(':memory:')
@@ -28,7 +29,7 @@ mkdirSync(folder,{recursive:true})
 const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true})
 try {
  {
-    const id=process.argv[3], file=join(here,process.argv[4])
+    const id=process.argv[3], file=boardFile
     const p=await browser.newPage({viewport:{width:1440,height:1000}})
     const errors=[]
     p.on('pageerror',e=>errors.push(String(e)))

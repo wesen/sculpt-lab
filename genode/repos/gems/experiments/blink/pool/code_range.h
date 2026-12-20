@@ -10,10 +10,10 @@ using Genode_code::Rights;
 using Genode_code::Operation;
 using Genode_code::Result;
 
-struct Code_range : Noncopyable
+template <size_t UNIT, bool executable>
+struct Page_window : Noncopyable
 {
     static constexpr size_t CAPACITY = Genode_code::capacity;
-    static constexpr size_t UNIT = 256UL << 10; /* one V8 code page */
     static constexpr size_t PER_UNIT = UNIT / PAGE;
     using Outer = Local::Constrained_region_map;
 
@@ -34,14 +34,14 @@ struct Code_range : Noncopyable
         bool dirty = false; /* detached bytes that require clearing before reuse */
     };
     Page pages[CAPACITY / PAGE] { };
-    size_t mapped = 0, backed = 0;
+    size_t mapped = 0, backed = 0, returned = 0;
 
-    Code_range(Env &env, size_t alignment)
+    Page_window(Env &env, size_t alignment)
     :
         pd(env.pd_session_cap()), rm(env), map(rm.create(CAPACITY + alignment - PAGE)),
         window(env.rm().attach(map.dataspace(), {
             .size = 0, .offset = 0, .use_at = false, .at = 0,
-            .executable = true, .writeable = true
+            .executable = executable, .writeable = true
         }))
     {
         window.with_result([&] (Outer::Attachment const &a) {
@@ -86,6 +86,7 @@ struct Code_range : Noncopyable
         pd.free_ram(b.ds);
         b.ds = { };
         backed -= UNIT;
+        returned += UNIT;
         for (size_t p = index * PER_UNIT; p < (index + 1) * PER_UNIT; ++p)
             pages[p].dirty = false;
     }
@@ -151,10 +152,72 @@ struct Code_range : Noncopyable
     }
 };
 
+using Code_range = Page_window<256UL << 10, true>; /* one V8 code page */
+
+#ifdef FLEET_DATA
+/* The observed Gin reservations range from 128 to 512 KiB. One fixed
+   slot accommodates the largest and preserves all smaller alignments.
+   Only the requested prefix of an occupied slot can be committed. */
+struct Data_range : Page_window<64UL << 10, false>
+{
+    static constexpr size_t SLOT = 512UL << 10;
+    size_t lengths[CAPACITY/SLOT] {};
+    size_t reserved = 0, frees = 0, decommits = 0, count = 0;
+    Data_range(Env &env) : Page_window(env, SLOT) { }
+
+    void *reserve(size_t bytes)
+    {
+        if (start)
+            for (size_t i=0; i<CAPACITY/SLOT; ++i)
+                if (!lengths[i]) {
+                    lengths[i]=bytes;
+                    reserved+=bytes;
+                    ++count;
+                    return reinterpret_cast<void *>(base+i*SLOT);
+                }
+        return nullptr;
+    }
+
+    Result apply(Operation op, addr_t at, size_t bytes, Rights mode, size_t shorter)
+    {
+        if (at>=base+CAPACITY || (at<base && at+bytes<=base)) return Result::OTHER;
+        if (at<base || !bytes || ((at | bytes | shorter) & (PAGE-1)))
+            return Result::FAILED;
+        size_t const off=at-base, local=off%SLOT;
+        auto &len=lengths[off/SLOT];
+        if (local>=len || bytes>len-local) return Result::FAILED;
+        switch (op) {
+        case Operation::DISCARD: /* advisory */
+            return Result::OK;
+        case Operation::SHRINK:
+        case Operation::FREE:
+            if (local || bytes!=len || shorter>=len) return Result::FAILED;
+            if (!change(off+shorter,len-shorter,Rights::NONE)) return Result::FAILED;
+            reserved-=len-shorter;
+            if (!shorter) { ++frees; --count; }
+            len=shorter;
+            return Result::OK;
+        case Operation::DECOMMIT:
+            ++decommits;
+            mode=Rights::NONE;
+            break;
+        case Operation::PROTECT:
+        case Operation::RECOMMIT:
+            if (mode==Rights::RX || mode==Rights::RWX) return Result::FAILED;
+            break;
+        }
+        return change(off,bytes,mode) ? Result::OK : Result::FAILED;
+    }
+};
+#endif
+
 struct Code_state {
     Mutex mutex { };
     Env *env = nullptr;
     Constructible<Code_range> range { };
+#ifdef FLEET_DATA
+    Constructible<Data_range> data { };
+#endif
 };
 
 Code_state &code_state()
@@ -163,6 +226,22 @@ Code_state &code_state()
     return s;
 }
 } /* namespace */
+
+#ifdef FLEET_DATA
+extern "C" void *genode_v8_data(size_t bytes, size_t alignment)
+{
+    if (!bytes || bytes>Data_range::SLOT || bytes%PAGE ||
+        alignment<PAGE || alignment>Data_range::SLOT || (alignment & (alignment-1)))
+        return nullptr;
+    try {
+        Code_state &s=code_state();
+        Mutex::Guard guard(s.mutex);
+        if (!s.env) return nullptr;
+        if (!s.data.constructed()) s.data.construct(*s.env);
+        return s.data->reserve(bytes);
+    } catch (...) { return nullptr; }
+}
+#endif
 
 Genode_code::Result Genode_code::reserve(unsigned long length, unsigned long alignment, void **out)
 {
@@ -189,10 +268,16 @@ Genode_code::Result Genode_code::apply(Operation op, void *address, unsigned lon
     try {
         Code_state &s = code_state();
         Mutex::Guard guard(s.mutex);
-        if (!s.range.constructed()) return Result::OTHER;
-        auto &r = *s.range;
         addr_t const at = addr_t(address);
         if (length > ~at) return Result::FAILED;
+#ifdef FLEET_DATA
+        if (s.data.constructed() && s.data->start) {
+            auto const owner=s.data->apply(op,at,length,mode,new_length);
+            if (owner!=Result::OTHER) return owner;
+        }
+#endif
+        if (!s.range.constructed()) return Result::OTHER;
+        auto &r = *s.range;
         if (at >= r.base + capacity || (at < r.base && at + length <= r.base))
             return Result::OTHER;
         size_t const off = at - r.base;

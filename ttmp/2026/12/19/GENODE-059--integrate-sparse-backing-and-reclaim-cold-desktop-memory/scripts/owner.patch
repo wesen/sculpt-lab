@@ -1,0 +1,15 @@
+--- a/partition_alloc/page_allocator_internals_posix.h
++++ b/partition_alloc/page_allocator_internals_posix.h
+@@ -20,3 +20,5 @@
+ #if defined(OS_GENODE)
++extern "C" void *genode_data_pages(unsigned long, unsigned long, int,
++                                    int, int, int);
+ #include "genode_pool/pool.h"
+ #include "partition_alloc/partition_address_space.h"
+@@ -211,3 +213,6 @@
+ #endif
++  if (auto *region = genode_data_pages(hint, length, access_flag, map_flags,
++                                        fd, static_cast<int>(page_tag)))
++    return reinterpret_cast<uintptr_t>(region);
+   /*
+    * The access type cannot be changed later with 'mprotect()' on Genode,

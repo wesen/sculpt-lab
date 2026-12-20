@@ -1,0 +1,2 @@
+ELF56 both59.blink_window loads (16777216, 132125772, 132125772) (148905984, 3279396, 4919088) tables 402653184 4132864
+RW bytes including rounding, original and candidate 8855552 4919296

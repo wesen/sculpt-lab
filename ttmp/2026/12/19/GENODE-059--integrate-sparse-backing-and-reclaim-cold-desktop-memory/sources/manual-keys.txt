@@ -1,0 +1,4 @@
+PRESS59 gc_us=129985 purge_us=194
+key 37821 125973
+pointer 2234578 2334106
+PASS
