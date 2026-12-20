@@ -22,6 +22,10 @@
 #include "mapping_probe.h"
 #endif
 
+#ifdef FLEET_PAGED_TABLES
+#include "table_pages.h"
+#endif
+
 namespace Local {
 
 struct Window : Document_input, Channel::Handler {
@@ -49,6 +53,9 @@ struct Window : Document_input, Channel::Handler {
         report_chromium_pool();
         report_mappings();
         capacity_sample(env, phase);
+#endif
+#ifdef FLEET_PAGED_TABLES
+        Table_pages::instance(env).tables.report(phase);
 #endif
         report_heap(env,stats,phase);
     }
@@ -237,6 +244,9 @@ struct Window : Document_input, Channel::Handler {
         auto const bytes = size_t(area.w)*area.h*sizeof(uint32_t);
         if (fb.size() < bytes)
             throw Failure {"short GUI mapping"};
+#ifdef FLEET_PAGER_TEST
+        if (workbench) Table_pages::controls(env);
+#endif
         if (studio && private_raster) raster.construct(env.ram(), env.rm(), bytes);
         if (notebook) application.construct(env,*this);
         else if (panel || notes) {
@@ -281,6 +291,9 @@ struct Window : Document_input, Channel::Handler {
 
 void Libc::Component::construct(Libc::Env &env)
 {
+#ifdef FLEET_PAGED_TABLES
+    Table_pages::instance(env);
+#endif
     init_chromium_pool(env);
     Libc::with_libc([&] {
         bool desktop = false, atlas = false;

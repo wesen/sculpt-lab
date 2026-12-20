@@ -1,0 +1,4 @@
+{"run":"recheck56","type":"paging.boot","data":{"trial":"eager56","charge":323080192,"firstCleared":307945472,"frontMs":816.807,"waitSeconds":0.809,"minor":97203,"kvm":122202}}
+{"run":"recheck56","type":"paging.boot","data":{"trial":"paged56","charge":299171840,"firstCleared":284741632,"frontMs":642.738,"waitSeconds":0.09,"minor":91954,"kvm":99049}}
+{"run":"recheck56","type":"paging.boot","data":{"trial":"paged56r","charge":296878080,"firstCleared":283774976,"frontMs":1035.67,"waitSeconds":2.453,"minor":91189,"kvm":118606}}
+{"run":"recheck56","type":"paging.boot","data":{"trial":"eager56r","charge":323416064,"firstCleared":309243904,"frontMs":1307.452,"waitSeconds":14.269,"minor":97507,"kvm":135222}}

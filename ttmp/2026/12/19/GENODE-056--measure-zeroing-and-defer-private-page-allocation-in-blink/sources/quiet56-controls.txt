@@ -1,0 +1,9 @@
+tsc_khz=2803040
+TEST56 eager setup_ticks=532413
+TEST56 eager edge_ticks=41882 fill_ticks=282845 repeat_ticks=208
+TEST56 lazy setup_ticks=720779
+TEST56 lazy edge_ticks=1434454 fill_ticks=5722839 repeat_ticks=677
+PAGER56 anonymous pages=17 reads=17 writes=0 bytes=69632 handler_ticks=6857772
+PAGER56 cow pages=1 reads=0 writes=1 bytes=4096 handler_ticks=4003856
+PAGER56 bounds pages=1009 reads=1 writes=1 bytes=8192 handler_ticks=683632
+TEST56 PASS
