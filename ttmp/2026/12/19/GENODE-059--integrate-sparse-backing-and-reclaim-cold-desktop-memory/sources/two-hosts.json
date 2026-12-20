@@ -1,0 +1,1078 @@
+{
+  "images": {
+    "fine59.img": "a2c5db53941376e11f1ee5a8e4d118bb3bdf8b660c9b82ba37f553b1698f52aa",
+    "slab59.img": "c2441e40624bb4df36f28f84739f50c44b7c77ee9f0152ac8974ed81ec49a0fc"
+  },
+  "order": {
+    "local": [
+      "slab59a",
+      "jem59a",
+      "jem59b",
+      "slab59b"
+    ],
+    "uu": [
+      "uuslab59d",
+      "uujem59d",
+      "uujem59b",
+      "uuslab59b"
+    ]
+  },
+  "runs": {
+    "jem59a": {
+      "actions_us": {
+        "key": [
+          53031,
+          88552
+        ],
+        "pointer": [
+          770704,
+          816235
+        ]
+      },
+      "frames": [
+        {
+          "app": "relay",
+          "epoch": 2,
+          "frame_us": 1911432,
+          "publish_us": 17262,
+          "raster_us": 57486,
+          "worker_us": 1187321
+        },
+        {
+          "app": "desktop_notes",
+          "epoch": 3,
+          "frame_us": 972712,
+          "publish_us": 7412,
+          "raster_us": 71723,
+          "worker_us": 798623
+        },
+        {
+          "app": "tasks",
+          "epoch": 4,
+          "frame_us": 1203272,
+          "publish_us": 8588,
+          "raster_us": 57177,
+          "worker_us": 567226
+        },
+        {
+          "app": "notebook",
+          "epoch": 6,
+          "frame_us": 2534050,
+          "publish_us": 3086,
+          "raster_us": 83811,
+          "worker_us": 945610
+        },
+        {
+          "app": "files",
+          "epoch": 7,
+          "frame_us": 2022348,
+          "publish_us": 1646,
+          "raster_us": 25684,
+          "worker_us": 808836
+        },
+        {
+          "app": "monitor",
+          "epoch": 8,
+          "frame_us": 1433474,
+          "publish_us": 2380,
+          "raster_us": 91103,
+          "worker_us": 483440
+        },
+        {
+          "app": "tasks",
+          "epoch": 9,
+          "frame_us": 1403224,
+          "publish_us": 1602,
+          "raster_us": 31603,
+          "worker_us": 660915
+        }
+      ],
+      "host": {
+        "age_us": 246464,
+        "cpu_s": 44.11,
+        "cpu_us": 6076962,
+        "io_us": 314440,
+        "memory_us": 162,
+        "pswpout": 0,
+        "rss": 1126928384,
+        "runqueue_s": 1.735070399,
+        "samples": 87,
+        "us": 87302750
+      },
+      "stages": {
+        "full": {
+          "caps": 1172,
+          "pd": 293814272,
+          "used": 18693632,
+          "views": {
+            "desktop_notes_ui": 34258944,
+            "files_ui": 50061312,
+            "monitor_ui": 50712576,
+            "notebook_ui": 49082368,
+            "relay_ui": 60882944,
+            "tasks_ui": 48816128
+          },
+          "worker_caps": 620,
+          "workers": 47980544
+        },
+        "held": {
+          "caps": 981,
+          "pd": 242176000,
+          "used": 15770128,
+          "views": {
+            "desktop_notes_ui": 34258944,
+            "files_ui": 49020928,
+            "monitor_ui": 51392512,
+            "notebook_ui": 47521792,
+            "relay_ui": 59981824
+          },
+          "worker_caps": 540,
+          "workers": 41947136
+        },
+        "repeat": {
+          "caps": 1170,
+          "pd": 290160640,
+          "used": 18522320,
+          "views": {
+            "desktop_notes_ui": 34394112,
+            "files_ui": 49020928,
+            "monitor_ui": 50958336,
+            "notebook_ui": 47521792,
+            "relay_ui": 59981824,
+            "tasks_ui": 48283648
+          },
+          "worker_caps": 620,
+          "workers": 47980544
+        }
+      },
+      "warnings": {
+        "madvise": 80,
+        "munmap": 8
+      }
+    },
+    "jem59b": {
+      "actions_us": {
+        "key": [
+          27600,
+          75429
+        ],
+        "pointer": [
+          1077819,
+          1133282
+        ]
+      },
+      "frames": [
+        {
+          "app": "relay",
+          "epoch": 2,
+          "frame_us": 1383680,
+          "publish_us": 8903,
+          "raster_us": 36685,
+          "worker_us": 885148
+        },
+        {
+          "app": "desktop_notes",
+          "epoch": 3,
+          "frame_us": 1117182,
+          "publish_us": 7351,
+          "raster_us": 115154,
+          "worker_us": 935315
+        },
+        {
+          "app": "tasks",
+          "epoch": 4,
+          "frame_us": 1482971,
+          "publish_us": 28456,
+          "raster_us": 32195,
+          "worker_us": 737404
+        },
+        {
+          "app": "notebook",
+          "epoch": 6,
+          "frame_us": 3043133,
+          "publish_us": 15570,
+          "raster_us": 72781,
+          "worker_us": 980539
+        },
+        {
+          "app": "files",
+          "epoch": 7,
+          "frame_us": 2627546,
+          "publish_us": 10362,
+          "raster_us": 50654,
+          "worker_us": 1178435
+        },
+        {
+          "app": "monitor",
+          "epoch": 8,
+          "frame_us": 1645315,
+          "publish_us": 8309,
+          "raster_us": 32374,
+          "worker_us": 732320
+        },
+        {
+          "app": "tasks",
+          "epoch": 9,
+          "frame_us": 1911453,
+          "publish_us": 7357,
+          "raster_us": 48396,
+          "worker_us": 726625
+        }
+      ],
+      "host": {
+        "age_us": 431290,
+        "cpu_s": 48.62,
+        "cpu_us": 10522543,
+        "io_us": 338675,
+        "memory_us": 2414,
+        "pswpout": 0,
+        "rss": 1126285312,
+        "runqueue_s": 3.687412046,
+        "samples": 91,
+        "us": 91706429
+      },
+      "stages": {
+        "full": {
+          "caps": 1169,
+          "pd": 291790848,
+          "used": 18927400,
+          "views": {
+            "desktop_notes_ui": 34258944,
+            "files_ui": 48959488,
+            "monitor_ui": 50778112,
+            "notebook_ui": 49917952,
+            "relay_ui": 59592704,
+            "tasks_ui": 48283648
+          },
+          "worker_caps": 620,
+          "workers": 47980544
+        },
+        "held": {
+          "caps": 985,
+          "pd": 242511872,
+          "used": 15775216,
+          "views": {
+            "desktop_notes_ui": 34394112,
+            "files_ui": 47923200,
+            "monitor_ui": 51859456,
+            "notebook_ui": 48611328,
+            "relay_ui": 59723776
+          },
+          "worker_caps": 540,
+          "workers": 41947136
+        },
+        "repeat": {
+          "caps": 1175,
+          "pd": 290578432,
+          "used": 18334584,
+          "views": {
+            "desktop_notes_ui": 34394112,
+            "files_ui": 47923200,
+            "monitor_ui": 51109888,
+            "notebook_ui": 48611328,
+            "relay_ui": 59723776,
+            "tasks_ui": 48816128
+          },
+          "worker_caps": 620,
+          "workers": 47980544
+        }
+      },
+      "warnings": {
+        "madvise": 81,
+        "munmap": 8
+      }
+    },
+    "slab59a": {
+      "actions_us": {
+        "key": [
+          281685,
+          334690
+        ],
+        "pointer": [
+          1166580,
+          1206491
+        ]
+      },
+      "frames": [
+        {
+          "app": "relay",
+          "epoch": 2,
+          "frame_us": 1100612,
+          "publish_us": 15490,
+          "raster_us": 36539,
+          "worker_us": 807619
+        },
+        {
+          "app": "desktop_notes",
+          "epoch": 3,
+          "frame_us": 870980,
+          "publish_us": 6355,
+          "raster_us": 78172,
+          "worker_us": 679765
+        },
+        {
+          "app": "tasks",
+          "epoch": 4,
+          "frame_us": 1226040,
+          "publish_us": 4532,
+          "raster_us": 100872,
+          "worker_us": 619767
+        },
+        {
+          "app": "notebook",
+          "epoch": 6,
+          "frame_us": 2981250,
+          "publish_us": 22872,
+          "raster_us": 73547,
+          "worker_us": 871667
+        },
+        {
+          "app": "files",
+          "epoch": 7,
+          "frame_us": 2569845,
+          "publish_us": 11896,
+          "raster_us": 81368,
+          "worker_us": 855465
+        },
+        {
+          "app": "monitor",
+          "epoch": 8,
+          "frame_us": 1505346,
+          "publish_us": 21167,
+          "raster_us": 48548,
+          "worker_us": 588881
+        },
+        {
+          "app": "tasks",
+          "epoch": 9,
+          "frame_us": 1269196,
+          "publish_us": 6800,
+          "raster_us": 27186,
+          "worker_us": 563128
+        }
+      ],
+      "host": {
+        "age_us": 59492,
+        "cpu_s": 44.47,
+        "cpu_us": 3342365,
+        "io_us": 4361970,
+        "memory_us": 3588,
+        "pswpout": 0,
+        "rss": 1073610752,
+        "runqueue_s": 0.670672734,
+        "samples": 86,
+        "us": 89395755
+      },
+      "stages": {
+        "full": {
+          "caps": 1207,
+          "pd": 237977600,
+          "used": 18700976,
+          "views": {
+            "desktop_notes_ui": 25313280,
+            "files_ui": 39075840,
+            "monitor_ui": 41496576,
+            "notebook_ui": 39964672,
+            "relay_ui": 52162560,
+            "tasks_ui": 39964672
+          },
+          "worker_caps": 620,
+          "workers": 47980544
+        },
+        "held": {
+          "caps": 1004,
+          "pd": 194654208,
+          "used": 15757440,
+          "views": {
+            "desktop_notes_ui": 25448448,
+            "files_ui": 37183488,
+            "monitor_ui": 42172416,
+            "notebook_ui": 38588416,
+            "relay_ui": 51261440
+          },
+          "worker_caps": 540,
+          "workers": 41947136
+        },
+        "repeat": {
+          "caps": 1199,
+          "pd": 232509440,
+          "used": 18197000,
+          "views": {
+            "desktop_notes_ui": 25448448,
+            "files_ui": 37183488,
+            "monitor_ui": 41095168,
+            "notebook_ui": 38588416,
+            "relay_ui": 51261440,
+            "tasks_ui": 38932480
+          },
+          "worker_caps": 620,
+          "workers": 47980544
+        }
+      },
+      "warnings": {
+        "madvise": 81,
+        "munmap": 8
+      }
+    },
+    "slab59b": {
+      "actions_us": {
+        "key": [
+          27813,
+          76393
+        ],
+        "pointer": [
+          896839,
+          940323
+        ]
+      },
+      "frames": [
+        {
+          "app": "relay",
+          "epoch": 2,
+          "frame_us": 1560784,
+          "publish_us": 9613,
+          "raster_us": 37216,
+          "worker_us": 1063905
+        },
+        {
+          "app": "desktop_notes",
+          "epoch": 3,
+          "frame_us": 2087437,
+          "publish_us": 10923,
+          "raster_us": 125190,
+          "worker_us": 1578005
+        },
+        {
+          "app": "tasks",
+          "epoch": 4,
+          "frame_us": 1506424,
+          "publish_us": 9199,
+          "raster_us": 56463,
+          "worker_us": 657363
+        },
+        {
+          "app": "notebook",
+          "epoch": 6,
+          "frame_us": 4221053,
+          "publish_us": 14684,
+          "raster_us": 129034,
+          "worker_us": 829584
+        },
+        {
+          "app": "files",
+          "epoch": 7,
+          "frame_us": 4141418,
+          "publish_us": 46017,
+          "raster_us": 108900,
+          "worker_us": 905835
+        },
+        {
+          "app": "monitor",
+          "epoch": 8,
+          "frame_us": 3137012,
+          "publish_us": 33840,
+          "raster_us": 76477,
+          "worker_us": 1302551
+        },
+        {
+          "app": "tasks",
+          "epoch": 9,
+          "frame_us": 2895616,
+          "publish_us": 23018,
+          "raster_us": 59766,
+          "worker_us": 1165181
+        }
+      ],
+      "host": {
+        "age_us": 884280,
+        "cpu_s": 54.769999999999996,
+        "cpu_us": 8375060,
+        "io_us": 505788,
+        "memory_us": 24091,
+        "pswpout": 0,
+        "rss": 1072226304,
+        "runqueue_s": 2.668775225,
+        "samples": 93,
+        "us": 93857445
+      },
+      "stages": {
+        "full": {
+          "caps": 1197,
+          "pd": 234283008,
+          "used": 18827432,
+          "views": {
+            "desktop_notes_ui": 25313280,
+            "files_ui": 38744064,
+            "monitor_ui": 41164800,
+            "notebook_ui": 40230912,
+            "relay_ui": 51007488,
+            "tasks_ui": 37822464
+          },
+          "worker_caps": 620,
+          "workers": 47980544
+        },
+        "held": {
+          "caps": 1005,
+          "pd": 195305472,
+          "used": 15833728,
+          "views": {
+            "desktop_notes_ui": 26087424,
+            "files_ui": 37707776,
+            "monitor_ui": 41906176,
+            "notebook_ui": 38596608,
+            "relay_ui": 51007488
+          },
+          "worker_caps": 540,
+          "workers": 41947136
+        },
+        "repeat": {
+          "caps": 1206,
+          "pd": 234995712,
+          "used": 18698696,
+          "views": {
+            "desktop_notes_ui": 25448448,
+            "files_ui": 37707776,
+            "monitor_ui": 43302912,
+            "notebook_ui": 38596608,
+            "relay_ui": 51007488,
+            "tasks_ui": 38932480
+          },
+          "worker_caps": 620,
+          "workers": 47980544
+        }
+      },
+      "warnings": {
+        "madvise": 84,
+        "munmap": 8
+      }
+    },
+    "uujem59b": {
+      "actions_us": {
+        "key": [
+          1044,
+          180370
+        ],
+        "pointer": [
+          1815990,
+          2000262
+        ]
+      },
+      "frames": [
+        {
+          "app": "relay",
+          "epoch": 2,
+          "frame_us": 1510327,
+          "publish_us": 29157,
+          "raster_us": 64058,
+          "worker_us": 1062088
+        },
+        {
+          "app": "desktop_notes",
+          "epoch": 3,
+          "frame_us": 1905410,
+          "publish_us": 16927,
+          "raster_us": 109114,
+          "worker_us": 1455684
+        },
+        {
+          "app": "tasks",
+          "epoch": 4,
+          "frame_us": 2618808,
+          "publish_us": 12451,
+          "raster_us": 118049,
+          "worker_us": 1294815
+        },
+        {
+          "app": "notebook",
+          "epoch": 6,
+          "frame_us": 6220954,
+          "publish_us": 129443,
+          "raster_us": 165712,
+          "worker_us": 2551711
+        },
+        {
+          "app": "files",
+          "epoch": 7,
+          "frame_us": 4781781,
+          "publish_us": 43882,
+          "raster_us": 108224,
+          "worker_us": 1239383
+        },
+        {
+          "app": "monitor",
+          "epoch": 8,
+          "frame_us": 2790757,
+          "publish_us": 55947,
+          "raster_us": 54807,
+          "worker_us": 1208462
+        },
+        {
+          "app": "tasks",
+          "epoch": 9,
+          "frame_us": 3196848,
+          "publish_us": 44949,
+          "raster_us": 223324,
+          "worker_us": 1077634
+        }
+      ],
+      "host": {
+        "age_us": 120223,
+        "cpu_s": 79.67,
+        "cpu_us": 762208,
+        "io_us": 92684,
+        "memory_us": 0,
+        "pswpout": 0,
+        "rss": 1112567808,
+        "runqueue_s": 1.247917363,
+        "samples": 105,
+        "us": 106886253
+      },
+      "stages": {
+        "full": {
+          "caps": 1169,
+          "pd": 291287040,
+          "used": 18478504,
+          "views": {
+            "desktop_notes_ui": 34258944,
+            "files_ui": 50061312,
+            "monitor_ui": 51179520,
+            "notebook_ui": 48816128,
+            "relay_ui": 59715584,
+            "tasks_ui": 47255552
+          },
+          "worker_caps": 620,
+          "workers": 47980544
+        },
+        "held": {
+          "caps": 982,
+          "pd": 242229248,
+          "used": 15852288,
+          "views": {
+            "desktop_notes_ui": 34258944,
+            "files_ui": 49020928,
+            "monitor_ui": 51724288,
+            "notebook_ui": 47509504,
+            "relay_ui": 59715584
+          },
+          "worker_caps": 540,
+          "workers": 41947136
+        },
+        "repeat": {
+          "caps": 1174,
+          "pd": 290566144,
+          "used": 18575472,
+          "views": {
+            "desktop_notes_ui": 34394112,
+            "files_ui": 49020928,
+            "monitor_ui": 51109888,
+            "notebook_ui": 47509504,
+            "relay_ui": 59715584,
+            "tasks_ui": 48816128
+          },
+          "worker_caps": 620,
+          "workers": 47980544
+        }
+      },
+      "warnings": {
+        "madvise": 80,
+        "munmap": 8
+      }
+    },
+    "uujem59d": {
+      "actions_us": {
+        "key": [
+          953,
+          140048
+        ],
+        "pointer": [
+          1858986,
+          2056380
+        ]
+      },
+      "frames": [
+        {
+          "app": "relay",
+          "epoch": 2,
+          "frame_us": 1517951,
+          "publish_us": 22691,
+          "raster_us": 45149,
+          "worker_us": 1293788
+        },
+        {
+          "app": "desktop_notes",
+          "epoch": 3,
+          "frame_us": 2449742,
+          "publish_us": 34523,
+          "raster_us": 444841,
+          "worker_us": 1631783
+        },
+        {
+          "app": "tasks",
+          "epoch": 4,
+          "frame_us": 2190604,
+          "publish_us": 20218,
+          "raster_us": 23563,
+          "worker_us": 1126860
+        },
+        {
+          "app": "notebook",
+          "epoch": 6,
+          "frame_us": 5215160,
+          "publish_us": 24629,
+          "raster_us": 201715,
+          "worker_us": 2007655
+        },
+        {
+          "app": "files",
+          "epoch": 7,
+          "frame_us": 3994381,
+          "publish_us": 15164,
+          "raster_us": 61317,
+          "worker_us": 1505995
+        },
+        {
+          "app": "monitor",
+          "epoch": 8,
+          "frame_us": 2115310,
+          "publish_us": 23479,
+          "raster_us": 34192,
+          "worker_us": 735597
+        },
+        {
+          "app": "tasks",
+          "epoch": 9,
+          "frame_us": 2728638,
+          "publish_us": 25048,
+          "raster_us": 26673,
+          "worker_us": 1329744
+        }
+      ],
+      "host": {
+        "age_us": 294389,
+        "cpu_s": 75.34,
+        "cpu_us": 769550,
+        "io_us": 137529,
+        "memory_us": 0,
+        "pswpout": 0,
+        "rss": 1108717568,
+        "runqueue_s": 1.037160376,
+        "samples": 103,
+        "us": 104852283
+      },
+      "stages": {
+        "full": {
+          "caps": 1166,
+          "pd": 290947072,
+          "used": 18599736,
+          "views": {
+            "desktop_notes_ui": 34258944,
+            "files_ui": 48693248,
+            "monitor_ui": 51945472,
+            "notebook_ui": 49082368,
+            "relay_ui": 59715584,
+            "tasks_ui": 47251456
+          },
+          "worker_caps": 623,
+          "workers": 47996928
+        },
+        "held": {
+          "caps": 980,
+          "pd": 241524736,
+          "used": 15840056,
+          "views": {
+            "desktop_notes_ui": 34394112,
+            "files_ui": 47403008,
+            "monitor_ui": 52490240,
+            "notebook_ui": 47521792,
+            "relay_ui": 59715584
+          },
+          "worker_caps": 543,
+          "workers": 41963520
+        },
+        "repeat": {
+          "caps": 1176,
+          "pd": 291414016,
+          "used": 18433320,
+          "views": {
+            "desktop_notes_ui": 34394112,
+            "files_ui": 47403008,
+            "monitor_ui": 53563392,
+            "notebook_ui": 47521792,
+            "relay_ui": 59715584,
+            "tasks_ui": 48816128
+          },
+          "worker_caps": 623,
+          "workers": 47996928
+        }
+      },
+      "warnings": {
+        "madvise": 83,
+        "munmap": 8
+      }
+    },
+    "uuslab59b": {
+      "actions_us": {
+        "key": [
+          783,
+          162066
+        ],
+        "pointer": [
+          1414286,
+          1573008
+        ]
+      },
+      "frames": [
+        {
+          "app": "relay",
+          "epoch": 2,
+          "frame_us": 1800291,
+          "publish_us": 38849,
+          "raster_us": 76175,
+          "worker_us": 1235418
+        },
+        {
+          "app": "desktop_notes",
+          "epoch": 3,
+          "frame_us": 2000631,
+          "publish_us": 15904,
+          "raster_us": 109870,
+          "worker_us": 1480225
+        },
+        {
+          "app": "tasks",
+          "epoch": 4,
+          "frame_us": 2828375,
+          "publish_us": 39110,
+          "raster_us": 107566,
+          "worker_us": 1368464
+        },
+        {
+          "app": "notebook",
+          "epoch": 6,
+          "frame_us": 5768453,
+          "publish_us": 83206,
+          "raster_us": 166906,
+          "worker_us": 2073310
+        },
+        {
+          "app": "files",
+          "epoch": 7,
+          "frame_us": 4728969,
+          "publish_us": 85796,
+          "raster_us": 132098,
+          "worker_us": 1564157
+        },
+        {
+          "app": "monitor",
+          "epoch": 8,
+          "frame_us": 3160428,
+          "publish_us": 12184,
+          "raster_us": 130357,
+          "worker_us": 1178978
+        },
+        {
+          "app": "tasks",
+          "epoch": 9,
+          "frame_us": 3530192,
+          "publish_us": 68572,
+          "raster_us": 246036,
+          "worker_us": 1377255
+        }
+      ],
+      "host": {
+        "age_us": 203701,
+        "cpu_s": 84.61,
+        "cpu_us": 1349841,
+        "io_us": 142696,
+        "memory_us": 0,
+        "pswpout": 0,
+        "rss": 1056579584,
+        "runqueue_s": 1.791341312,
+        "samples": 108,
+        "us": 109397017
+      },
+      "stages": {
+        "full": {
+          "caps": 1194,
+          "pd": 232521728,
+          "used": 18596632,
+          "views": {
+            "desktop_notes_ui": 25313280,
+            "files_ui": 38809600,
+            "monitor_ui": 40968192,
+            "notebook_ui": 39133184,
+            "relay_ui": 51265536,
+            "tasks_ui": 37031936
+          },
+          "worker_caps": 620,
+          "workers": 47980544
+        },
+        "held": {
+          "caps": 1002,
+          "pd": 193368064,
+          "used": 15673952,
+          "views": {
+            "desktop_notes_ui": 25448448,
+            "files_ui": 37707776,
+            "monitor_ui": 41906176,
+            "notebook_ui": 37564416,
+            "relay_ui": 50741248
+          },
+          "worker_caps": 540,
+          "workers": 41947136
+        },
+        "repeat": {
+          "caps": 1195,
+          "pd": 231149568,
+          "used": 18709152,
+          "views": {
+            "desktop_notes_ui": 25448448,
+            "files_ui": 37707776,
+            "monitor_ui": 41086976,
+            "notebook_ui": 37564416,
+            "relay_ui": 50741248,
+            "tasks_ui": 38600704
+          },
+          "worker_caps": 620,
+          "workers": 47980544
+        }
+      },
+      "warnings": {
+        "madvise": 81,
+        "munmap": 8
+      }
+    },
+    "uuslab59d": {
+      "actions_us": {
+        "key": [
+          23357,
+          68000
+        ],
+        "pointer": [
+          989639,
+          1045630
+        ]
+      },
+      "frames": [
+        {
+          "app": "relay",
+          "epoch": 2,
+          "frame_us": 813550,
+          "publish_us": 7136,
+          "raster_us": 38677,
+          "worker_us": 589138
+        },
+        {
+          "app": "desktop_notes",
+          "epoch": 3,
+          "frame_us": 618240,
+          "publish_us": 6160,
+          "raster_us": 74096,
+          "worker_us": 660631
+        },
+        {
+          "app": "tasks",
+          "epoch": 4,
+          "frame_us": 812269,
+          "publish_us": 5945,
+          "raster_us": 35551,
+          "worker_us": 393067
+        },
+        {
+          "app": "notebook",
+          "epoch": 6,
+          "frame_us": 1509141,
+          "publish_us": 8685,
+          "raster_us": 56066,
+          "worker_us": 561055
+        },
+        {
+          "app": "files",
+          "epoch": 7,
+          "frame_us": 1296187,
+          "publish_us": 762,
+          "raster_us": 39236,
+          "worker_us": 574971
+        },
+        {
+          "app": "monitor",
+          "epoch": 8,
+          "frame_us": 967300,
+          "publish_us": 832,
+          "raster_us": 36809,
+          "worker_us": 351577
+        },
+        {
+          "app": "tasks",
+          "epoch": 9,
+          "frame_us": 841838,
+          "publish_us": 769,
+          "raster_us": 27859,
+          "worker_us": 386126
+        }
+      ],
+      "host": {
+        "age_us": 345373,
+        "cpu_s": 30.76,
+        "cpu_us": 63191,
+        "io_us": 1728992,
+        "memory_us": 0,
+        "pswpout": 0,
+        "rss": 1058582528,
+        "runqueue_s": 0.003607207,
+        "samples": 77,
+        "us": 76883299
+      },
+      "stages": {
+        "full": {
+          "caps": 1197,
+          "pd": 234582016,
+          "used": 18678016,
+          "views": {
+            "desktop_notes_ui": 25313280,
+            "files_ui": 40108032,
+            "monitor_ui": 40562688,
+            "notebook_ui": 38866944,
+            "relay_ui": 50864128,
+            "tasks_ui": 38866944
+          },
+          "worker_caps": 620,
+          "workers": 47980544
+        },
+        "held": {
+          "caps": 999,
+          "pd": 193581056,
+          "used": 15636992,
+          "views": {
+            "desktop_notes_ui": 25313280,
+            "files_ui": 38211584,
+            "monitor_ui": 41504768,
+            "notebook_ui": 37556224,
+            "relay_ui": 50995200
+          },
+          "worker_caps": 540,
+          "workers": 41947136
+        },
+        "repeat": {
+          "caps": 1195,
+          "pd": 232099840,
+          "used": 18019760,
+          "views": {
+            "desktop_notes_ui": 25448448,
+            "files_ui": 38211584,
+            "monitor_ui": 40955904,
+            "notebook_ui": 37556224,
+            "relay_ui": 50995200,
+            "tasks_ui": 38932480
+          },
+          "worker_caps": 620,
+          "workers": 47980544
+        }
+      },
+      "warnings": {
+        "madvise": 83,
+        "munmap": 8
+      }
+    }
+  }
+}

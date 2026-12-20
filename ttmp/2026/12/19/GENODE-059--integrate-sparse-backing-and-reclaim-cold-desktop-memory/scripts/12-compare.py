@@ -17,8 +17,8 @@ def elf(name):
     sym=subprocess.check_output(['readelf','--dyn-syms','-W',lib],text=True).splitlines()
     binding,=[x.split()[4] for x in sym if x.endswith(' malloc')]
     return dict(writable=int(row[5],16),alignment=int(row[-1],16),malloc=binding)
-def read(trial):
-    path=archive/(trial+'.db')
+def read(trial,folder=archive):
+    path=folder/(trial+'.db')
     assert not Path(str(path)+'-wal').exists(),trial
     db=sqlite3.connect(path.as_uri()+'?mode=ro&immutable=1',uri=True)
     db.row_factory=sqlite3.Row
@@ -46,7 +46,7 @@ def read(trial):
                 return q("""select line from events where component=? and id<? and line like ?
                          order by id desc limit 1""",(name,h['event_id'],'%] '+prefix+' %')).fetchone()[0]
             cap=fields(last('CAPACITY'))
-            assert cap['pd']==h['pd'] and cap['ctl']==int(trial.startswith('jem'))
+            assert cap['pd']==h['pd'] and cap['ctl']==int(trial.removeprefix('uu').startswith('jem'))
             jem=None
             if cap['ctl']:
                 jem={k:cap[k] for k in ('allocated','active','mapped','reserved')}
@@ -67,13 +67,14 @@ def read(trial):
     for k in held:assert full[k]['epoch']==held[k]['epoch']==repeat[k]['epoch']
     db.close()
     return dict(samples=points,actions_us=actions,launches=launches)
-trials=['slab59a','jem59a','jem59b','slab59b']
-with (stage/'control.js').open() as f:control=f.read()
-line="        route('ROM | label: libc.lib.so','parent | label: worker_libc.lib.so')\n"
-assert control.replace('if(ui){\n','if(ui){\n'+line)==(stage/'view.js').read_text()
-assert digest(stage/'renderer')==digest(stage.parent/'fine59.blink_window')
-data=dict(order=trials,sha256={f:digest(stage/f) for f in
-         ['control.js','view.js','slab.so','jem.so','renderer']},
-         libc={k:elf(k+'.so') for k in ('jem','slab')},runs={t:read(t) for t in trials})
-assert data['libc']['slab']['malloc']=='WEAK' and data['libc']['jem']['malloc']=='GLOBAL'
-(out/'ui-libc.json').write_text(json.dumps(data,indent=2,sort_keys=True)+'\n')
+if __name__=="__main__":
+    trials=['slab59a','jem59a','jem59b','slab59b']
+    with (stage/'control.js').open() as f:control=f.read()
+    line="        route('ROM | label: libc.lib.so','parent | label: worker_libc.lib.so')\n"
+    assert control.replace('if(ui){\n','if(ui){\n'+line)==(stage/'view.js').read_text()
+    assert digest(stage/'renderer')==digest(stage.parent/'fine59.blink_window')
+    data=dict(order=trials,sha256={f:digest(stage/f) for f in
+             ['control.js','view.js','slab.so','jem.so','renderer']},
+             libc={k:elf(k+'.so') for k in ('jem','slab')},runs={t:read(t) for t in trials})
+    assert data['libc']['slab']['malloc']=='WEAK' and data['libc']['jem']['malloc']=='GLOBAL'
+    (out/'ui-libc.json').write_text(json.dumps(data,indent=2,sort_keys=True)+'\n')
